@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from './ui';
 
@@ -55,35 +55,67 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
   const active = (h: string) => h === best;
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col self-start bg-slate-900 text-slate-300 md:flex">
-        <div className="flex h-14 items-center gap-2 px-5 text-lg font-semibold text-white">
-          <span className="grid h-7 w-7 place-items-center rounded bg-brand text-sm">24</span> Dokan
-        </div>
-        <nav className="flex-1 overflow-y-auto px-3 py-2">
-          {nav.map((g, i) => (
-            <div key={i} className="mb-4">
-              {g.title && <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">{g.title}</div>}
-              {g.items.map((it) => (
-                <Link key={it.href} href={it.href}
-                  className={`block rounded-md px-3 py-2 text-sm ${active(it.href) ? 'bg-brand text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
-                  {it.label}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-6">
-          <span className="text-sm text-slate-500">{role === 'ADMIN' ? 'Administration' : 'Seller portal'}</span>
-          <div className="flex items-center gap-3">
-            {role === 'ADMIN' && <span className="text-sm text-slate-500">{user.name || user.email} · {user.superAdmin ? 'Super admin' : user.staffRole}</span>}
-            <button className="btn-secondary btn-sm" onClick={logout}>Log out</button>
-          </div>
-        </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-6">{children}</main>
-      </div>
+    <div className="min-h-screen">
+      <TopBar role={role} user={user} onLogout={logout} nav={nav} active={active} />
+      <main className="mx-auto w-full max-w-[1400px] p-4 md:p-5">{children}</main>
     </div>
+  );
+}
+
+function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER'; user: any; onLogout: () => void; nav: Group[]; active: (h: string) => boolean }) {
+  const router = useRouter();
+  const path = usePathname();
+  const [open, setOpen] = useState<number | null>(null);
+  const [q, setQ] = useState('');
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => setOpen(null), [path]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (bar.current && !bar.current.contains(e.target as Node)) setOpen(null); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  const home = role === 'ADMIN' ? '/admin' : '/seller';
+  const ordersPath = role === 'ADMIN' ? '/admin/orders' : '/seller/orders';
+  const groups = nav.filter((g) => g.title);
+  const search = (e: React.FormEvent) => { e.preventDefault(); if (q.trim()) router.push(`${ordersPath}?search=${encodeURIComponent(q.trim())}`); };
+
+  return (
+    <header ref={bar} className="sticky top-0 z-40 shadow">
+      <div className="flex h-12 items-center justify-between bg-brand px-4 text-white">
+        <Link href={home} className="flex items-center gap-2 font-semibold text-white">
+          <span className="grid h-7 w-7 place-items-center rounded bg-white text-sm text-brand">24</span> Dokan
+          <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
+        </Link>
+        <div className="flex items-center gap-3 text-sm">
+          <span className="hidden sm:inline">{user.name || user.email}{role === 'ADMIN' ? ` · ${user.superAdmin ? 'Super admin' : user.staffRole}` : ''}</span>
+          <button className="rounded border border-white/60 px-3 py-1 text-white hover:bg-white/10" onClick={onLogout}>Log out</button>
+        </div>
+      </div>
+      <nav className="flex min-h-12 flex-wrap items-center gap-1 bg-white px-3">
+        <Link href={home} aria-label="Dashboard" className={`grid h-9 w-9 place-items-center rounded text-lg ${active(home) ? 'bg-brand text-white' : 'text-brand hover:bg-slate-100'}`}>⌂</Link>
+        {groups.map((g, i) => {
+          const hasActive = g.items.some((it) => active(it.href));
+          return (
+            <div key={g.title} className="relative">
+              <button className={`flex h-12 items-center gap-1 px-3 text-sm font-medium ${hasActive || open === i ? 'bg-brand text-white' : 'text-brand hover:bg-slate-100'}`}
+                onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
+                {g.title}<span className="text-[10px]">▼</span>
+              </button>
+              {open === i && (
+                <ul className="absolute left-0 top-12 z-50 min-w-[220px] border border-slate-200 bg-white py-1 shadow-lg">
+                  {g.items.map((it) => (
+                    <li key={it.href}><Link href={it.href} className={`block px-4 py-2 text-sm ${active(it.href) ? 'bg-brand-soft font-medium text-brand-dark' : 'text-slate-700 hover:bg-slate-50'}`}>{it.label}</Link></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+        <form onSubmit={search} className="ml-auto flex shrink-0">
+          <input className="w-44 rounded-l border border-slate-300 px-3 py-1.5 text-sm focus:border-brand focus:outline-none md:w-64" placeholder="Search orders" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="rounded-r border border-l-0 border-slate-300 px-3 text-brand hover:bg-slate-50" aria-label="Search">⌕</button>
+        </form>
+      </nav>
+    </header>
   );
 }

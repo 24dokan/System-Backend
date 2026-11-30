@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, PageHeader, useLoad } from '@/components/ui';
-import { Pager, Paged, Table, qs, useDebounced } from '@/components/inventory';
+import { Pager, Paged, Table, qs, useDebounced, useQuerySearch } from '@/components/inventory';
 import { OrderBadge, SOURCE_LABEL, STATUS_LABEL, orderNo } from '@/components/orders';
 import { date, money } from '@/lib/format';
 
@@ -11,6 +11,7 @@ export default function MyOrders() {
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  useQuerySearch(setSearch);
   const ds = useDebounced(search);
   const list = useLoad<Paged<any>>(() => api(`/api/orders${qs({ status, search: ds, page, pageSize: 25 })}`), [status, ds, page]);
   return (

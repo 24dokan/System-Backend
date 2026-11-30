@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
-import { Badge, Card, Empty, Field, Modal, PageHeader, Spinner, StatusBadge, useAction, useLoad } from '@/components/ui';
+import { Badge, Empty, Field, Modal, PageHeader, Spinner, StatusBadge, useAction, useLoad } from '@/components/ui';
+import { ListLayout, PanelField } from '@/components/inventory';
 
 export default function Sellers() {
   const [status, setStatus] = useState('');
@@ -16,13 +17,12 @@ export default function Sellers() {
   return (
     <>
       <PageHeader title="Sellers" subtitle="A brand and a seller are the same thing" />
-      <div className="mb-4 flex flex-wrap gap-3">
-        <input className="input max-w-xs" placeholder="Search sellers" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="input max-w-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="SUSPENDED">Suspended</option>
-        </select>
-      </div>
-      <Card className="!p-0">
+      <ListLayout onReset={() => { setSearch(''); setStatus(''); }} panel={<>
+        <PanelField label="Seller name"><input className="input" value={search} onChange={(e) => setSearch(e.target.value)} /></PanelField>
+        <PanelField label="Status"><select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="SUSPENDED">Suspended</option></select></PanelField>
+      </>}>
+        <div className="-mx-5 -mb-5">
         {loading || !data ? <Spinner /> : !shown.length ? <Empty>No sellers.</Empty> : (
           <table className="tbl">
             <thead><tr><th>Brand</th><th>Status</th><th>Profile</th><th>Registered</th><th></th></tr></thead>
@@ -43,7 +43,8 @@ export default function Sellers() {
             </tbody>
           </table>
         )}
-      </Card>
+      </div>
+      </ListLayout>
       {declining && <Decline seller={declining} onClose={() => setDeclining(null)} onDone={() => { setDeclining(null); reload(); }} />}
     </>
   );

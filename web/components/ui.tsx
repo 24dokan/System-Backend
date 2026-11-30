@@ -1,4 +1,5 @@
 'use client';
+import { useRouter } from 'next/navigation';
 import { createContext, useContext, useState, ReactNode, useCallback, useEffect } from 'react';
 
 // ---------- toasts ----------
@@ -26,13 +27,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 // ---------- basics ----------
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+  const router = useRouter();
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      <div className="flex items-center gap-3">
+        <button type="button" aria-label="Back" title="Back" onClick={() => router.back()} className="grid h-9 w-9 place-items-center rounded border border-slate-300 text-brand hover:bg-slate-50">←</button>
+        <div>
+          <h1 className="text-2xl font-normal leading-tight text-slate-900">{title}</h1>
+          {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+        </div>
       </div>
-      <div className="flex gap-2">{actions}</div>
+      <div className="flex flex-wrap gap-2">{actions}</div>
     </div>
   );
 }
