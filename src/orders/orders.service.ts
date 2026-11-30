@@ -146,6 +146,7 @@ export class OrdersService {
       ...(q.from || q.to ? { placedAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(q.to) } : {}) } } : {}),
       ...(s ? { OR: [
         ...(num !== null ? [{ number: num }] : []),
+        { seller: { name: { contains: s, mode: 'insensitive' as const } } },
         { customerName: { contains: s, mode: 'insensitive' as const } }, { externalRef: { contains: s, mode: 'insensitive' as const } },
         { items: { some: { skuCode: { contains: s, mode: 'insensitive' as const } } } },
       ] } : {}),

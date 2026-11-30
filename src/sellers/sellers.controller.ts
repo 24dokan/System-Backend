@@ -4,6 +4,7 @@ import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Roles, Permission } from '../common/roles.decorator';
 import { UpdateBrandProfileDto } from '../catalog/dto/catalog.dto';
 import { UpdateProfileDto } from './dto/profile.dto';
+import { SuspendDto } from './dto/suspend.dto';
 import { ProfileService } from './profile.service';
 import { SellersService } from './sellers.service';
 
@@ -56,7 +57,7 @@ export class SellersController {
   }
 
   @Permission('sellers.suspend') @Post(':id/suspend')
-  suspend(@Param('id', ParseUUIDPipe) id: string) {
-    return this.sellers.setStatus(id, 'SUSPENDED');
+  suspend(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SuspendDto) {
+    return this.sellers.setStatus(id, 'SUSPENDED', dto.reason);
   }
 }

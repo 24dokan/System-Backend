@@ -22,6 +22,7 @@ export default function SellerDashboard() {
       {seller.status !== 'APPROVED' && (
         <div className="mb-5 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           Your account is <b>{seller.status === 'PENDING' ? 'waiting for approval' : 'suspended'}</b>.
+          {seller.statusReason && <span className="mt-1 block"><b>Reason:</b> {seller.statusReason}</span>}
           {seller.status === 'PENDING' && ' You can pick a package now. You can add products once an administrator approves your account and your payment is confirmed.'}
         </div>
       )}

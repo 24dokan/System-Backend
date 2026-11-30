@@ -3,27 +3,31 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
-import { Badge, Card, Empty, PageHeader, Spinner, StatusBadge, useAction, useLoad } from '@/components/ui';
+import { Badge, Card, Empty, Field, Modal, PageHeader, Spinner, StatusBadge, useAction, useLoad } from '@/components/ui';
 
 export default function Sellers() {
   const [status, setStatus] = useState('');
   const { data, loading, reload } = useLoad(() => api(`/api/sellers${status ? `?status=${status}` : ''}`), [status]);
   const { busy, run } = useAction();
-  const act = async (id: string, what: 'approve' | 'suspend') => {
-    if (await run(() => api(`/api/sellers/${id}/${what}`, { method: 'POST' }), what === 'approve' ? 'Seller approved' : 'Seller suspended')) reload();
-  };
+  const [search, setSearch] = useState('');
+  const [declining, setDeclining] = useState<any | null>(null);
+  const approve = async (id: string) => { if (await run(() => api(`/api/sellers/${id}/approve`, { method: 'POST' }), 'Seller approved')) reload(); };
+  const shown = (data ?? []).filter((s: any) => !search.trim() || `${s.name} ${s.slug}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <>
       <PageHeader title="Sellers" subtitle="A brand and a seller are the same thing" />
-      <select className="input mb-4 max-w-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="SUSPENDED">Suspended</option>
-      </select>
+      <div className="mb-4 flex flex-wrap gap-3">
+        <input className="input max-w-xs" placeholder="Search sellers" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className="input max-w-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="SUSPENDED">Suspended</option>
+        </select>
+      </div>
       <Card className="!p-0">
-        {loading || !data ? <Spinner /> : !data.length ? <Empty>No sellers.</Empty> : (
+        {loading || !data ? <Spinner /> : !shown.length ? <Empty>No sellers.</Empty> : (
           <table className="tbl">
             <thead><tr><th>Brand</th><th>Status</th><th>Profile</th><th>Registered</th><th></th></tr></thead>
             <tbody>
-              {data.map((s: any) => (
+              {shown.map((s: any) => (
                 <tr key={s.id}>
                   <td><div className="font-medium">{s.name}</div><div className="text-xs text-slate-400">{s.slug}</div></td>
                   <td><StatusBadge status={s.status} /></td>
@@ -31,8 +35,8 @@ export default function Sellers() {
                   <td className="text-slate-500">{date(s.createdAt)}</td>
                   <td className="text-right">
                     <Link className="btn-secondary btn-sm mr-2" href={`/admin/sellers/${s.id}`}>Profile</Link>
-                    {s.status !== 'APPROVED' && <button className="btn-primary btn-sm mr-2" disabled={busy} onClick={() => act(s.id, 'approve')}>Approve</button>}
-                    {s.status !== 'SUSPENDED' && <button className="btn-secondary btn-sm" disabled={busy} onClick={() => act(s.id, 'suspend')}>Suspend</button>}
+                    {s.status !== 'APPROVED' && <button className="btn-primary btn-sm mr-2" disabled={busy} onClick={() => approve(s.id)}>Approve</button>}
+                    {s.status !== 'SUSPENDED' && <button className="btn-secondary btn-sm" disabled={busy} onClick={() => setDeclining(s)}>{s.status === 'PENDING' ? 'Decline' : 'Suspend'}</button>}
                   </td>
                 </tr>
               ))}
@@ -40,6 +44,21 @@ export default function Sellers() {
           </table>
         )}
       </Card>
+      {declining && <Decline seller={declining} onClose={() => setDeclining(null)} onDone={() => { setDeclining(null); reload(); }} />}
     </>
+  );
+}
+
+function Decline({ seller, onClose, onDone }: { seller: any; onClose: () => void; onDone: () => void }) {
+  const { busy, run } = useAction();
+  const [reason, setReason] = useState('');
+  const word = seller.status === 'PENDING' ? 'Decline' : 'Suspend';
+  return (
+    <Modal title={`${word} ${seller.name}`} onClose={onClose}>
+      <div className="space-y-4">
+        <Field label="Reason (shown to the seller)" hint="Say what they need to change so they can fix it."><textarea className="input min-h-[90px]" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+        <div className="flex gap-2"><button className="btn-danger" disabled={busy || reason.trim().length < 3} onClick={async () => { if (await run(() => api(`/api/sellers/${seller.id}/suspend`, { method: 'POST', body: { reason } }), `${word === 'Decline' ? 'Declined' : 'Suspended'}`)) onDone(); }}>{word}</button><button className="btn-secondary" onClick={onClose}>Cancel</button></div>
+      </div>
+    </Modal>
   );
 }

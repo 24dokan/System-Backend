@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, Field, PageHeader, useAction, useLoad } from '@/components/ui';
-import { SkuPicker, qs } from '@/components/inventory';
+import { qs } from '@/components/inventory';
+import { SkuPicker } from '@/components/pickers';
 import { date } from '@/lib/format';
 
 const REASONS = [['COUNT', 'Stock count correction'], ['LOST', 'Lost'], ['DAMAGED', 'Damaged'], ['EXPIRED', 'Expired'], ['OTHER', 'Other']] as const;

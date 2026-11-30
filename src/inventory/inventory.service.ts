@@ -86,10 +86,10 @@ export class InventoryService {
         ...(q.q ? { OR: [{ code: { contains: q.q, mode: 'insensitive' } }, { product: { name: { contains: q.q, mode: 'insensitive' } } }] } : {}),
       },
       take: 20, orderBy: { code: 'asc' },
-      include: { product: { select: { name: true, sellerId: true } }, values: { include: { optionValue: { include: { option: true } } } }, stockLevels: q.warehouseId ? { where: { warehouseId: q.warehouseId } } : true },
+      include: { product: { select: { name: true, sellerId: true, media: { select: { mediaId: true }, orderBy: { position: 'asc' }, take: 1 } } }, values: { include: { optionValue: { include: { option: true } } } }, stockLevels: q.warehouseId ? { where: { warehouseId: q.warehouseId } } : true },
     });
     return skus.map((s) => ({
-      id: s.id, code: s.code, product: s.product.name, sellerId: s.product.sellerId, priceMinor: s.priceMinor,
+      id: s.id, code: s.code, product: s.product.name, sellerId: s.product.sellerId, coverMediaId: s.product.media[0]?.mediaId ?? null, priceMinor: s.priceMinor,
       variation: s.values.sort((a, b) => a.optionValue.option.position - b.optionValue.option.position).map((v) => v.optionValue.value).join(' / '),
       available: s.stockLevels.reduce((n, l) => n + l.onHand - l.reserved, 0),
     }));

@@ -8,19 +8,22 @@ export default function Payments() {
   const [status, setStatus] = useState('AWAITING_PAYMENT');
   const { data, loading, reload } = useLoad(() => api(`/api/subscriptions${status ? `?status=${status}` : ''}`), [status]);
   const [confirming, setConfirming] = useState<any>(null);
+  const [search, setSearch] = useState('');
+  const shown = (data ?? []).filter((s: any) => !search.trim() || `${s.seller.name} ${s.package.name}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <>
       <PageHeader title="Subscriptions & payments" subtitle="Confirm bank transfers once the money has arrived" />
+      <input className="input mb-3 max-w-xs" placeholder="Search by seller or package" value={search} onChange={(e) => setSearch(e.target.value)} />
       <select className="input mb-4 max-w-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="AWAITING_PAYMENT">Awaiting payment</option><option value="PENDING_APPROVAL">Awaiting account approval</option>
         <option value="ACTIVE">Active</option><option value="CANCELLED">Cancelled</option><option value="">All</option>
       </select>
       <Card className="!p-0">
-        {loading || !data ? <Spinner /> : !data.length ? <Empty>Nothing here.</Empty> : (
+        {loading || !data ? <Spinner /> : !shown.length ? <Empty>Nothing here.</Empty> : (
           <table className="tbl">
             <thead><tr><th>Seller</th><th>Package</th><th>Amount</th><th>Status</th><th>Requested</th><th></th></tr></thead>
             <tbody>
-              {data.map((s: any) => (
+              {shown.map((s: any) => (
                 <tr key={s.id}>
                   <td className="font-medium">{s.seller.name}</td><td>{s.package.name}</td><td>{money(s.package.priceMinor, s.package.currency)}</td>
                   <td><StatusBadge status={s.status} /></td><td className="text-slate-500">{date(s.createdAt)}</td>

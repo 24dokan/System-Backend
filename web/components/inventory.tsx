@@ -46,43 +46,5 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
   );
 }
 
-/** Finds a variation by code or product name. */
-export function SkuPicker({ sellerId, warehouseId, value, onPick, label }: { sellerId?: string; warehouseId?: string; value: any | null; onPick: (s: any | null) => void; label?: string }) {
-  const [q, setQ] = useState('');
-  const dq = useDebounced(q);
-  const [results, setResults] = useState<any[]>([]);
-  useEffect(() => {
-    if (value || dq.trim().length < 1) { setResults([]); return; }
-    let live = true;
-    api(`/api/skus/search${qs({ q: dq, sellerId, warehouseId })}`).then((r) => live && setResults(r)).catch(() => live && setResults([]));
-    return () => { live = false; };
-  }, [dq, sellerId, warehouseId, value]);
-  if (value) {
-    return (
-      <div className="flex items-center justify-between rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
-        <span><span className="font-mono">{value.code}</span> · {value.product}{value.variation ? `, ${value.variation}` : ''}</span>
-        <button type="button" className="text-brand hover:underline" onClick={() => { onPick(null); setQ(''); }}>Change</button>
-      </div>
-    );
-  }
-  return (
-    <div className="relative">
-      <input className="input" placeholder={label ?? 'Type a SKU or product name'} value={q} onChange={(e) => setQ(e.target.value)} />
-      {results.length > 0 && (
-        <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-slate-200 bg-white shadow-lg">
-          {results.map((s) => (
-            <li key={s.id}>
-              <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => onPick(s)}>
-                <span className="font-mono">{s.code}</span> · {s.product}{s.variation ? `, ${s.variation}` : ''}
-                <span className="ml-2 text-xs text-slate-400">{s.available} available</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export const stockTone = (available: number, level: number) => (available <= Math.floor(level / 2) ? 'red' : available <= level ? 'amber' : 'green');
 export const stockLabel = (available: number, level: number) => (available <= Math.floor(level / 2) ? 'Very low' : available <= level ? 'Low' : 'OK');

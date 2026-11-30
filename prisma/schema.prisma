@@ -64,6 +64,7 @@ model Seller {
   name      String
   slug      String       @unique
   status    SellerStatus @default(PENDING)
+  statusReason String? // why the account was declined or suspended, shown to the seller
   logoMediaId String?
   metaTitle   String?
   metaDescription String?

@@ -10,9 +10,12 @@ export default function Options() {
   const list = useLoad<any[]>(() => api(`/api/admin/options${tab === 'PENDING' ? '?status=PENDING' : ''}`), [tab]);
   const { busy, run } = useAction();
   const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState('');
   const [adding, setAdding] = useState<any | null>(null);
   const [rejecting, setRejecting] = useState<{ kind: 'option' | 'value'; id: string; label: string } | null>(null);
   if (!list.data) return <Spinner />;
+  const needle = search.trim().toLowerCase();
+  const shown = list.data.filter((d) => !needle || d.name.toLowerCase().includes(needle) || d.values.some((v: any) => v.value.toLowerCase().includes(needle)));
 
   const act = async (path: string, msg: string) => { if (await run(() => api(path, { method: 'POST', body: {} }), msg)) list.reload(); };
 
@@ -25,9 +28,10 @@ export default function Options() {
           <button key={k} className={tab === k ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
-      {!list.data.length ? <Card><Empty>{tab === 'PENDING' ? 'Nothing is waiting for approval.' : 'No options yet.'}</Empty></Card> : (
+      <input className="input mb-4 max-w-xs" placeholder="Search options or values" value={search} onChange={(e) => setSearch(e.target.value)} />
+      {!shown.length ? <Card><Empty>{search ? 'No options match your search.' : tab === 'PENDING' ? 'Nothing is waiting for approval.' : 'No options yet.'}</Empty></Card> : (
         <div className="space-y-4">
-          {list.data.map((d) => (
+          {shown.map((d) => (
             <Card key={d.id} title={d.name} actions={
               <div className="flex items-center gap-2">
                 <Badge tone={tone(d.status)}>{d.status === 'PENDING' ? 'Requested by a seller' : d.status === 'APPROVED' ? 'Approved' : 'Declined'}</Badge>

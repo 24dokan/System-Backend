@@ -26,10 +26,11 @@ export class SellersService {
     return this.prisma.seller.update({ where: { id }, data });
   }
 
-  async setStatus(id: string, status: SellerStatus) {
+  async setStatus(id: string, status: SellerStatus, reason?: string) {
     const seller = await this.get(id);
     if (seller.status === status) throw new BadRequestException(`Seller already ${status}`);
-    const updated = await this.prisma.seller.update({ where: { id }, data: { status } });
+    if (status === 'SUSPENDED' && !reason?.trim()) throw new BadRequestException('Give a reason so the seller knows what to change');
+    const updated = await this.prisma.seller.update({ where: { id }, data: { status, statusReason: status === 'SUSPENDED' ? reason!.trim() : null } });
     // Billing starts only after the Admin approves the account.
     if (status === 'APPROVED') await this.subscriptions.onSellerApproved(id);
     return updated;

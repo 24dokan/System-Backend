@@ -10,6 +10,14 @@ import { Transition, nextStatus } from './transitions';
 
 type Tx = Prisma.TransactionClient;
 
+/** Everything a reviewer needs to judge a product, not just the title and price. */
+const REVIEW_DETAIL = {
+  options: { include: { values: { orderBy: { position: 'asc' as const } } }, orderBy: { position: 'asc' as const } },
+  skus: { include: { values: { include: { optionValue: { include: { option: true } } } } }, orderBy: { code: 'asc' as const } },
+  features: { include: { feature: true } },
+  media: { include: { media: true }, orderBy: { position: 'asc' as const } },
+};
+
 @Injectable()
 export class ApprovalService {
   constructor(private prisma: PrismaService, private limits: LimitsService, private optionLibrary: OptionsService) {}
@@ -95,12 +103,12 @@ export class ApprovalService {
   async queue(page = 1, pageSize = 20) {
     const [products, revisions] = await Promise.all([
       this.prisma.product.findMany({
-        where: { status: 'PENDING' }, orderBy: { updatedAt: 'asc' }, skip: (page - 1) * pageSize, take: pageSize,
-        include: { seller: true, category: true, skus: true, media: { include: { media: true } } },
+        where: { status: 'PENDING' }, orderBy: [{ seller: { name: 'asc' } }, { updatedAt: 'asc' }], skip: (page - 1) * pageSize, take: pageSize,
+        include: { seller: true, category: true, ...REVIEW_DETAIL },
       }),
       this.prisma.productRevision.findMany({
-        where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, skip: (page - 1) * pageSize, take: pageSize,
-        include: { product: { include: { seller: true, category: true, skus: true } } },
+        where: { status: 'PENDING' }, orderBy: [{ product: { seller: { name: 'asc' } } }, { createdAt: 'asc' }], skip: (page - 1) * pageSize, take: pageSize,
+        include: { product: { include: { seller: true, category: true, ...REVIEW_DETAIL } } },
       }),
     ]);
     return { products, revisions, page, pageSize };

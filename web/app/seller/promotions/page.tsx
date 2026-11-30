@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Badge, Card, Field, Modal, PageHeader, useAction, useLoad } from '@/components/ui';
 import { Pager, Paged, Table, qs } from '@/components/inventory';
+import { ProductPicker } from '@/components/pickers';
 import { date, money, toMinor } from '@/lib/format';
 import { PROMO_LABEL, PROMO_TONE, off } from '@/components/promotions';
 
@@ -38,12 +39,11 @@ export default function MyPromotions() {
 
 function Create({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { busy, run } = useAction();
-  const products = useLoad<any>(() => api('/api/products?status=APPROVED&pageSize=100'));
-  const [productId, setProductId] = useState('');
+  const [product, setProduct] = useState<any | null>(null);
+  const productId = product?.id ?? '';
   const detail = useLoad<any>(() => (productId ? api(`/api/products/${productId}`) : Promise.resolve(null)), [productId]);
   const [f, setF] = useState({ name: '', skuId: '', type: 'PERCENT', value: '', startsAt: '', endsAt: '' });
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
-  const list: any[] = Array.isArray(products.data) ? products.data : products.data?.rows ?? products.data?.items ?? [];
   const value = f.type === 'PERCENT' ? Number(f.value) : toMinor(f.value) ?? 0;
   const ok = productId && f.name.length >= 2 && value > 0 && f.startsAt && f.endsAt;
   const save = async () => {
@@ -53,7 +53,7 @@ function Create({ onClose, onDone }: { onClose: () => void; onDone: () => void }
   return (
     <Modal title="New promotion" onClose={onClose}>
       <div className="space-y-4">
-        <Field label="Product"><select className="input" value={productId} onChange={(e) => { setProductId(e.target.value); set('skuId', ''); }}><option value="">Choose an approved product</option>{list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+        <Field label="Product"><ProductPicker value={product} onPick={(p) => { setProduct(p); set('skuId', ''); }} /></Field>
         {detail.data && detail.data.skus?.length > 1 && <Field label="Applies to"><select className="input" value={f.skuId} onChange={(e) => set('skuId', e.target.value)}><option value="">All variations</option>{detail.data.skus.map((s: any) => <option key={s.id} value={s.id}>{s.code}</option>)}</select></Field>}
         <Field label="Name"><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="11.11 sale" /></Field>
         <div className="grid grid-cols-2 gap-4">

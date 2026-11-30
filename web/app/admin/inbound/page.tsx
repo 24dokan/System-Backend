@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Badge, Card, Field, Modal, PageHeader, useAction, useLoad } from '@/components/ui';
-import { Pager, Paged, SkuPicker, Table, qs } from '@/components/inventory';
+import { Pager, Paged, Table, qs } from '@/components/inventory';
+import { SkuPicker } from '@/components/pickers';
 import { useAuth } from '@/lib/auth';
 
 const tone: Record<string, string> = { EXPECTED: 'amber', RECEIVED: 'green', CANCELLED: 'gray' };

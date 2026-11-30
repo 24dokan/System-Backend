@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, Field, PageHeader, useAction, useLoad } from '@/components/ui';
-import { SkuPicker } from '@/components/inventory';
+import { SkuPicker } from '@/components/pickers';
 import { SOURCES, SOURCE_LABEL } from '@/components/orders';
 import { fromMinor, money, toMinor } from '@/lib/format';
 
@@ -78,6 +78,10 @@ export default function CreateOrder() {
             <Field label="Shipping (RM)"><input className="input" value={f.shipping} onChange={(e) => set('shipping', e.target.value)} /></Field>
             <Field label="Discount (RM)"><input className="input" value={f.discount} onChange={(e) => set('discount', e.target.value)} /></Field>
             <div className="flex justify-between border-t pt-3 text-base font-semibold"><span>Total</span><span>{money(total)}</span></div>
+            {!ok && <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
+              {!f.sellerId && <li>Choose a seller</li>}{!f.warehouseId && <li>Choose a warehouse</li>}
+              {!lines.every((l) => l.sku) && <li>Pick a variation for every item</li>}{!f.customerName && <li>Enter the customer name</li>}{f.address.length < 5 && <li>Enter the delivery address</li>}
+            </ul>}
             <button className="btn-primary w-full" disabled={busy || !ok} onClick={save}>Create order</button>
           </div>
         </Card>

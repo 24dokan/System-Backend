@@ -56,7 +56,7 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-300 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col self-start bg-slate-900 text-slate-300 md:flex">
         <div className="flex h-14 items-center gap-2 px-5 text-lg font-semibold text-white">
           <span className="grid h-7 w-7 place-items-center rounded bg-brand text-sm">24</span> Dokan
         </div>

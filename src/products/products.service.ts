@@ -73,12 +73,13 @@ export class ProductsService {
     const pageSize = q.pageSize ?? 20;
     const where: Prisma.ProductWhereInput = {
       status: q.status,
+      ...(q.search?.trim() ? { name: { contains: q.search.trim(), mode: 'insensitive' as const } } : {}),
       sellerId: user.role === 'ADMIN' ? q.sellerId : user.sellerId!,
     };
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({
         where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize,
-        include: { category: true, _count: { select: { skus: true } } },
+        include: { category: true, _count: { select: { skus: true } }, media: { include: { media: true }, orderBy: { position: 'asc' }, take: 1 } },
       }),
       this.prisma.product.count({ where }),
     ]);

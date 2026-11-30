@@ -13,10 +13,12 @@ export default function Orders() {
   const [status, setStatus] = useState('');
   const [source, setSource] = useState('');
   const [search, setSearch] = useState('');
+  const [sellerId, setSellerId] = useState('');
+  const sellers = useLoad<any[]>(() => api('/api/sellers/options'));
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<string[]>([]);
   const ds = useDebounced(search);
-  const list = useLoad<Paged<any> & { counts: Record<string, number> }>(() => api(`/api/orders${qs({ status, source, search: ds, page, pageSize: 25 })}`), [status, source, ds, page]);
+  const list = useLoad<Paged<any> & { counts: Record<string, number> }>(() => api(`/api/orders${qs({ status, source, sellerId, search: ds, page, pageSize: 25 })}`), [status, source, sellerId, ds, page]);
   const { busy, run } = useAction();
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const act = async (step: 'pack' | 'ready' | 'ship') => {
@@ -39,7 +41,10 @@ export default function Orders() {
         ))}
       </div>
       <div className="mb-4 flex flex-wrap gap-3">
-        <input className="input max-w-xs" placeholder="Search order no., customer, SKU" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+        <input className="input max-w-xs" placeholder="Search order no., seller, customer, SKU" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+        <select className="input max-w-[200px]" value={sellerId} onChange={(e) => { setSellerId(e.target.value); setPage(1); }}>
+          <option value="">All sellers</option>{sellers.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
         <select className="input max-w-[180px]" value={source} onChange={(e) => { setSource(e.target.value); setPage(1); }}>
           <option value="">All sources</option>{SOURCES.map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}
         </select>
