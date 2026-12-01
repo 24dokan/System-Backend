@@ -81,7 +81,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
 
   return (
     <header ref={bar} className="sticky top-0 z-40 shadow">
-      <div className="flex h-12 items-center justify-between bg-brand px-4 text-white">
+      <div className="bg-brand text-white"><div className="mx-auto flex h-12 w-full max-w-[1400px] items-center justify-between px-4 md:px-5">
         <Link href={home} className="flex items-center gap-2 font-semibold text-white">
           <span className="grid h-7 w-7 place-items-center rounded bg-white text-sm text-brand">24</span> Dokan
           <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
@@ -90,8 +90,8 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
           <span className="hidden sm:inline">{user.name || user.email}{role === 'ADMIN' ? ` · ${user.superAdmin ? 'Super admin' : user.staffRole}` : ''}</span>
           <button className="rounded border border-white/60 px-3 py-1 text-white hover:bg-white/10" onClick={onLogout}>Log out</button>
         </div>
-      </div>
-      <nav className="flex min-h-12 flex-wrap items-center gap-1 bg-white px-3">
+      </div></div>
+      <div className="bg-white"><nav className="mx-auto flex min-h-12 w-full max-w-[1400px] flex-wrap items-center gap-1 px-3 md:px-4">
         <Link href={home} aria-label="Dashboard" className={`grid h-9 w-9 place-items-center rounded text-lg ${active(home) ? 'bg-brand text-white' : 'text-brand hover:bg-slate-100'}`}>⌂</Link>
         {groups.map((g, i) => {
           const hasActive = g.items.some((it) => active(it.href));
@@ -115,7 +115,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
           <input className="w-44 rounded-l border border-slate-300 px-3 py-1.5 text-sm focus:border-brand focus:outline-none md:w-64" placeholder="Search orders" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="rounded-r border border-l-0 border-slate-300 px-3 text-brand hover:bg-slate-50" aria-label="Search">⌕</button>
         </form>
-      </nav>
+      </nav></div>
     </header>
   );
 }
