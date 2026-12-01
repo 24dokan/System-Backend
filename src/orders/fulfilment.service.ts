@@ -31,17 +31,17 @@ export class FulfilmentService {
   }
 
   /** Hands the parcel to the courier. The reserved units leave the shelf for good. */
-  async ship(user: AuthUser, ids: string[]) {
+  async ship(user: AuthUser, ids: string[], courier?: string) {
     const done: string[] = [];
     const skipped: { id: string; reason: string }[] = [];
     for (const id of ids) {
       try {
         await this.prisma.$transaction(async (tx) => {
-          const claimed = await tx.order.updateMany({ where: { id, status: { in: ['PACKED', 'WAITING_PICKUP'] } }, data: { status: 'SHIPPED', shippedAt: new Date() } });
+          const claimed = await tx.order.updateMany({ where: { id, status: { in: ['PACKED', 'WAITING_PICKUP'] } }, data: { status: 'SHIPPED', shippedAt: new Date(), ...(courier?.trim() ? { courier: courier.trim() } : {}) } });
           if (!claimed.count) throw new BadRequestException('Pack the order first');
           const o = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: { select: { id: true } } } });
           await this.stock.ship(tx, o.items.map((i) => i.id), { userId: user.id, refLabel: `#${o.number}` });
-          await tx.orderEvent.create({ data: { orderId: id, action: 'SHIPPED', userId: user.id } });
+          await tx.orderEvent.create({ data: { orderId: id, action: 'SHIPPED', userId: user.id, note: courier?.trim() ? `Collected by ${courier.trim()}` : null } });
         });
         done.push(id);
       } catch (e) { skipped.push({ id, reason: (e as Error).message }); }

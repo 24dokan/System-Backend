@@ -24,6 +24,8 @@ export const PERMISSIONS = [
   { key: 'orders.cancel', group: 'Orders', label: 'Cancel orders' },
   { key: 'returns.manage', group: 'Orders', label: 'Record and inspect returns' },
   { key: 'reports.view', group: 'Reports', label: 'View sales reports' },
+  { key: 'accounting.view', group: 'Accounting', label: 'View seller balances, commission and payouts' },
+  { key: 'accounting.manage', group: 'Accounting', label: 'Create payouts to sellers and record the bank transfer' },
   { key: 'promotions.review', group: 'Products', label: 'Approve or reject seller promotions' },
   { key: 'seo.manage', group: 'Products', label: 'Edit search and sharing details of any product or seller' },
   { key: 'currency.manage', group: 'Settings', label: 'Manage currencies and exchange rates' },

@@ -16,6 +16,7 @@ import * as argon2 from 'argon2';
 import { randomUUID } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, resolve } from 'path';
+import { commissionOf, settlementTotals } from '../src/accounting/commission.rules';
 import { planAllocation } from '../src/inventory/stock.rules';
 import { initials, tilePng } from './demo-images';
 
@@ -230,7 +231,7 @@ async function main() {
   const roles = {
     warehouse: await role('Warehouse staff', 'Stock, orders and returns', ['inventory.view', 'inventory.manage', 'orders.view', 'orders.manage', 'orders.cancel', 'returns.manage', 'products.view']),
     reviewer: await role('Catalogue reviewer', 'Reviews products, options and promotions', ['products.view', 'products.review', 'options.manage', 'features.manage', 'promotions.review', 'sellers.view', 'seo.manage', 'translations.manage']),
-    finance: await role('Finance', 'Subscriptions, payments and sales reports', ['payments.view', 'payments.confirm', 'reports.view', 'sellers.view', 'sellers.view_sensitive', 'currency.manage', 'bank.manage']),
+    finance: await role('Finance', 'Subscriptions, payments, seller payouts and sales reports', ['payments.view', 'payments.confirm', 'accounting.view', 'accounting.manage', 'reports.view', 'sellers.view', 'sellers.view_sensitive', 'currency.manage', 'bank.manage']),
     support: await role('Seller support', 'Looks after sellers and their orders', ['sellers.view', 'sellers.approve', 'sellers.suspend', 'orders.view', 'products.view', 'inventory.view']),
   };
   const staff = async (email: string, name: string, roleId: string, isActive = true) =>
@@ -238,7 +239,7 @@ async function main() {
   const hafiz = await staff('warehouse@example.com', 'Hafiz (Warehouse)', roles.warehouse.id);
   const aiman = await staff('warehouse2@example.com', 'Aiman (Warehouse, Penang)', roles.warehouse.id);
   const reviewer = await staff('reviewer@example.com', 'Mei (Reviewer)', roles.reviewer.id);
-  await staff('finance@example.com', 'Kavitha (Finance)', roles.finance.id);
+  const kavitha = await staff('finance@example.com', 'Kavitha (Finance)', roles.finance.id);
   await staff('support@example.com', 'Jason (Seller support)', roles.support.id);
   await staff('former@example.com', 'Former employee (deactivated)', roles.support.id, false);
   const workers = [admin.id, hafiz.id, hafiz.id, aiman.id];
@@ -253,6 +254,7 @@ async function main() {
       categories[name] = c.id;
     }
   }
+  const rateOf: Record<string, number> = Object.fromEntries(CATEGORIES.flatMap(([parent, rate, kids]) => [[parent, rate], ...kids.map(([n, r]) => [n, r])]));
   await prisma.category.create({ data: { name: 'Seasonal (Hari Raya)', parentId: categories['Food & Drink'], commissionPercent: 5, isActive: false } });
 
   // ---------- product features (extra fields) ----------
@@ -296,7 +298,7 @@ async function main() {
   }
 
   // ---------- sellers, their profiles, subscriptions and products ----------
-  type SkuInfo = { id: string; code: string; productId: string; productName: string; label: string; sellerKey: string; priceMinor: number; demand: number; stock: number };
+  type SkuInfo = { id: string; code: string; productId: string; productName: string; label: string; sellerKey: string; priceMinor: number; percent: number; demand: number; stock: number };
   const skus: SkuInfo[] = [];
   const sellerIds: Record<string, string> = {};
   const productIds: Record<string, string> = {};
@@ -403,7 +405,7 @@ async function main() {
         const priceMinor = p.prices?.[code] ?? p.price;
         const lowStockLevel = Math.max(3, Math.round((p.stock ?? 0) / 3)); // alert at about a third of a normal delivery
         const sku = await prisma.sku.create({ data: { productId: product.id, code, priceMinor, lowStockLevel, createdAt: created, values: { create: c.map((v) => ({ optionValueId: v.id })) } } });
-        skus.push({ id: sku.id, code, productId: product.id, productName: p.name, label: c.map((v) => v.value).join(' / '), sellerKey: s.key, priceMinor, demand: p.demand ?? 1, stock: live ? p.stock ?? 0 : 0 });
+        skus.push({ id: sku.id, code, productId: product.id, productName: p.name, label: c.map((v) => v.value).join(' / '), sellerKey: s.key, priceMinor, percent: rateOf[p.category], demand: p.demand ?? 1, stock: live ? p.stock ?? 0 : 0 });
       }
 
       // review history
@@ -456,7 +458,7 @@ async function main() {
   let orderNo = 10000;
   let returnNo = 2000;
   type Line = { itemId: string; sku: SkuInfo; qty: number; allocs: { location: string; qty: number }[] };
-  type OpenOrder = { id: string; number: number; wh: string; lines: Line[]; plan: { day: number; action: 'PACK' | 'READY' | 'SHIP' | 'CANCEL' }[]; packed: boolean; shipped: boolean; cancelled: boolean };
+  type OpenOrder = { id: string; number: number; wh: string; lines: Line[]; plan: { day: number; action: 'PACK' | 'READY' | 'SHIP' | 'CANCEL' }[]; packed: boolean; shipped: boolean; cancelled: boolean; sellerKey: string; shippedAt?: Date; itemsMinor: number; commissionMinor: number };
   const orders: OpenOrder[] = [];
   type PendingReturn = { code: string; day: number; skuId: string; wh: string; location: string; qty: number; outcome: 'RESTOCKED' | 'DAMAGED' | 'SELLER_CHECK' };
   const inspections: PendingReturn[] = [];
@@ -522,22 +524,23 @@ async function main() {
     const c = pick(customers);
     const placedAt = ago(day, between(2, 12));
     const itemsMinor = lines.reduce((n, l) => n + l.sku.priceMinor * l.qty, 0);
+    const commissionMinor = lines.reduce((n, l) => n + commissionOf(l.sku.priceMinor, l.qty, l.sku.percent), 0);
     const shippingMinor = itemsMinor >= 15000 ? 0 : pick([490, 600, 800]);
     const discountMinor = chance(0.2) ? pick([300, 500, 1000]) : 0;
     const order = await prisma.order.create({
       data: {
         number, source: source as never, externalRef: source === 'STOREFRONT' ? null : `${source.slice(0, 2)}${260000000 + number * 7}`,
         sellerId: sellerIds[sellerKey], warehouseId: wh, status: 'TO_PACK', customerName: c[0], customerPhone: c[1], address: c[2],
-        itemsMinor, shippingMinor, discountMinor, totalMinor: itemsMinor + shippingMinor - discountMinor, placedAt, createdAt: placedAt,
+        itemsMinor, shippingMinor, discountMinor, totalMinor: itemsMinor + shippingMinor - discountMinor, commissionMinor, placedAt, createdAt: placedAt,
         note: chance(0.08) ? pick(['Please wrap as a gift', 'Call before delivery', 'Leave with the guard house']) : null,
         createdById: source === 'STOREFRONT' ? admin.id : pick(workers),
       },
     });
     await orderEvent(order.id, 'CREATED', placedAt, source === 'STOREFRONT' ? undefined : `Imported from ${source[0] + source.slice(1).toLowerCase()}`);
     const label = `#${number}`;
-    const open: OpenOrder = { id: order.id, number, wh, lines: [], plan: [], packed: false, shipped: false, cancelled: false };
+    const open: OpenOrder = { id: order.id, number, wh, lines: [], plan: [], packed: false, shipped: false, cancelled: false, sellerKey, itemsMinor, commissionMinor };
     for (const l of lines) {
-      const item = await prisma.orderItem.create({ data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.productName, variationLabel: l.sku.label, skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.sku.priceMinor } });
+      const item = await prisma.orderItem.create({ data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.productName, variationLabel: l.sku.label, skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.sku.priceMinor, commissionPercent: l.sku.percent } });
       const plan = planAllocation(l.rows, l.qty);
       const allocs = [];
       for (const a of plan.allocations) {
@@ -550,7 +553,9 @@ async function main() {
     }
     // What happens next, by day. Steps that fall in the future have not happened yet, so recent orders stay open.
     const r = rand();
-    if (r < 0.035) open.plan.push({ day, action: 'CANCEL' }); // cancelled before packing
+    if (day >= 3 && day <= 6 && chance(0.12)) { /* forgotten in the warehouse: still waiting to be packed */ }
+    else if (r < 0.035) open.plan.push({ day, action: 'CANCEL' }); // cancelled before packing
+    else if (day >= 4 && day <= 8 && chance(0.1)) open.plan.push({ day: day - 1, action: 'PACK' }); // packed but the courier never came
     else {
       const packDay = day - (chance(0.15) ? 0 : chance(0.75) ? 1 : 2);
       open.plan.push({ day: packDay, action: 'PACK' });
@@ -564,6 +569,16 @@ async function main() {
   };
 
   const cancelReasons = ['Customer changed their mind', 'Customer ordered the wrong variation', 'Address could not be reached', 'Duplicate order from the marketplace', 'Payment was not completed'];
+  // Who collects the parcel. About 1 in 25 shipped orders has no courier written down, so the check for that has something to find.
+  const COURIERS: [string, string][] = [['J&T Express', 'JT'], ['Ninja Van', 'NV'], ['Pos Laju', 'EP'], ['SPX Express', 'MY']];
+  const couriers = new Map<string, { courier: string | null; trackingNo: string | null }>();
+  const courierFor = (o: OpenOrder) => {
+    if (couriers.has(o.id)) return couriers.get(o.id)!;
+    const [name, prefix] = pick(COURIERS);
+    const given = chance(0.04) ? { courier: null, trackingNo: null } : { courier: name, trackingNo: `${prefix}${String(between(10000000, 99999999))}${String(o.number).slice(-4)}` };
+    couriers.set(o.id, given);
+    return given;
+  };
   const runStep = async (o: OpenOrder, action: 'PACK' | 'READY' | 'SHIP' | 'CANCEL', day: number) => {
     const at = ago(day, rand());
     const label = `#${o.number}`;
@@ -573,14 +588,16 @@ async function main() {
       await orderEvent(o.id, 'PACKED', at, undefined, who);
       o.packed = true;
     } else if (action === 'READY') {
-      await prisma.order.update({ where: { id: o.id }, data: { status: 'WAITING_PICKUP' } });
+      await prisma.order.update({ where: { id: o.id }, data: { status: 'WAITING_PICKUP', ...courierFor(o) } });
       await orderEvent(o.id, 'READY_FOR_PICKUP', at, undefined, who);
     } else if (action === 'SHIP') {
       for (const l of o.lines) for (const a of l.allocs) await move(l.sku.id, o.wh, a.location, 'SHIPPED', { onHand: -a.qty, reserved: -a.qty }, label, at, undefined, who);
       await prisma.stockAllocation.deleteMany({ where: { orderItemId: { in: o.lines.map((l) => l.itemId) } } });
-      await prisma.order.update({ where: { id: o.id }, data: { status: 'SHIPPED', shippedAt: at } });
-      await orderEvent(o.id, 'SHIPPED', at, `Collected by ${pick(['J&T Express', 'Ninja Van', 'Pos Laju', 'SPX Express'])}`, who);
+      const given = couriers.get(o.id) ?? courierFor(o);
+      await prisma.order.update({ where: { id: o.id }, data: { status: 'SHIPPED', shippedAt: at, ...given } });
+      await orderEvent(o.id, 'SHIPPED', at, given.courier ? `Collected by ${given.courier}` : undefined, who);
       o.shipped = true;
+      o.shippedAt = at;
       if (chance(0.09) && day >= 2) scheduledReturns.push({ day: day - between(2, Math.min(6, day)), order: o });
     } else {
       const reason = pick(cancelReasons);
@@ -610,13 +627,14 @@ async function main() {
     const l = pick(o.lines);
     const a = l.allocs[0];
     const qty = 1;
-    const [reason, outcome] = pick(returnReasons);
+    const [reason, picked] = pick(returnReasons);
+    const outcome = picked === 'SELLER_CHECK' && day > 12 ? 'RESTOCKED' : picked; // old cases were long ago settled with the seller
     const code = `R-${++returnNo}`;
     const at = ago(day, 4);
     await move(l.sku.id, o.wh, a.location, 'RETURNED', { inspection: qty }, code, at, reason, hafiz.id);
     await prisma.returnRecord.create({ data: { code, orderId: o.id, orderItemId: l.itemId, skuId: l.sku.id, warehouseId: o.wh, qty, location: a.location, reason, receivedAt: at, createdById: hafiz.id } });
     await orderEvent(o.id, 'RETURN_RECEIVED', at, `${code}: ${qty} unit(s)`, hafiz.id);
-    inspections.push({ code, day: day - between(0, 2), skuId: l.sku.id, wh: o.wh, location: a.location, qty, outcome });
+    if (!(day >= 5 && day <= 12 && chance(0.25))) inspections.push({ code, day: day - between(0, 2), skuId: l.sku.id, wh: o.wh, location: a.location, qty, outcome }); // some are forgotten
   };
   const inspect = async (p: PendingReturn) => {
     const at = ago(p.day, 1);
@@ -721,6 +739,48 @@ async function main() {
     await prisma.marketplaceSync.create({ data: { skuId: k.id, syncedQty: synced, syncedAt: ago(1, between(1, 8)) } });
   }
 
+  // ---------- seller payouts ----------
+  // Each seller's older shipped orders were paid out in batches; the last two weeks are still to be paid.
+  let settlementNo = 0;
+  const settle = async (sellerKey: string, fromDays: number, toDays: number, status: 'PAID' | 'PENDING', note?: string) => {
+    const batch = orders.filter((o) => o.sellerKey === sellerKey && o.shipped && !o.cancelled && o.shippedAt && o.shippedAt <= ago(toDays) && o.shippedAt > ago(fromDays));
+    if (!batch.length) return;
+    const t = settlementTotals(batch);
+    const code = `S-${String(++settlementNo).padStart(4, '0')}`;
+    const upTo = ago(toDays);
+    const paidAt = ago(toDays - 2);
+    const st = await prisma.settlement.create({
+      data: {
+        code, sellerId: sellerIds[sellerKey], status, ...t, upTo, note, createdById: kavitha.id, createdAt: ago(toDays - 1),
+        ...(status === 'PAID' ? { paidAt, paidById: kavitha.id, paymentRef: `FPX${between(10000000, 99999999)}` } : {}),
+      },
+    });
+    await prisma.order.updateMany({ where: { id: { in: batch.map((o) => o.id) } }, data: { settlementId: st.id } });
+    for (const o of batch) o.shippedAt = undefined; // each order goes into one payout only
+  };
+  for (const key of ['NB', 'UT', 'KC', 'LS', 'GL']) await settle(key, 80, 30, 'PAID', 'Monthly payout');
+  for (const key of ['NB', 'UT', 'KC']) await settle(key, 30, 16, 'PAID', 'Fortnightly payout');
+  await settle('GL', 30, 16, 'PENDING', 'Waiting for the bank transfer');
+  await settle('LS', 30, 16, 'PENDING');
+  await settle('GE', 80, 20, 'PAID', 'Final payout before the account was suspended');
+  await settle('RL', 80, 32, 'PAID', 'Monthly payout');
+  // Rumah Living has not been paid for a while, so the "sellers waiting to be paid" check has something to show.
+  const cancelled = orders.filter((o) => o.sellerKey === 'UT' && o.shipped && o.shippedAt).slice(0, 3);
+  if (cancelled.length) {
+    const t = settlementTotals(cancelled);
+    await prisma.settlement.create({
+      data: { code: `S-${String(++settlementNo).padStart(4, '0')}`, sellerId: sellerIds.UT, status: 'CANCELLED', ...t, upTo: ago(12), note: 'Bank details were wrong', createdById: kavitha.id, createdAt: ago(10), cancelledAt: ago(9), cancelReason: 'The seller changed bank account. Payout will be made again once the new account is confirmed.' },
+    });
+  }
+
+  // ---------- seller team logins ----------
+  const teamMember = async (email: string, name: string, sellerKey: string, isActive = true) =>
+    prisma.user.create({ data: { email, passwordHash: hash, role: 'SELLER', sellerId: sellerIds[sellerKey], name, isActive, createdAt: ago(40) } });
+  await teamMember('nur.packer@example.com', 'Farah (packing)', 'NB');
+  await teamMember('nur.admin@example.com', 'Adam (accounts)', 'NB');
+  await teamMember('nur.old@example.com', 'Left the company', 'NB', false);
+  await teamMember('urban.helper@example.com', 'Chloe (customer service)', 'UT');
+
   // ---------- promotions ----------
   const promo = (sellerKey: string, productKey: string, name: string, type: 'PERCENT' | 'FIXED', value: number, startsAt: Date, endsAt: Date, status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'CANCELLED', extra: { skuCode?: string; rejectReason?: string } = {}) =>
     prisma.promotion.create({
@@ -766,7 +826,7 @@ async function main() {
 
   // ---------- counters so new numbers carry on ----------
   const counter = (name: string, value: number) => prisma.counter.upsert({ where: { name }, update: { value }, create: { name, value } });
-  await counter('order', orderNo); await counter('inbound', inboundNo); await counter('return', returnNo);
+  await counter('order', orderNo); await counter('inbound', inboundNo); await counter('return', returnNo); await counter('settlement', settlementNo);
 
   // ---------- summary ----------
   const byStatus = await prisma.order.groupBy({ by: ['status'], _count: true });
@@ -777,6 +837,7 @@ async function main() {
   console.log(`Logins, password ${DEMO_PASSWORD}:`);
   console.log(`  Sellers: ${SELLERS.map((s) => `${s.email} (${s.name}${s.status !== 'APPROVED' ? `, ${s.status.toLowerCase()}` : s.sub !== 'ACTIVE' ? ', awaiting payment' : ''})`).join(', ')}`);
   console.log('  Staff: warehouse@, warehouse2@, reviewer@, finance@, support@example.com');
+  console.log('  Team logins: nur.packer@, nur.admin@, urban.helper@example.com (they work in their store but cannot manage the team)');
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => prisma.$disconnect());

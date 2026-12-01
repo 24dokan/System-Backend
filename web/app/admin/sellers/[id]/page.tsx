@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Badge, Card, PageHeader, Spinner, StatusBadge, useLoad } from '@/components/ui';
 import SeoCard from '@/components/SeoCard';
+import { TeamView } from '@/components/TeamCard';
 import { useAuth } from '@/lib/auth';
 
 const yn = (v: any) => (v === true ? 'Yes' : v === false ? 'No' : '—');
@@ -40,6 +41,7 @@ export default function SellerProfileView() {
             </dl>
           </Card>
         ))}
+        <TeamView admin sellerId={id} />
         {can('seo.manage') && <SeoCard path={`/api/seo/sellers/${id}`} />}
       </div>
     </>

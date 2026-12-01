@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Permission } from '../common/roles.decorator';
 import { CategoriesService } from './categories.service';
 import { FeaturesService } from './features.service';
@@ -11,6 +11,7 @@ export class FeaturesController {
 
   @Get() list() { return this.features.list(); }
   @Permission('features.manage') @Post() create(@Body() dto: FeatureDto) { return this.features.create(dto.name); }
+  @Permission('features.manage') @Delete(':id') @HttpCode(204) remove(@Param('id', ParseUUIDPipe) id: string) { return this.features.remove(id); }
   @Permission('features.manage') @Patch(':id')
   rename(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FeatureDto) {
     return this.features.rename(id, dto.name);

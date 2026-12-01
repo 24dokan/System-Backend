@@ -67,7 +67,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 const TONES: Record<string, string> = {
   green: 'bg-emerald-100 text-emerald-800', amber: 'bg-amber-100 text-amber-800', red: 'bg-red-100 text-red-800',
-  blue: 'bg-sky-100 text-sky-800', gray: 'bg-slate-200 text-slate-700',
+  blue: 'bg-sky-100 text-sky-800', gray: 'bg-slate-200 text-slate-700', purple: 'bg-violet-100 text-violet-800',
 };
 export function Badge({ tone = 'gray', children }: { tone?: string; children: ReactNode }) {
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${TONES[tone]}`}>{children}</span>;

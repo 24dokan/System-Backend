@@ -6,7 +6,7 @@ export class FeaturesService {
   constructor(private prisma: PrismaService) {}
 
   list() {
-    return this.prisma.feature.findMany({ orderBy: { name: 'asc' } });
+    return this.prisma.feature.findMany({ orderBy: { name: 'asc' }, include: { _count: { select: { products: true } } } });
   }
 
   async create(name: string) {
@@ -27,5 +27,13 @@ export class FeaturesService {
     const f = await this.prisma.feature.findUnique({ where: { id } });
     if (!f) throw new NotFoundException('Feature not found');
     return f;
+  }
+
+  /** A feature can only be removed while no product uses it. */
+  async remove(id: string) {
+    await this.get(id);
+    const used = await this.prisma.productFeature.count({ where: { featureId: id } });
+    if (used) throw new ConflictException(`${used} product${used === 1 ? ' uses' : 's use'} this feature, so it cannot be deleted`);
+    await this.prisma.feature.delete({ where: { id } });
   }
 }

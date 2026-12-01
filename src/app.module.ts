@@ -23,6 +23,9 @@ import { SeoModule } from './seo/seo.module';
 import { PromotionsModule } from './promotions/promotions.module';
 import { CurrencyModule } from './currency/currency.module';
 import { TranslationsModule } from './translations/translations.module';
+import { AccountingModule } from './accounting/accounting.module';
+import { DiscrepanciesModule } from './discrepancies/discrepancies.module';
+import { TeamModule } from './team/team.module';
 
 @Module({
   imports: [
@@ -46,6 +49,9 @@ import { TranslationsModule } from './translations/translations.module';
     PromotionsModule,
     CurrencyModule,
     TranslationsModule,
+    AccountingModule,
+    DiscrepanciesModule,
+    TeamModule,
   ],
   providers: [
     // Order matters: authenticate first, then check roles, then check permissions.

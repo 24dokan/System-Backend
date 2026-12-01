@@ -54,7 +54,8 @@ export class SetProductMediaDto {
 export class ListProductsQuery {
   @IsOptional() @IsEnum(ProductStatus) status?: ProductStatus;
   @IsOptional() @IsUUID() sellerId?: string; // Admin only
-  @IsOptional() @IsString() @MaxLength(100) search?: string;
+  @IsOptional() @IsUUID() categoryId?: string;
+  @IsOptional() @IsString() @MaxLength(100) search?: string; // product name, variation code or (admin) store name
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
 }

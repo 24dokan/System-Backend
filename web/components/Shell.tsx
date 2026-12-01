@@ -10,17 +10,23 @@ type Group = { title?: string; items: Item[] };
 
 const SELLER_NAV: Group[] = [
   { items: [{ href: '/seller', label: 'Dashboard' }] },
-  { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }] },
+  { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/team', label: 'Team logins' }] },
   { title: 'Products', items: [{ href: '/seller/products', label: 'My products' }, { href: '/seller/promotions', label: 'Promotions' }, { href: '/seller/import', label: 'Import / export' }] },
   { title: 'Orders & stock', items: [{ href: '/seller/orders', label: 'My orders' }, { href: '/seller/stock', label: 'My stock' }] },
+  { title: 'Money', items: [{ href: '/seller/earnings', label: 'Earnings & payouts' }, { href: '/seller/commission', label: 'Commission per order' }, { href: '/seller/reports', label: 'Sales report' }] },
 ];
 const ADMIN_NAV: Group[] = [
   { items: [{ href: '/admin', label: 'Dashboard' }] },
   { title: 'Vendors', items: [{ href: '/admin/sellers', label: 'Sellers', perm: 'sellers.view' }, { href: '/admin/payments', label: 'Subscriptions & payments', perm: 'payments.view' }] },
-  { title: 'Products', items: [{ href: '/admin/queue', label: 'Review queue', perm: 'products.review' }, { href: '/admin/categories', label: 'Categories', perm: 'categories.manage' }, { href: '/admin/options', label: 'Option library', perm: 'options.manage' }, { href: '/admin/promotions', label: 'Promotions', perm: 'promotions.review' }] },
+  { title: 'Products', items: [
+    { href: '/admin/products', label: 'All products', perm: 'products.view' }, { href: '/admin/queue', label: 'Review queue', perm: 'products.review' },
+    { href: '/admin/categories', label: 'Categories', perm: 'categories.manage' }, { href: '/admin/features', label: 'Features', perm: 'features.manage' },
+    { href: '/admin/options', label: 'Option library', perm: 'options.manage' }, { href: '/admin/promotions', label: 'Promotions', perm: 'promotions.review' },
+  ] },
   { title: 'Orders', items: [
     { href: '/admin/orders', label: 'All orders', perm: 'orders.view' }, { href: '/admin/orders/new', label: 'Create order', perm: 'orders.manage' },
-    { href: '/admin/orders/import', label: 'Bulk import', perm: 'orders.manage' }, { href: '/admin/returns', label: 'Returns', perm: 'returns.manage' },
+    { href: '/admin/orders/import', label: 'Bulk import', perm: 'orders.manage' }, { href: '/admin/shipments', label: 'Shipments', perm: 'orders.view' },
+    { href: '/admin/returns', label: 'Returns', perm: 'returns.manage' },
   ] },
   { title: 'Inventory', items: [
     { href: '/admin/stock', label: 'Stock overview', perm: 'inventory.view' }, { href: '/admin/inbound', label: 'Inbound', perm: 'inventory.view' },
@@ -28,7 +34,11 @@ const ADMIN_NAV: Group[] = [
     { href: '/admin/low-stock', label: 'Low stock', perm: 'inventory.view' }, { href: '/admin/marketplace', label: 'Marketplace updates', perm: 'inventory.view' },
     { href: '/admin/warehouses', label: 'Warehouses', perm: 'warehouses.manage' },
   ] },
-  { title: 'Reports', items: [{ href: '/admin/reports', label: 'Sales reports', perm: 'reports.view' }] },
+  { title: 'Accounting', items: [
+    { href: '/admin/accounting', label: 'Seller balances', perm: 'accounting.view' }, { href: '/admin/settlements', label: 'Payouts', perm: 'accounting.view' },
+    { href: '/admin/completed-payments', label: 'Completed payments', perm: 'accounting.view' }, { href: '/admin/commission', label: 'Commission per order', perm: 'accounting.view' },
+  ] },
+  { title: 'Reports', items: [{ href: '/admin/reports', label: 'Sales reports', perm: 'reports.view' }, { href: '/admin/discrepancies', label: 'Discrepancies', perm: 'reports.view' }] },
   { title: 'Settings', items: [{ href: '/admin/packages', label: 'Packages', perm: 'packages.manage' }, { href: '/admin/bank', label: 'Bank details', perm: 'bank.manage' }] },
   { title: 'Staff', items: [{ href: '/admin/staff', label: 'Staff', perm: 'staff.manage' }, { href: '/admin/roles', label: 'Roles & permissions', perm: 'roles.manage' }] },
 ];
@@ -80,7 +90,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
   const search = (e: React.FormEvent) => { e.preventDefault(); if (q.trim()) router.push(`${ordersPath}?search=${encodeURIComponent(q.trim())}`); };
 
   return (
-    <header ref={bar} className="sticky top-0 z-40 shadow">
+    <header ref={bar} className="sticky top-0 z-40 shadow print:hidden">
       <div className="bg-brand text-white"><div className="mx-auto flex h-12 w-full max-w-[1400px] items-center justify-between px-4 md:px-5">
         <Link href={home} className="flex items-center gap-2 font-semibold text-white">
           <span className="grid h-7 w-7 place-items-center rounded bg-white text-sm text-brand">24</span> Dokan

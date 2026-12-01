@@ -11,6 +11,7 @@ import { MAX_COMBINATIONS, cartesian, comboKey } from './sku-combinations';
 
 const FULL = {
   category: true,
+  seller: { select: { id: true, name: true } },
   options: { include: { values: { orderBy: { position: 'asc' as const } } }, orderBy: { position: 'asc' as const } },
   skus: { include: { values: true }, orderBy: { code: 'asc' as const } },
   features: { include: { feature: true } },
@@ -71,19 +72,39 @@ export class ProductsService {
   async list(user: AuthUser, q: ListProductsQuery) {
     const page = q.page ?? 1;
     const pageSize = q.pageSize ?? 20;
+    const search = q.search?.trim();
     const where: Prisma.ProductWhereInput = {
       status: q.status,
-      ...(q.search?.trim() ? { name: { contains: q.search.trim(), mode: 'insensitive' as const } } : {}),
+      ...(q.categoryId ? { categoryId: q.categoryId } : {}),
+      ...(search ? { OR: [
+        { name: { contains: search, mode: 'insensitive' as const } },
+        { skus: { some: { code: { contains: search, mode: 'insensitive' as const } } } },
+        ...(user.role === 'ADMIN' ? [{ seller: { name: { contains: search, mode: 'insensitive' as const } } }] : []),
+      ] } : {}),
       sellerId: user.role === 'ADMIN' ? q.sellerId : user.sellerId!,
     };
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({
         where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize,
-        include: { category: true, _count: { select: { skus: true } }, media: { include: { media: true }, orderBy: { position: 'asc' }, take: 1 } },
+        include: {
+          category: true, seller: { select: { id: true, name: true } }, _count: { select: { skus: true } },
+          skus: { select: { id: true, priceMinor: true } },
+          media: { include: { media: true }, orderBy: { position: 'asc' }, take: 1 },
+        },
       }),
       this.prisma.product.count({ where }),
     ]);
-    return { items, total, page, pageSize };
+    // Sellable stock per product (on hand less reserved, all warehouses), for the admin list.
+    const stock = await this.prisma.stockLevel.findMany({ where: { sku: { productId: { in: items.map((p) => p.id) } } }, select: { onHand: true, reserved: true, sku: { select: { productId: true } } } });
+    const sellable = new Map<string, number>();
+    for (const r of stock) sellable.set(r.sku.productId, (sellable.get(r.sku.productId) ?? 0) + r.onHand - r.reserved);
+    return {
+      items: items.map(({ skus, ...p }) => {
+        const prices = skus.map((s) => s.priceMinor);
+        return { ...p, minPriceMinor: prices.length ? Math.min(...prices) : null, maxPriceMinor: prices.length ? Math.max(...prices) : null, sellableStock: sellable.get(p.id) ?? 0 };
+      }),
+      total, page, pageSize,
+    };
   }
 
   async update(user: AuthUser, id: string, dto: UpdateProductDto) {

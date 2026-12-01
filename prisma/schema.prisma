@@ -73,6 +73,7 @@ model Seller {
   updatedAt DateTime     @updatedAt
 
   promotions    Promotion[]
+  settlements   Settlement[]
   profile       SellerProfile?
   orders        Order[]
   inbound       InboundShipment[]
@@ -651,6 +652,10 @@ model Order {
   currency      String      @default("MYR")
   note          String?
   cancelReason  String?
+  courier       String? // who collected the parcel
+  trackingNo    String?
+  commissionMinor Int       @default(0) // marketplace commission on the items, fixed when the order is created
+  settlementId  String? // set once the order is included in a payout to the seller
   placedAt      DateTime    @default(now())
   packedAt      DateTime?
   shippedAt     DateTime?
@@ -660,11 +665,14 @@ model Order {
 
   seller    Seller       @relation(fields: [sellerId], references: [id])
   warehouse Warehouse    @relation(fields: [warehouseId], references: [id])
+  settlement Settlement? @relation(fields: [settlementId], references: [id])
   items     OrderItem[]
   events    OrderEvent[]
   returns   ReturnRecord[]
 
   @@unique([source, externalRef])
+  @@index([settlementId])
+  @@index([sellerId, status])
   @@index([status, createdAt])
   @@index([sellerId, createdAt])
   @@index([createdAt])
@@ -679,6 +687,7 @@ model OrderItem {
   skuCode        String
   qty            Int
   unitPriceMinor Int
+  commissionPercent Decimal     @default(0) @db.Decimal(5, 2) // the category's rate when the order was created
 
   order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
   sku         Sku               @relation(fields: [skuId], references: [id])
@@ -746,6 +755,42 @@ model ReturnRecord {
   @@index([status])
 }
 
+
+// ---------- seller payouts ----------
+
+enum SettlementStatus {
+  PENDING   // created, waiting for the bank transfer
+  PAID      // transfer made and recorded
+  CANCELLED // withdrawn, the orders go back to "not yet settled"
+}
+
+/// One payout to a seller: a batch of shipped orders, less the marketplace commission.
+/// gross = value of the items, net = gross - commission. Shipping and discounts are not part of it.
+model Settlement {
+  id              String           @id @default(uuid())
+  code            String           @unique // S-0001
+  sellerId        String
+  status          SettlementStatus @default(PENDING)
+  orderCount      Int
+  grossMinor      Int
+  commissionMinor Int
+  netMinor        Int
+  upTo            DateTime // orders shipped up to this moment are included
+  note            String?
+  createdById     String
+  createdAt       DateTime         @default(now())
+  paidAt          DateTime?
+  paidById        String?
+  paymentRef      String? // bank transfer reference
+  cancelledAt     DateTime?
+  cancelReason    String?
+
+  seller Seller  @relation(fields: [sellerId], references: [id])
+  orders Order[]
+
+  @@index([sellerId, status])
+  @@index([status, createdAt])
+}
 
 // ---------- promotions ----------
 

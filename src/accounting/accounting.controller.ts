@@ -1,0 +1,35 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import { Response } from 'express';
+import { AuthUser, CurrentUser } from '../common/current-user.decorator';
+import { AdminPermission, Permission, Roles } from '../common/roles.decorator';
+import { AccountingService } from './accounting.service';
+import { CancelSettlementDto, CommissionQuery, CreateSettlementDto, PayDto, PreviewQuery, SettlementQuery } from './dto/accounting.dto';
+
+@Controller()
+export class AccountingController {
+  constructor(private accounting: AccountingService) {}
+
+  // ----- admin -----
+  @Permission('accounting.view') @Get('accounting/balances') balances(@Query('search') search?: string) { return this.accounting.balances(search); }
+  @Permission('accounting.view') @Get('accounting/preview') preview(@Query() q: PreviewQuery) { return this.accounting.preview(q); }
+  @Permission('accounting.manage') @Post('settlements') create(@CurrentUser() u: AuthUser, @Body() dto: CreateSettlementDto) { return this.accounting.create(u, dto); }
+  @Permission('accounting.view') @Get('settlements.csv')
+  async csv(@CurrentUser() u: AuthUser, @Query() q: SettlementQuery, @Res() res: Response) {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="seller-payouts.csv"');
+    res.send(await this.accounting.csv(u, q));
+  }
+  @Permission('accounting.manage') @Post('settlements/:id/pay') @HttpCode(200)
+  pay(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PayDto) { return this.accounting.markPaid(u, id, dto); }
+  @Permission('accounting.manage') @Post('settlements/:id/cancel') @HttpCode(200)
+  cancel(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelSettlementDto) { return this.accounting.cancel(u, id, dto); }
+
+  // ----- admin and sellers (a seller only ever sees their own) -----
+  @Roles('ADMIN', 'SELLER') @AdminPermission('accounting.view') @Get('settlements') list(@CurrentUser() u: AuthUser, @Query() q: SettlementQuery) { return this.accounting.list(u, q); }
+  @Roles('ADMIN', 'SELLER') @AdminPermission('accounting.view') @Get('settlements/:id')
+  get(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.accounting.get(u, id); }
+  @Roles('ADMIN', 'SELLER') @AdminPermission('accounting.view') @Get('commission/orders') orders(@CurrentUser() u: AuthUser, @Query() q: CommissionQuery) { return this.accounting.orders(u, q); }
+
+  // ----- sellers -----
+  @Roles('SELLER') @Get('accounting/mine') mine(@CurrentUser() u: AuthUser) { return this.accounting.mine(u); }
+}

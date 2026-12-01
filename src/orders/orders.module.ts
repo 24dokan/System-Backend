@@ -5,10 +5,11 @@ import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { ReportsService } from './reports.service';
 import { ReturnsService } from './returns.service';
+import { ShipmentsService } from './shipments.service';
 
 @Module({
   imports: [InventoryModule],
   controllers: [OrdersController],
-  providers: [OrdersService, FulfilmentService, ReturnsService, ReportsService],
+  providers: [OrdersService, FulfilmentService, ReturnsService, ReportsService, ShipmentsService],
 })
 export class OrdersModule {}

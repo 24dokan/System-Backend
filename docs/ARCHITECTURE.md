@@ -183,3 +183,11 @@ Moving to the cloud is a configuration change. Files already saved locally must 
 - SEO: slug, page title, page description and share image on products and sellers. Data and edit screens only; public pages come with the storefront phase. Suggestions are generated from the name and description.
 - Currency: each product has a `currency` (MYR now). `ExchangeRate` keeps a history of rates to MYR. No conversion is shown anywhere yet.
 - Language: web text sits in `web/lib/i18n/*.json` behind `t()`, not yet used by screens. Translated catalogue text (product, category, package names and descriptions) is stored in `Translation`. No language switcher yet.
+
+## Seller money, shipments, team and discrepancies
+- **Commission.** Each category has a commission percent. When an order is created the percent is copied onto every order line and the total goes on the order (`commissionMinor`), so later category changes never alter old orders. Maths is integer basis points, rounded half up (`accounting/commission.rules.ts`). Commission is on the items value only; shipping and discounts are excluded.
+- **Payouts (settlements).** Admin groups a seller's SHIPPED orders (not yet in a payout, shipped up to a cut-off day, Malaysian time) into a `Settlement` (`S-0001`). Status goes PENDING, then PAID (bank reference and date recorded) or CANCELLED (orders are released). Seller balances = unsettled orders + pending + paid payouts. Permissions: `accounting.view`, `accounting.manage`.
+- **Shipments.** `Order.courier` and `trackingNo` are set when handing parcels to a courier or later from the Shipments screen. Packing slips print from `/admin/shipments/print`.
+- **Seller team.** A seller can have up to 20 logins; the oldest login is the owner and the only one who can add, switch off or reset others. Switching a login off takes effect within the access-token lifetime (about 15 minutes).
+- **Discrepancies.** `GET /api/discrepancies` runs read-only SQL checks (stock reservations, order totals, late or stuck orders, forgotten returns, payout totals and overdue payouts, missing couriers, stock on items not for sale). It never changes data.
+- Not handled yet: refunds or returns adjusting a payout that is already paid.

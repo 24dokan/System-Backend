@@ -52,6 +52,8 @@ export default function OrderDetail() {
             <div className="space-y-1 border-t border-slate-200 p-4 text-right text-sm">
               <div>Items {money(d.itemsMinor)}</div><div>Shipping {money(d.shippingMinor)}</div>{d.discountMinor > 0 && <div>Discount -{money(d.discountMinor)}</div>}
               <div className="text-base font-semibold">Total {money(d.totalMinor)}</div>
+              {d.commissionMinor > 0 && <div className="text-sm font-normal text-slate-500">Commission {money(d.commissionMinor)}{d.settlement ? ` · payout ${d.settlement.code}` : ''}</div>}
+              {(d.courier || d.trackingNo) && <div className="text-sm font-normal text-slate-500">Courier {d.courier || '-'}{d.trackingNo ? ` · tracking ${d.trackingNo}` : ''}</div>}
             </div>
           </Card>
           {d.returns.length > 0 && <Card title="Returns"><ul className="space-y-1 text-sm">{d.returns.map((r: any) => <li key={r.id}><span className="font-mono">{r.code}</span>, {r.qty} unit(s), {r.status.toLowerCase().replace('_', ' ')}</li>)}</ul><Link className="mt-3 inline-block text-sm text-brand hover:underline" href="/admin/returns">Open returns</Link></Card>}

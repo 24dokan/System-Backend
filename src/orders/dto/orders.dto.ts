@@ -42,6 +42,25 @@ export class BulkIdsDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsUUID(undefined, { each: true }) ids: string[];
 }
 
+export class ShipDto extends BulkIdsDto {
+  /** Who collected the parcels, for example J&T Express. */
+  @IsOptional() @IsString() @MaxLength(60) courier?: string;
+}
+
+export class TrackingDto {
+  @IsOptional() @IsString() @MaxLength(60) courier?: string;
+  @IsOptional() @IsString() @MaxLength(80) trackingNo?: string;
+}
+
+export class ShipmentQuery extends PageQuery {
+  /** PACKED, WAITING_PICKUP or SHIPPED. Left out = all three. */
+  @IsOptional() @IsIn(['PACKED', 'WAITING_PICKUP', 'SHIPPED']) stage?: string;
+  @IsOptional() @IsUUID() sellerId?: string;
+  @IsOptional() @IsString() @MaxLength(60) courier?: string;
+  /** Comma separated order ids, used to print packing slips. */
+  @IsOptional() @IsString() @MaxLength(4000) ids?: string;
+}
+
 export class ImportQuery {
   @IsUUID() sellerId: string;
   @IsUUID() warehouseId: string;

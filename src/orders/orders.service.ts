@@ -7,6 +7,7 @@ import { paging } from '../common/paging';
 import { toCsv } from '../import-export/csv.util';
 import { StockService } from '../inventory/stock.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { commissionOf } from '../accounting/commission.rules';
 import { CreateOrderDto, OrderQuery } from './dto/orders.dto';
 import { MAX_ORDER_ROWS, ORDER_COLUMNS, ORDER_REQUIRED, ParsedOrder, buildOrders } from './order.import';
 
@@ -37,7 +38,7 @@ export class OrdersService {
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Each variation can appear only once. Raise the quantity instead.');
     const skus = await tx.sku.findMany({
       where: { id: { in: ids } },
-      include: { product: { select: { name: true, sellerId: true, status: true } }, values: { include: { optionValue: { include: { option: true } } } } },
+      include: { product: { select: { name: true, sellerId: true, status: true, category: { select: { commissionPercent: true } } } }, values: { include: { optionValue: { include: { option: true } } } } },
     });
     if (skus.length !== ids.length) throw new BadRequestException('A variation in this order no longer exists');
     for (const s of skus) {
@@ -46,7 +47,10 @@ export class OrdersService {
     }
     const lines = dto.items.map((i) => {
       const s = skus.find((x) => x.id === i.skuId)!;
-      return { sku: s, qty: i.qty, unitPriceMinor: i.unitPriceMinor ?? s.priceMinor };
+      const unitPriceMinor = i.unitPriceMinor ?? s.priceMinor;
+      // The category's commission rate is fixed on the order now, so later rate changes do not touch past orders.
+      const percent = Number(s.product.category.commissionPercent);
+      return { sku: s, qty: i.qty, unitPriceMinor, percent, commissionMinor: commissionOf(unitPriceMinor, i.qty, percent) };
     });
     const itemsMinor = lines.reduce((n, l) => n + l.qty * l.unitPriceMinor, 0);
     const shippingMinor = dto.shippingMinor ?? 0;
@@ -57,13 +61,13 @@ export class OrdersService {
       data: {
         number, source: dto.source, externalRef: ref, sellerId: dto.sellerId, warehouseId: dto.warehouseId,
         customerName: dto.customerName.trim(), customerPhone: dto.customerPhone?.trim() || null, address: dto.address.trim(),
-        itemsMinor, shippingMinor, discountMinor, totalMinor: itemsMinor + shippingMinor - discountMinor, note: dto.note, createdById: user.id,
+        itemsMinor, shippingMinor, discountMinor, totalMinor: itemsMinor + shippingMinor - discountMinor, commissionMinor: lines.reduce((n, l) => n + l.commissionMinor, 0), note: dto.note, createdById: user.id,
         events: { create: { action: 'CREATED', userId: user.id } },
       },
     });
     for (const l of lines) {
       const item = await tx.orderItem.create({
-        data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.product.name, variationLabel: variationOf(l.sku.values), skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.unitPriceMinor },
+        data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.product.name, variationLabel: variationOf(l.sku.values), skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.unitPriceMinor, commissionPercent: l.percent },
       });
       await this.stock.reserve(tx, { orderItemId: item.id, skuId: l.sku.id, warehouseId: dto.warehouseId, qty: l.qty, label: l.sku.code }, { userId: user.id, refLabel: `#${number}` });
     }
@@ -172,7 +176,7 @@ export class OrdersService {
       include: {
         seller: { select: { id: true, name: true } }, warehouse: { select: { id: true, name: true } },
         items: { include: { allocations: { include: { stockLevel: { select: { location: true } } } } }, orderBy: { skuCode: 'asc' } },
-        events: { orderBy: { createdAt: 'asc' } }, returns: true,
+        events: { orderBy: { createdAt: 'asc' } }, returns: true, settlement: { select: { id: true, code: true, status: true } },
       },
     });
     if (!o) throw new NotFoundException('Order not found');
