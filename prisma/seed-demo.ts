@@ -1,20 +1,77 @@
 /**
- * Demo data for testing: sellers, products, stock, orders in every state, returns, promotions, staff.
- * Run once on a fresh database after the normal seed:  npm run seed:demo
- * It refuses to run twice. All demo logins use the password in DEMO_PASSWORD below.
+ * Full demo data for testing every screen:
+ *   9 sellers in every account state, 16 categories, product features, option library requests,
+ *   about 40 products in every review state with pictures, 3 warehouses, 60 days of stock movements,
+ *   orders from every channel in every state, returns in every state, promotions in every state,
+ *   marketplace sync records, subscriptions and payments, staff with roles, exchange rates and translations.
+ *
+ * Run once on a fresh database after the normal seed:
+ *   npx prisma migrate reset      (answer y; this empties the database and runs the normal seed)
+ *   npm run seed:demo
+ * It refuses to run twice. Every demo login uses the password in DEMO_PASSWORD below.
+ * All people, companies and numbers here are made up.
  */
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { randomUUID } from 'crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { dirname, resolve } from 'path';
 import { planAllocation } from '../src/inventory/stock.rules';
+import { initials, tilePng } from './demo-images';
 
 const prisma = new PrismaClient();
 const DEMO_PASSWORD = 'Demo#2026';
-const ago = (days: number, hours = 0) => new Date(Date.now() - days * 86400_000 - hours * 3600_000);
-const ahead = (days: number) => new Date(Date.now() + days * 86400_000);
+const HISTORY_DAYS = 60; // how far back orders go
 
-// ---------- stock helper (same rules as StockService: nothing negative, reserved never above on hand) ----------
+// ---------- small helpers ----------
+const NOW = Date.now();
+const ago = (days: number, hours = 0) => new Date(NOW - days * 86400_000 - hours * 3600_000);
+const ahead = (days: number) => new Date(NOW + days * 86400_000);
+// Fixed random numbers, so every run makes the same data.
+let seed = 20261201;
+const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const chance = (p: number) => rand() < p;
+const between = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+const pick = <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length)];
+function weighted<T>(xs: T[], w: (x: T) => number): T {
+  const total = xs.reduce((n, x) => n + w(x), 0);
+  let r = rand() * total;
+  for (const x of xs) { r -= w(x); if (r <= 0) return x; }
+  return xs[xs.length - 1];
+}
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Reads STORAGE_DRIVER and STORAGE_LOCAL_DIR from .env, so pictures land where the backend looks for them. */
+function storageSettings() {
+  const env: Record<string, string> = {};
+  if (existsSync('.env')) {
+    for (const line of readFileSync('.env', 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*"?([^"#]*)"?/);
+      if (m) env[m[1]] = m[2].trim();
+    }
+  }
+  const driver = process.env.STORAGE_DRIVER || env.STORAGE_DRIVER || 'local';
+  const dir = resolve(process.env.STORAGE_LOCAL_DIR || env.STORAGE_LOCAL_DIR || './storage');
+  return { local: driver === 'local', dir };
+}
+const STORAGE = storageSettings();
+
+/** Saves a placeholder picture and records it as an uploaded image belonging to the seller. */
+async function picture(sellerId: string, text: string, colour: string) {
+  const storageKey = `sellers/${sellerId}/original/${randomUUID()}.png`;
+  const png = tilePng(text, colour);
+  if (STORAGE.local) {
+    const path = resolve(STORAGE.dir, storageKey);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, png);
+  }
+  // With cloud storage the file is not uploaded, so the record stays "not uploaded" and screens show "No photo".
+  return prisma.media.create({ data: { sellerId, kind: 'IMAGE', storageKey, mimeType: 'image/png', sizeBytes: png.length, uploaded: STORAGE.local } });
+}
+
+// ---------- stock (same rules as StockService: nothing negative, reserved never above on hand) ----------
 type Delta = { onHand?: number; reserved?: number; quarantine?: number; inspection?: number };
-async function move(skuId: string, warehouseId: string, location: string, type: string, d: Delta, ref: string, at: Date, note?: string) {
+async function move(skuId: string, warehouseId: string, location: string, type: string, d: Delta, ref: string, at: Date, note?: string, userId?: string) {
   const row = await prisma.stockLevel.upsert({ where: { skuId_warehouseId_location: { skuId, warehouseId, location } }, update: {}, create: { skuId, warehouseId, location } });
   const u = await prisma.stockLevel.update({
     where: { id: row.id },
@@ -24,248 +81,702 @@ async function move(skuId: string, warehouseId: string, location: string, type: 
   await prisma.stockMovement.create({
     data: {
       skuId, warehouseId, location, type: type as never, onHandDelta: d.onHand ?? 0, reservedDelta: d.reserved ?? 0, quarantineDelta: d.quarantine ?? 0,
-      inspectionDelta: d.inspection ?? 0, onHandAfter: u.onHand, refLabel: ref, note, createdAt: at,
+      inspectionDelta: d.inspection ?? 0, onHandAfter: u.onHand, refLabel: ref, note, userId, createdAt: at,
     },
   });
-  return row.id;
+  return u;
+}
+
+// ---------- the catalogue ----------
+type ProductStatus = 'APPROVED' | 'PENDING' | 'REJECTED' | 'DRAFT' | 'PENDING_REVISION';
+type ProductSpec = {
+  key: string; // code prefix, e.g. NB-HFC
+  name: string; category: string; description: string; status?: ProductStatus;
+  options?: [string, string[]][];
+  price: number; // sen
+  prices?: Record<string, number>; // per variation code
+  stock?: number; // units received per variation at the start
+  demand?: number; // how popular (1 = normal)
+  features?: Record<string, string>;
+  reject?: string; // reason, for REJECTED
+  revision?: { description?: string; name?: string; priceChange?: number }; // for PENDING_REVISION
+};
+type SellerSpec = {
+  key: string; name: string; slug: string; email: string; colour: string; pkg: string;
+  status: 'APPROVED' | 'PENDING' | 'SUSPENDED'; statusReason?: string;
+  sub: 'ACTIVE' | 'AWAITING_PAYMENT' | 'PENDING_APPROVAL' | 'CANCELLED';
+  profile: 'full' | 'partial' | 'none';
+  person: [string, string]; legal: string; city: string; state: string; postcode: string; address: string; bank: string;
+  products: ProductSpec[];
+};
+
+const SELLERS: SellerSpec[] = [
+  {
+    key: 'NB', name: 'Nur Beauty', slug: 'nur-beauty', email: 'nur@example.com', colour: '#c2477a', pkg: 'Gold', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
+    person: ['Nurul', 'Aziz'], legal: 'Nur Beauty Enterprise (Demo)', city: 'Shah Alam', state: 'Selangor', postcode: '40150', address: '18 Jalan Kristal 7/3, Seksyen 7', bank: 'Demo Bank Berhad',
+    products: [
+      { key: 'NB-HFC', name: 'Hydrating Face Cream', category: 'Skincare', description: 'Lightweight daily moisturiser with hyaluronic acid. Suitable for all skin types.', options: [['Size', ['30ml', '50ml']]], price: 3990, prices: { 'NB-HFC-30ML': 3990, 'NB-HFC-50ML': 5990 }, stock: 30, demand: 3, features: { Brand: 'Nur Beauty', 'Country of origin': 'Malaysia', Ingredients: 'Aqua, glycerin, sodium hyaluronate' } },
+      { key: 'NB-DSS', name: 'Daily Sunscreen SPF50', category: 'Skincare', description: 'Broad spectrum, no white cast, water resistant for 40 minutes.', price: 4500, stock: 15, demand: 2, features: { Brand: 'Nur Beauty', 'Country of origin': 'Korea' } },
+      { key: 'NB-MLC', name: 'Matte Lipstick', category: 'Makeup', description: 'Long wear matte finish that does not dry the lips.', options: [['Colour', ['Ruby Red', 'Nude Pink', 'Coral']]], price: 2990, stock: 25, demand: 3, features: { Brand: 'Nur Beauty' } },
+      { key: 'NB-GFC', name: 'Gentle Foam Cleanser', category: 'Skincare', description: 'Low pH cleanser for daily use.', options: [['Size', ['100ml', '200ml']]], price: 3200, prices: { 'NB-GFC-200ML': 5200 }, stock: 15, demand: 1.5 },
+      { key: 'NB-ARG', name: 'Argan Hair Oil', category: 'Hair care', description: 'Nourishing oil for dry hair.', price: 5900, status: 'REJECTED', reject: 'The photos show another brand\'s label. Please upload photos of your own product.' },
+      { key: 'NB-VCS', name: 'Vitamin C Serum', category: 'Skincare', description: 'Brightening serum with 15% vitamin C.', options: [['Size', ['30ml', '100ml']]], price: 7900, prices: { 'NB-VCS-100ML': 16900 }, status: 'PENDING', features: { Brand: 'Nur Beauty' } },
+      { key: 'NB-NRM', name: 'Night Repair Mask', category: 'Skincare', description: 'Overnight mask with ceramides.', price: 6500, stock: 10, demand: 1, status: 'PENDING_REVISION', revision: { description: 'Overnight mask with ceramides and peptides. New formula from January.', priceChange: 6900 } },
+    ],
+  },
+  {
+    key: 'UT', name: 'Urban Threads', slug: 'urban-threads', email: 'urban@example.com', colour: '#2f5d8a', pkg: 'Gold', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
+    person: ['Daniel', 'Wong'], legal: 'Urban Threads Sdn Bhd (Demo)', city: 'Petaling Jaya', state: 'Selangor', postcode: '46350', address: '7 Jalan 13/6, Seksyen 13', bank: 'Sample Bank Malaysia',
+    products: [
+      { key: 'UT-LOS', name: 'Linen Overshirt', category: 'Men Clothing', description: 'Relaxed fit overshirt in washed linen.', options: [['Size', ['M', 'L']], ['Colour', ['Beige', 'Navy']]], price: 15900, stock: 8, demand: 1.5, features: { Material: 'Linen', 'Care instructions': 'Machine wash cold' } },
+      { key: 'UT-TEE', name: 'Cotton Tee', category: 'Men Clothing', description: '100% combed cotton crew neck.', options: [['Size', ['S', 'M', 'L', 'XL']]], price: 4990, stock: 20, demand: 3, features: { Material: 'Cotton' } },
+      { key: 'UT-SCH', name: 'Slim Chinos', category: 'Men Clothing', description: 'Stretch cotton chinos with a slim leg.', options: [['Size', ['M', 'L']], ['Colour', ['Black', 'Beige']]], price: 12900, stock: 6, demand: 1, features: { Material: 'Cotton' } },
+      { key: 'UT-CTB', name: 'Canvas Tote Bag', category: 'Accessories', description: 'Heavy canvas tote with an inside pocket.', price: 3900, stock: 18, demand: 1.5, features: { Material: 'Cotton' } },
+      { key: 'UT-WDR', name: 'Wrap Midi Dress', category: 'Women Clothing', description: 'Viscose wrap dress with tie waist.', options: [['Size', ['S', 'M', 'L']]], price: 13900, stock: 6, demand: 1 },
+      { key: 'UT-CSH', name: 'Chino Shorts', category: 'Men Clothing', description: 'Stretch chino shorts.', options: [['Size', ['M', 'L']]], price: 8900, status: 'PENDING' },
+      { key: 'UT-WBN', name: 'Wool Beanie', category: 'Accessories', description: 'Draft, not sent for review yet.', price: 4500, status: 'DRAFT' },
+    ],
+  },
+  {
+    key: 'KC', name: 'Kopi Corner', slug: 'kopi-corner', email: 'kopi@example.com', colour: '#8a5a2b', pkg: 'Silver', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
+    person: ['Ahmad', 'Faizal'], legal: 'Kopi Corner Trading (Demo)', city: 'Ipoh', state: 'Perak', postcode: '30300', address: '22 Jalan Sultan Iskandar', bank: 'Demo Bank Berhad',
+    products: [
+      { key: 'KC-CBP', name: 'Cold Brew Pack', category: 'Beverages', description: 'Smooth cold brew, ready to drink.', options: [['Pack size', ['6 bottles', '12 bottles']]], price: 4800, prices: { 'KC-CBP-6BOT': 4800, 'KC-CBP-12BOT': 8900 }, stock: 15, demand: 2.5, features: { 'Country of origin': 'Malaysia', Weight: '1.8 kg' } },
+      { key: 'KC-KOB', name: 'Kopi O Beans 250g', category: 'Beverages', description: 'Dark roast beans, 250g bag.', price: 3200, stock: 30, demand: 3, features: { Weight: '250 g', 'Country of origin': 'Malaysia' } },
+      { key: 'KC-TT3', name: 'Teh Tarik 3-in-1', category: 'Beverages', description: 'Instant pulled milk tea.', options: [['Pack size', ['10 sachets', '30 sachets']]], price: 1290, prices: { 'KC-TT3-30SAC': 3290 }, stock: 20, demand: 2 },
+      { key: 'KC-KBB', name: 'Kaya Butter Biscuits', category: 'Snacks', description: 'Crisp biscuits with a kaya and butter filling.', price: 1590, stock: 20, demand: 1.5, features: { Weight: '200 g' } },
+    ],
+  },
+  {
+    key: 'LS', name: 'Little Sprouts', slug: 'little-sprouts', email: 'sprouts@example.com', colour: '#3f9a5b', pkg: 'Silver', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
+    person: ['Mei', 'Lin'], legal: 'Little Sprouts Baby Co. (Demo)', city: 'George Town', state: 'Penang', postcode: '10450', address: '5 Lorong Burma', bank: 'Sample Bank Malaysia',
+    products: [
+      { key: 'LS-OBW', name: 'Organic Baby Wash', category: 'Baby care', description: 'Tear free wash for newborns.', options: [['Size', ['200ml', '500ml']]], price: 2490, prices: { 'LS-OBW-500ML': 4590 }, stock: 15, demand: 2, features: { Ingredients: 'Coco glucoside, aloe vera' } },
+      { key: 'LS-BMS', name: 'Bamboo Muslin Swaddle', category: 'Baby care', description: 'Breathable bamboo muslin, 120 x 120 cm.', options: [['Colour', ['White', 'Green', 'Yellow']]], price: 3590, stock: 8, demand: 1.5, features: { Material: 'Bamboo' } },
+      { key: 'LS-WSR', name: 'Wooden Stacking Rings', category: 'Toys', description: 'Seven rings in natural beech.', price: 4290, stock: 6, demand: 1, features: { Material: 'Wood', Warranty: 'None' } },
+      { key: 'LS-BBS', name: 'Baby Bib Set', category: 'Baby care', description: 'Pack of five cotton bibs.', price: 2990, status: 'PENDING' },
+    ],
+  },
+  {
+    key: 'GL', name: 'Gadget Lab', slug: 'gadget-lab', email: 'gadget@example.com', colour: '#4b4f9e', pkg: 'Platinum', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
+    person: ['Ravi', 'Kumar'], legal: 'Gadget Lab Technologies Sdn Bhd (Demo)', city: 'Cyberjaya', state: 'Selangor', postcode: '63000', address: '3 Persiaran Multimedia', bank: 'Demo Bank Berhad',
+    products: [
+      { key: 'GL-CHG', name: 'USB-C Fast Charger 20W', category: 'Phone accessories', description: 'Compact 20W wall charger.', price: 3900, stock: 10, demand: 2.5, features: { Brand: 'Gadget Lab', Warranty: '12 months' } },
+      { key: 'GL-WEB', name: 'Wireless Earbuds', category: 'Audio', description: 'Bluetooth 5.3 earbuds with charging case.', options: [['Colour', ['Black', 'White']]], price: 12900, stock: 10, demand: 2, features: { Brand: 'Gadget Lab', Warranty: '12 months' } },
+      { key: 'GL-CBL', name: 'Braided USB-C Cable', category: 'Phone accessories', description: 'Nylon braided, 60W.', options: [['Length', ['1m', '2m']]], price: 1900, prices: { 'GL-CBL-2M': 2500 }, stock: 20, demand: 2.5, features: { Warranty: '6 months' } },
+      { key: 'GL-PST', name: 'Aluminium Phone Stand', category: 'Phone accessories', description: 'Adjustable desk stand.', options: [['Colour', ['Grey', 'Black']]], price: 4900, stock: 8, demand: 1, features: { Material: 'Aluminium' } },
+      { key: 'GL-PWB', name: 'Power Bank 20000mAh', category: 'Phone accessories', description: '20000mAh with 22.5W output.', price: 8900, status: 'REJECTED', reject: 'Power banks need a SIRIM certificate. Please add it to the photos and send again.' },
+      { key: 'GL-SPK', name: 'Mini Bluetooth Speaker', category: 'Audio', description: 'Pocket speaker, 10 hours play.', price: 7900, status: 'PENDING', features: { Brand: 'Gadget Lab' } },
+    ],
+  },
+  {
+    key: 'RL', name: 'Rumah Living', slug: 'rumah-living', email: 'rumah@example.com', colour: '#b07a3b', pkg: 'Gold', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
+    person: ['Siti', 'Hajar'], legal: 'Rumah Living Home Store (Demo)', city: 'Johor Bahru', state: 'Johor', postcode: '81200', address: '10 Jalan Harmonium 23/4', bank: 'Sample Bank Malaysia',
+    products: [
+      { key: 'RL-CMS', name: 'Ceramic Mug Set', category: 'Kitchen', description: 'Set of four stoneware mugs.', options: [['Colour', ['White', 'Grey']]], price: 6900, stock: 8, demand: 1.5, features: { Material: 'Ceramic' } },
+      { key: 'RL-LCC', name: 'Linen Cushion Cover', category: 'Decor', description: '45 x 45 cm, hidden zip.', options: [['Colour', ['Beige', 'Grey']]], price: 3500, stock: 12, demand: 1.5, features: { Material: 'Linen' } },
+      { key: 'RL-BCB', name: 'Bamboo Cutting Board', category: 'Kitchen', description: 'Large board with juice groove.', price: 4500, stock: 6, demand: 1, features: { Material: 'Bamboo' } },
+      { key: 'RL-SSC', name: 'Scented Soy Candle', category: 'Decor', description: 'Hand poured soy candle, 40 hours.', options: [['Scent', ['Lavender', 'Vanilla']]], price: 4900, status: 'PENDING' },
+    ],
+  },
+  {
+    key: 'GE', name: 'Glow Express', slug: 'glow-express', email: 'glow@example.com', colour: '#d0703a', pkg: 'Silver', status: 'SUSPENDED', sub: 'ACTIVE', profile: 'full',
+    statusReason: 'Several orders were shipped late in the last month. Please contact us to agree a plan before selling again.',
+    person: ['Farah', 'Iskandar'], legal: 'Glow Express (Demo)', city: 'Kuantan', state: 'Pahang', postcode: '25200', address: '14 Jalan Beserah', bank: 'Demo Bank Berhad',
+    products: [{ key: 'GE-LTN', name: 'Glow Lip Tint', category: 'Makeup', description: 'Sheer tint with a dewy finish.', price: 2500, stock: 8, demand: 0.6 }],
+  },
+  {
+    key: 'BB', name: 'Batik Bloom', slug: 'batik-bloom', email: 'batik@example.com', colour: '#7a3fa0', pkg: 'Gold', status: 'APPROVED', sub: 'AWAITING_PAYMENT', profile: 'partial',
+    person: ['Aisyah', 'Rahim'], legal: 'Batik Bloom (Demo)', city: 'Kota Bharu', state: 'Kelantan', postcode: '15000', address: '2 Jalan Hospital', bank: 'Sample Bank Malaysia',
+    products: [{ key: 'BB-SSF', name: 'Batik Silk Scarf', category: 'Accessories', description: 'Hand drawn batik on silk. Draft.', price: 18900, status: 'DRAFT' }],
+  },
+  {
+    key: 'SB', name: 'Sweet Basket', slug: 'sweet-basket', email: 'sweet@example.com', colour: '#c9a227', pkg: 'Silver', status: 'PENDING', sub: 'PENDING_APPROVAL', profile: 'none',
+    person: ['Grace', 'Tan'], legal: 'Sweet Basket Bakery (Demo)', city: 'Melaka', state: 'Melaka', postcode: '75000', address: '9 Jalan Hang Jebat', bank: 'Demo Bank Berhad',
+    products: [],
+  },
+];
+
+const CATEGORIES: [string, number, [string, number][]][] = [
+  ['Beauty', 10, [['Skincare', 10], ['Makeup', 12], ['Hair care', 10]]],
+  ['Fashion', 12, [['Men Clothing', 12], ['Women Clothing', 12], ['Accessories', 15]]],
+  ['Food & Drink', 6, [['Beverages', 6], ['Snacks', 6]]],
+  ['Baby & Kids', 8, [['Baby care', 8], ['Toys', 9]]],
+  ['Electronics', 5, [['Phone accessories', 7], ['Audio', 5]]],
+  ['Home & Living', 9, [['Kitchen', 9], ['Decor', 10]]],
+];
+
+/** Short code for an option value: "30ml" -> 30ML, "6 bottles" -> 6BOT, "Ruby Red" -> RR, "M" -> M. */
+function valueCode(v: string) {
+  const num = v.match(/^(\d+)\s*([A-Za-z]*)/);
+  if (num) return (num[1] + num[2].slice(0, 3)).toUpperCase();
+  const words = v.split(/\s+/);
+  return (words.length > 1 ? words.map((w) => w[0]).join('') : v.slice(0, 3)).toUpperCase();
 }
 
 async function main() {
-  if (await prisma.seller.findUnique({ where: { slug: 'nur-beauty' } })) throw new Error('Demo data already exists. To start again run: npx prisma migrate reset, then npx prisma db seed, then npm run seed:demo');
-  const admin = await prisma.user.findFirst({ where: { role: 'ADMIN', staffRoleId: null } });
+  if (await prisma.seller.findUnique({ where: { slug: 'nur-beauty' } })) {
+    throw new Error('Demo data already exists. To start again run: npx prisma migrate reset (it also runs the normal seed), then npm run seed:demo');
+  }
+  const admin = await prisma.user.findFirst({ where: { role: 'ADMIN', staffRoleId: null }, orderBy: { createdAt: 'asc' } });
   if (!admin) throw new Error('Run the normal seed first (npx prisma db seed) so the administrator exists');
+  const packages = Object.fromEntries((await prisma.package.findMany()).map((p) => [p.name, p]));
+  if (!packages.Gold || !packages.Silver || !packages.Platinum) throw new Error('Packages are missing. Run: npx prisma db seed');
   const hash = await argon2.hash(DEMO_PASSWORD);
-  const gold = await prisma.package.findUnique({ where: { name: 'Gold' } });
-  const silver = await prisma.package.findUnique({ where: { name: 'Silver' } });
-  if (!gold || !silver) throw new Error('Packages are missing. Run: npx prisma db seed');
+  console.log(STORAGE.local ? `Pictures go to ${STORAGE.dir}` : 'Cloud storage is set, so pictures are skipped');
 
   // ---------- staff ----------
+  const role = (name: string, description: string, permissions: string[]) => prisma.staffRole.create({ data: { name, description, permissions } });
   const roles = {
-    warehouse: await prisma.staffRole.create({ data: { name: 'Warehouse staff', description: 'Stock, orders and returns', permissions: ['inventory.view', 'inventory.manage', 'orders.view', 'orders.manage', 'orders.cancel', 'returns.manage', 'products.view'] } }),
-    reviewer: await prisma.staffRole.create({ data: { name: 'Catalogue reviewer', description: 'Reviews products, options and promotions', permissions: ['products.view', 'products.review', 'options.manage', 'promotions.review', 'sellers.view', 'seo.manage'] } }),
+    warehouse: await role('Warehouse staff', 'Stock, orders and returns', ['inventory.view', 'inventory.manage', 'orders.view', 'orders.manage', 'orders.cancel', 'returns.manage', 'products.view']),
+    reviewer: await role('Catalogue reviewer', 'Reviews products, options and promotions', ['products.view', 'products.review', 'options.manage', 'features.manage', 'promotions.review', 'sellers.view', 'seo.manage', 'translations.manage']),
+    finance: await role('Finance', 'Subscriptions, payments and sales reports', ['payments.view', 'payments.confirm', 'reports.view', 'sellers.view', 'sellers.view_sensitive', 'currency.manage', 'bank.manage']),
+    support: await role('Seller support', 'Looks after sellers and their orders', ['sellers.view', 'sellers.approve', 'sellers.suspend', 'orders.view', 'products.view', 'inventory.view']),
   };
-  await prisma.user.create({ data: { email: 'warehouse@example.com', passwordHash: hash, role: 'ADMIN', name: 'Hafiz (Warehouse)', staffRoleId: roles.warehouse.id } });
-  await prisma.user.create({ data: { email: 'reviewer@example.com', passwordHash: hash, role: 'ADMIN', name: 'Mei (Reviewer)', staffRoleId: roles.reviewer.id } });
+  const staff = async (email: string, name: string, roleId: string, isActive = true) =>
+    prisma.user.create({ data: { email, passwordHash: hash, role: 'ADMIN', name, staffRoleId: roleId, isActive } });
+  const hafiz = await staff('warehouse@example.com', 'Hafiz (Warehouse)', roles.warehouse.id);
+  const aiman = await staff('warehouse2@example.com', 'Aiman (Warehouse, Penang)', roles.warehouse.id);
+  const reviewer = await staff('reviewer@example.com', 'Mei (Reviewer)', roles.reviewer.id);
+  await staff('finance@example.com', 'Kavitha (Finance)', roles.finance.id);
+  await staff('support@example.com', 'Jason (Seller support)', roles.support.id);
+  await staff('former@example.com', 'Former employee (deactivated)', roles.support.id, false);
+  const workers = [admin.id, hafiz.id, hafiz.id, aiman.id];
 
   // ---------- categories ----------
-  const cat = async (name: string, parentId: string | null = null) =>
-    (await prisma.category.findFirst({ where: { name, parentId } })) ?? prisma.category.create({ data: { name, parentId, commissionPercent: 8 } });
-  const beauty = await cat('Beauty'); const skincare = await cat('Skincare', beauty.id); const makeup = await cat('Makeup', beauty.id);
-  const fashion = await cat('Fashion'); const menClothing = await cat('Men Clothing', fashion.id);
-  const food = await cat('Food & Drink'); const beverages = await cat('Beverages', food.id);
+  const categories: Record<string, string> = {};
+  for (const [parentName, parentRate, children] of CATEGORIES) {
+    const parent = (await prisma.category.findFirst({ where: { name: parentName, parentId: null } })) ?? await prisma.category.create({ data: { name: parentName, commissionPercent: parentRate } });
+    categories[parentName] = parent.id;
+    for (const [name, rate] of children) {
+      const c = (await prisma.category.findFirst({ where: { name, parentId: parent.id } })) ?? await prisma.category.create({ data: { name, parentId: parent.id, commissionPercent: rate } });
+      categories[name] = c.id;
+    }
+  }
+  await prisma.category.create({ data: { name: 'Seasonal (Hari Raya)', parentId: categories['Food & Drink'], commissionPercent: 5, isActive: false } });
 
-  // ---------- sellers ----------
-  const mkSeller = async (name: string, slug: string, email: string, status: 'APPROVED' | 'PENDING', pkg: { id: string }) => {
-    const seller = await prisma.seller.create({ data: { name, slug, status } });
-    await prisma.user.create({ data: { email, passwordHash: hash, role: 'SELLER', sellerId: seller.id, name } });
-    if (status === 'APPROVED') await prisma.sellerProfile.create({ data: { sellerId: seller.id, completedAt: new Date() } });
-    await prisma.subscription.create({
-      data: status === 'APPROVED'
-        ? { sellerId: seller.id, packageId: pkg.id, status: 'ACTIVE', startsAt: ago(30), endsAt: ahead(335) }
-        : { sellerId: seller.id, packageId: pkg.id, status: 'PENDING_APPROVAL' },
+  // ---------- product features (extra fields) ----------
+  const featureIds: Record<string, string> = {};
+  for (const name of ['Brand', 'Material', 'Country of origin', 'Weight', 'Warranty', 'Ingredients', 'Care instructions']) {
+    featureIds[name] = (await prisma.feature.upsert({ where: { name }, update: {}, create: { name } })).id;
+  }
+
+  // ---------- option library: everything the products use, plus requests waiting for a decision ----------
+  const libraryValue = async (option: string, value: string, status: 'APPROVED' | 'PENDING' | 'REJECTED' = 'APPROVED', requestedBySellerId?: string, rejectionReason?: string) => {
+    const nameKey = option.toLowerCase();
+    const def = await prisma.optionDefinition.upsert({ where: { nameKey }, update: {}, create: { name: option, nameKey, status: status === 'REJECTED' ? 'APPROVED' : status, requestedBySellerId } });
+    const valueKey = value.toLowerCase();
+    const position = await prisma.optionDefinitionValue.count({ where: { definitionId: def.id } });
+    await prisma.optionDefinitionValue.upsert({
+      where: { definitionId_valueKey: { definitionId: def.id, valueKey } }, update: {},
+      create: { definitionId: def.id, value, valueKey, position, status, requestedBySellerId, rejectionReason },
     });
-    return seller;
   };
-  const nur = await mkSeller('Nur Beauty', 'nur-beauty', 'nur@example.com', 'APPROVED', gold);
-  const urban = await mkSeller('Urban Threads', 'urban-threads', 'urban@example.com', 'APPROVED', gold);
-  const kopi = await mkSeller('Kopi Corner', 'kopi-corner', 'kopi@example.com', 'APPROVED', gold);
-  await mkSeller('Sweet Basket', 'sweet-basket', 'sweet@example.com', 'PENDING', silver);
 
-  // ---------- products ----------
-  type Spec = { sellerId: string; categoryId: string; name: string; description: string; status: 'APPROVED' | 'PENDING'; options: { name: string; values: string[] }[]; price: number; prices?: Record<string, number>; code: (v: string[]) => string };
-  const skus: Record<string, { id: string; productId: string; sellerId: string; priceMinor: number; productName: string; label: string }> = {};
+  // ---------- package features and bank details ----------
+  if (!(await prisma.packageFeature.count())) {
+    const rows: [string, string, Record<string, boolean | string>][] = [
+      ['Product listings', 'Catalogue', { Silver: 'Up to 100', Gold: 'Up to 1,000', Platinum: 'Unlimited', Enterprise: 'Unlimited' }],
+      ['Promotions', 'Catalogue', { Silver: true, Gold: true, Platinum: true, Enterprise: true }],
+      ['Shopee, Lazada and TikTok orders', 'Orders', { Silver: true, Gold: true, Platinum: true, Enterprise: true }],
+      ['Warehouse storage', 'Fulfilment', { Silver: 'Pay per pickup', Gold: true, Platinum: true, Enterprise: true }],
+      ['Sales reports', 'Reports', { Silver: false, Gold: true, Platinum: true, Enterprise: true }],
+      ['Dedicated account manager', 'Support', { Silver: false, Gold: false, Platinum: true, Enterprise: true }],
+    ];
+    for (const [i, [label, groupName, per]] of rows.entries()) {
+      const f = await prisma.packageFeature.create({ data: { label, groupName, displayOrder: i } });
+      for (const [pkgName, v] of Object.entries(per)) {
+        if (!packages[pkgName]) continue;
+        await prisma.packageFeatureLink.create({ data: { packageId: packages[pkgName].id, featureId: f.id, included: v !== false, note: typeof v === 'string' ? v : null } });
+      }
+    }
+  }
+  if (!(await prisma.paymentInstruction.count())) {
+    await prisma.paymentInstruction.create({ data: { bankName: 'Demo Bank Berhad', accountName: '24Dokan Marketplace Sdn Bhd (Demo)', accountNumber: '5140 0000 1234', referenceHint: 'Use your store name as the payment reference' } });
+  }
+
+  // ---------- sellers, their profiles, subscriptions and products ----------
+  type SkuInfo = { id: string; code: string; productId: string; productName: string; label: string; sellerKey: string; priceMinor: number; demand: number; stock: number };
+  const skus: SkuInfo[] = [];
+  const sellerIds: Record<string, string> = {};
   const productIds: Record<string, string> = {};
-  const makeProduct = async (s: Spec) => {
-    const p = await prisma.product.create({ data: { sellerId: s.sellerId, categoryId: s.categoryId, name: s.name, description: s.description, status: s.status, receivable: s.status === 'APPROVED' } });
-    productIds[s.name] = p.id;
-    const opts: { id: string; values: { id: string; value: string }[] }[] = [];
-    for (const [i, o] of s.options.entries()) {
-      const po = await prisma.productOption.create({ data: { productId: p.id, name: o.name, position: i } });
-      const vals = [];
-      for (const [j, v] of o.values.entries()) vals.push(await prisma.productOptionValue.create({ data: { optionId: po.id, value: v, position: j } }));
-      opts.push({ id: po.id, values: vals });
+  const productStatusByKey: Record<string, ProductStatus> = {};
+  let sellerIndex = 0;
+
+  for (const s of SELLERS) {
+    sellerIndex++;
+    // days since the seller joined: established sellers well before the opening stock, new ones recently
+    const joined = s.status === 'PENDING' ? 2 : s.sub === 'AWAITING_PAYMENT' ? 6 : 100 - sellerIndex * 3;
+    const seller = await prisma.seller.create({
+      data: {
+        name: s.name, slug: s.slug, status: s.status, statusReason: s.statusReason, createdAt: ago(s.key === 'KC' ? 480 : joined),
+        metaTitle: s.status === 'APPROVED' ? `${s.name} | Official store on 24Dokan` : null,
+        metaDescription: s.status === 'APPROVED' ? `Shop ${s.name} on 24Dokan. Fast delivery across Malaysia from our own warehouses.` : null,
+      },
+    });
+    sellerIds[s.key] = seller.id;
+    await prisma.user.create({ data: { email: s.email, passwordHash: hash, role: 'SELLER', sellerId: seller.id, name: `${s.person[0]} ${s.person[1]}`, createdAt: ago(joined) } });
+
+    // logo and store share picture
+    const logoMedia = await picture(seller.id, initials(s.name, 2), s.colour);
+    await prisma.seller.update({ where: { id: seller.id }, data: { logoMediaId: logoMedia.id, shareImageMediaId: s.status === 'APPROVED' ? logoMedia.id : null } });
+
+    // store profile. Made-up numbers only.
+    if (s.profile !== 'none') {
+      const n = 1000 + sellerIndex * 137;
+      const full = s.profile === 'full';
+      await prisma.sellerProfile.create({
+        data: {
+          sellerId: seller.id,
+          contactFirstName: s.person[0], contactLastName: s.person[1], idNumber: full ? `900${sellerIndex}0${sellerIndex}-14-${n}` : null,
+          contactEmail: s.email, contactPhone: `+60 12-000 ${n}`,
+          legalName: s.legal, sstNumber: full ? `W10-0000-${n}0000` : null, sellerType: 'Company', companyAddress: s.address, country: 'Malaysia', state: s.state, city: s.city, postcode: s.postcode,
+          womanOwned: ['Nurul', 'Mei', 'Siti', 'Farah', 'Aisyah', 'Grace'].includes(s.person[0]), malaysianOwned: true,
+          bankName: full ? s.bank : null, bankAddress: full ? `${s.city}, ${s.state}` : null, bankAccountName: full ? s.legal : null, bankAccountNumber: full ? `0000${n}${sellerIndex}0000` : null,
+          storeUrl: `https://${s.slug}.example.com`, productCategory: s.products[0]?.category ?? 'Other', productCountRange: '11-50', stockedInMalaysia: true, cartSystem: pick(['Shopify', 'WooCommerce', 'None']),
+          techContactTitle: 'Mr/Ms', techContactName: `${s.person[0]} ${s.person[1]}`, techContactEmail: s.email, techContactMobile: `+60 12-000 ${n}`,
+          tinNumber: full ? `C${n}0000${sellerIndex}0` : null, einvoiceContactName: full ? `${s.person[0]} ${s.person[1]}` : null, einvoiceEmail: full ? s.email : null,
+          completedAt: full ? ago(joined - 1) : null,
+        },
+      });
     }
-    // every combination of option values (or one plain variation when there are no options)
-    let combos: { id: string; value: string }[][] = [[]];
-    for (const o of opts) combos = combos.flatMap((c) => o.values.map((v) => [...c, v]));
-    for (const c of combos) {
-      const code = s.code(c.map((v) => v.value));
-      const priceMinor = s.prices?.[code] ?? s.price;
-      const sku = await prisma.sku.create({ data: { productId: p.id, code, priceMinor, values: { create: c.map((v) => ({ optionValueId: v.id })) } } });
-      skus[code] = { id: sku.id, productId: p.id, sellerId: s.sellerId, priceMinor, productName: s.name, label: c.map((v) => v.value).join(' / ') };
+
+    // subscription history and payments
+    const pkg = packages[s.pkg];
+    const price = pkg.priceMinor ?? 0;
+    if (s.sub === 'ACTIVE') {
+      if (s.key === 'KC') {
+        // an earlier plan that was replaced by the current one
+        const old = await prisma.subscription.create({ data: { sellerId: seller.id, packageId: packages.Silver.id, status: 'EXPIRED', startsAt: ago(470), endsAt: ago(joined - 2), createdAt: ago(472) } });
+        await prisma.subscriptionPayment.create({ data: { subscriptionId: old.id, amountMinor: packages.Silver.priceMinor ?? 0, currency: 'MYR', reference: 'KOPI-2025', confirmedById: admin.id, confirmedAt: ago(470) } });
+      }
+      const sub = await prisma.subscription.create({ data: { sellerId: seller.id, packageId: pkg.id, status: 'ACTIVE', startsAt: ago(joined - 2), endsAt: ahead(365 - joined), createdAt: ago(joined) } });
+      await prisma.subscriptionPayment.create({ data: { subscriptionId: sub.id, amountMinor: price, currency: pkg.currency, reference: `${s.key}-${String(sellerIndex).padStart(4, '0')}`, confirmedById: admin.id, confirmedAt: ago(joined - 2) } });
+    } else {
+      await prisma.subscription.create({ data: { sellerId: seller.id, packageId: pkg.id, status: s.sub, createdAt: ago(s.sub === 'PENDING_APPROVAL' ? 1 : 4) } });
     }
-  };
-  const abbr = (v: string) => v.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
-  await makeProduct({ sellerId: nur.id, categoryId: skincare.id, name: 'Hydrating Face Cream', description: 'Lightweight daily moisturiser with hyaluronic acid. Suitable for all skin types.', status: 'APPROVED', options: [{ name: 'Size', values: ['30ml', '50ml'] }], price: 3990, prices: { 'NB-HFC-50': 5990 }, code: (v) => `NB-HFC-${parseInt(v[0])}` });
-  await makeProduct({ sellerId: nur.id, categoryId: skincare.id, name: 'Daily Sunscreen SPF50', description: 'Broad spectrum, no white cast.', status: 'APPROVED', options: [], price: 4500, code: () => 'NB-DSS-50' });
-  await makeProduct({ sellerId: nur.id, categoryId: makeup.id, name: 'Matte Lipstick', description: 'Long wear matte finish.', status: 'APPROVED', options: [{ name: 'Colour', values: ['Ruby Red', 'Nude Pink'] }], price: 2990, code: (v) => `NB-MLC-${v[0] === 'Ruby Red' ? 'RR' : 'NP'}` });
-  await makeProduct({ sellerId: nur.id, categoryId: skincare.id, name: 'Vitamin C Serum', description: 'Brightening serum. Waiting for review.', status: 'PENDING', options: [{ name: 'Size', values: ['30ml', '100ml'] }], price: 7900, prices: { 'NB-VCS-100': 16900 }, code: (v) => `NB-VCS-${parseInt(v[0])}` });
-  await makeProduct({ sellerId: urban.id, categoryId: menClothing.id, name: 'Linen Overshirt', description: 'Relaxed fit overshirt in washed linen.', status: 'APPROVED', options: [{ name: 'Size', values: ['M', 'L'] }, { name: 'Colour', values: ['Sand', 'Navy'] }], price: 15900, code: (v) => `UT-LOS-${v[0]}-${v[1] === 'Sand' ? 'SD' : 'NV'}` });
-  await makeProduct({ sellerId: urban.id, categoryId: menClothing.id, name: 'Cotton Tee', description: '100% combed cotton crew neck.', status: 'APPROVED', options: [{ name: 'Size', values: ['S', 'M', 'L'] }], price: 4990, code: (v) => `UT-TEE-${v[0]}` });
-  await makeProduct({ sellerId: urban.id, categoryId: menClothing.id, name: 'Chino Shorts', description: 'Stretch chino shorts. Waiting for review.', status: 'PENDING', options: [{ name: 'Size', values: ['M', 'L'] }], price: 8900, code: (v) => `UT-CSH-${v[0]}` });
-  await makeProduct({ sellerId: kopi.id, categoryId: beverages.id, name: 'Cold Brew Pack', description: 'Smooth cold brew, ready to drink.', status: 'APPROVED', options: [{ name: 'Size', values: ['6 bottles', '12 bottles'] }], price: 4800, prices: { 'KC-CBP-12': 8900 }, code: (v) => `KC-CBP-${parseInt(v[0])}` });
-  await makeProduct({ sellerId: kopi.id, categoryId: beverages.id, name: 'Kopi O Beans 250g', description: 'Dark roast beans, 250g bag.', status: 'APPROVED', options: [], price: 3200, code: () => 'KC-KOB-250' });
-  void abbr;
+
+    // products
+    for (const p of s.products) {
+      const status = p.status ?? 'APPROVED';
+      const live = status === 'APPROVED' || status === 'PENDING_REVISION';
+      const created = ago(Math.max(1, joined - between(3, 8)));
+      const product = await prisma.product.create({
+        data: {
+          sellerId: seller.id, categoryId: categories[p.category], name: p.name, description: p.description, status, receivable: live, createdAt: created,
+          seoSlug: live ? `${slugify(p.name)}-${s.slug}` : null,
+          metaTitle: live ? `${p.name} | ${s.name}` : null,
+          metaDescription: live ? p.description.slice(0, 150) : null,
+        },
+      });
+      productIds[p.key] = product.id;
+      productStatusByKey[p.key] = status;
+
+      // pictures: a cover and, for live products, a second one
+      const cover = await picture(seller.id, initials(p.name), s.colour);
+      await prisma.productMedia.create({ data: { productId: product.id, mediaId: cover.id, position: 0 } });
+      if (live) {
+        const second = await picture(seller.id, valueCode(p.options?.[0]?.[1][0] ?? s.key), s.colour);
+        await prisma.productMedia.create({ data: { productId: product.id, mediaId: second.id, position: 1 } });
+        await prisma.product.update({ where: { id: product.id }, data: { shareImageMediaId: cover.id } });
+      }
+
+      // features
+      for (const [name, value] of Object.entries(p.features ?? {})) {
+        await prisma.productFeature.create({ data: { productId: product.id, featureId: featureIds[name], value } });
+      }
+
+      // options, every combination as a variation
+      const opts: { values: { id: string; value: string }[] }[] = [];
+      for (const [i, [optName, values]] of (p.options ?? []).entries()) {
+        const optionPending = status === 'PENDING' && optName === 'Scent'; // the seller asked for a new option
+        for (const v of values) await libraryValue(optName, v, optionPending ? 'PENDING' : 'APPROVED', optionPending ? seller.id : undefined);
+        const po = await prisma.productOption.create({ data: { productId: product.id, name: optName, position: i } });
+        const vals = [];
+        for (const [j, v] of values.entries()) vals.push(await prisma.productOptionValue.create({ data: { optionId: po.id, value: v, position: j } }));
+        opts.push({ values: vals });
+      }
+      let combos: { id: string; value: string }[][] = [[]];
+      for (const o of opts) combos = combos.flatMap((c) => o.values.map((v) => [...c, v]));
+      for (const c of combos) {
+        const code = c.length ? `${p.key}-${c.map((v) => valueCode(v.value)).join('-')}` : p.key;
+        const priceMinor = p.prices?.[code] ?? p.price;
+        const lowStockLevel = Math.max(3, Math.round((p.stock ?? 0) / 3)); // alert at about a third of a normal delivery
+        const sku = await prisma.sku.create({ data: { productId: product.id, code, priceMinor, lowStockLevel, createdAt: created, values: { create: c.map((v) => ({ optionValueId: v.id })) } } });
+        skus.push({ id: sku.id, code, productId: product.id, productName: p.name, label: c.map((v) => v.value).join(' / '), sellerKey: s.key, priceMinor, demand: p.demand ?? 1, stock: live ? p.stock ?? 0 : 0 });
+      }
+
+      // review history
+      const ev = (action: string, at: Date, actorId: string, reason?: string) => prisma.approvalEvent.create({ data: { productId: product.id, action: action as never, actorId, reason, createdAt: at } });
+      const sellerUser = await prisma.user.findFirstOrThrow({ where: { sellerId: seller.id } });
+      if (status !== 'DRAFT') await ev('SUBMIT', created, sellerUser.id);
+      if (live) await ev('APPROVE', ago(joined - between(9, 11)), pick([admin.id, reviewer.id]));
+      if (status === 'REJECTED') await ev('REJECT', ago(between(2, 6)), reviewer.id, p.reject);
+      if (status === 'PENDING_REVISION' && p.revision) {
+        const productSkus = skus.filter((k) => k.productId === product.id);
+        const newPrice = p.revision.priceChange;
+        await prisma.productRevision.create({
+          data: {
+            productId: product.id, createdAt: ago(1),
+            changes: {
+              ...(p.revision.description ? { description: p.revision.description } : {}),
+              ...(p.revision.name ? { name: p.revision.name } : {}),
+              ...(newPrice ? { skus: productSkus.map((k) => ({ skuId: k.id, priceMinor: newPrice })) } : {}),
+            },
+          },
+        });
+        await ev('REVISION_SUBMIT', ago(1), sellerUser.id);
+      }
+    }
+  }
+
+  // more option library requests for the review screen
+  await libraryValue('Colour', 'Burgundy', 'PENDING', sellerIds.UT);
+  await libraryValue('Size', 'Biggest', 'REJECTED', sellerIds.UT, 'Use a real size such as XL or XXL.');
+  const vibe = await prisma.optionDefinition.create({ data: { name: 'Vibe', nameKey: 'vibe', status: 'REJECTED', requestedBySellerId: sellerIds.RL, rejectionReason: 'Not a product option. Put this in the description instead.' } });
+  await prisma.optionDefinitionValue.create({ data: { definitionId: vibe.id, value: 'Cosy', valueKey: 'cosy', status: 'REJECTED', requestedBySellerId: sellerIds.RL } });
 
   // ---------- warehouses ----------
-  const kl = await prisma.warehouse.create({ data: { code: 'KL', name: 'KL Main Warehouse', city: 'Kuala Lumpur', address: 'Lot 5, Jalan Industri 2, 40000 Shah Alam, Selangor', contact: 'Hafiz, 03 1234 5678' } });
-  const pg = await prisma.warehouse.create({ data: { code: 'PG', name: 'Penang Hub', city: 'George Town', address: '12 Lebuh Kimberley, 10100 George Town', contact: 'Aiman, 04 222 3344' } });
-  await prisma.warehouse.create({ data: { code: 'JB', name: 'Johor Bahru Hub', city: 'Johor Bahru', isActive: false } });
+  const kl = await prisma.warehouse.create({ data: { code: 'KL', name: 'KL Main Warehouse', city: 'Shah Alam', address: 'Lot 5, Jalan Industri 2, 40000 Shah Alam, Selangor', contact: 'Hafiz, 03-0000 1111', createdAt: ago(90) } });
+  const pg = await prisma.warehouse.create({ data: { code: 'PG', name: 'Penang Hub', city: 'Bayan Lepas', address: '12 Jalan Perindustrian, 11900 Bayan Lepas', contact: 'Aiman, 04-000 2222', createdAt: ago(90) } });
+  await prisma.warehouse.create({ data: { code: 'JB', name: 'Johor Bahru Hub', city: 'Johor Bahru', address: 'Opening next year', isActive: false, createdAt: ago(20) } });
 
-  // ---------- inbound shipments (received 20 to 18 days ago) ----------
+  // Shelf for each variation: one letter per seller, numbered within the seller.
+  const shelfOf: Record<string, string> = {};
+  const shelfCount: Record<string, number> = {};
+  for (const k of skus) {
+    const letter = String.fromCharCode(65 + Object.keys(sellerIds).indexOf(k.sellerKey));
+    shelfCount[letter] = (shelfCount[letter] ?? 0) + 1;
+    shelfOf[k.id] = `${letter}-${String(Math.ceil(shelfCount[letter] / 2)).padStart(2, '0')}`;
+  }
+  const liveSkus = skus.filter((k) => k.stock > 0);
+
+  // ---------- day by day: deliveries, orders, packing, shipping, returns ----------
   let inboundNo = 0;
-  const receive = async (sellerId: string, warehouseId: string, daysAgo: number, lines: { code: string; good: number; damaged?: number; location: string }[]) => {
+  let orderNo = 10000;
+  let returnNo = 2000;
+  type Line = { itemId: string; sku: SkuInfo; qty: number; allocs: { location: string; qty: number }[] };
+  type OpenOrder = { id: string; number: number; wh: string; lines: Line[]; plan: { day: number; action: 'PACK' | 'READY' | 'SHIP' | 'CANCEL' }[]; packed: boolean; shipped: boolean; cancelled: boolean };
+  const orders: OpenOrder[] = [];
+  type PendingReturn = { code: string; day: number; skuId: string; wh: string; location: string; qty: number; outcome: 'RESTOCKED' | 'DAMAGED' | 'SELLER_CHECK' };
+  const inspections: PendingReturn[] = [];
+  const scheduledReturns: { day: number; order: OpenOrder }[] = [];
+
+  const receive = async (sellerKey: string, wh: { id: string }, day: number, lines: { sku: SkuInfo; good: number; damaged?: number; location?: string }[], note?: string) => {
+    if (!lines.length) return;
     const code = `IN-${String(++inboundNo).padStart(4, '0')}`;
-    const at = ago(daysAgo);
+    const at = ago(day, 3);
+    const who = wh.id === pg.id ? aiman.id : hafiz.id;
     await prisma.inboundShipment.create({
       data: {
-        code, sellerId, warehouseId, expectedDate: at, status: 'RECEIVED', receivedAt: at, createdById: admin.id, createdAt: ago(daysAgo + 3),
-        lines: { create: lines.map((l) => ({ skuId: skus[l.code].id, expectedQty: l.good + (l.damaged ?? 0), receivedQty: l.good, damagedQty: l.damaged ?? 0, location: l.location })) },
+        code, sellerId: sellerIds[sellerKey], warehouseId: wh.id, expectedDate: at, status: 'RECEIVED', receivedAt: at, note, createdById: admin.id, createdAt: ago(day + 4),
+        lines: { create: lines.map((l) => ({ skuId: l.sku.id, expectedQty: l.good + (l.damaged ?? 0), receivedQty: l.good, damagedQty: l.damaged ?? 0, location: l.location ?? shelfOf[l.sku.id] })) },
       },
     });
     for (const l of lines) {
-      if (l.good) await move(skus[l.code].id, warehouseId, l.location, 'RECEIVED', { onHand: l.good }, code, at, undefined);
-      if (l.damaged) await move(skus[l.code].id, warehouseId, l.location, 'RECEIVED', { quarantine: l.damaged }, code, at, 'Damaged on arrival');
+      const loc = l.location ?? shelfOf[l.sku.id];
+      if (l.good) await move(l.sku.id, wh.id, loc, 'RECEIVED', { onHand: l.good }, code, at, undefined, who);
+      if (l.damaged) await move(l.sku.id, wh.id, loc, 'RECEIVED', { quarantine: l.damaged }, code, at, 'Damaged on arrival', who);
     }
   };
-  await receive(nur.id, kl.id, 20, [
-    { code: 'NB-HFC-30', good: 60, location: 'A-01' }, { code: 'NB-HFC-50', good: 8, location: 'A-02' }, { code: 'NB-DSS-50', good: 12, damaged: 2, location: 'A-03' },
-    { code: 'NB-MLC-RR', good: 120, location: 'A-04' }, { code: 'NB-MLC-NP', good: 45, location: 'A-04' },
-  ]);
-  await receive(nur.id, pg.id, 19, [{ code: 'NB-HFC-50', good: 4, location: 'P-01' }, { code: 'NB-MLC-RR', good: 30, location: 'P-02' }]);
-  await receive(urban.id, kl.id, 20, [
-    { code: 'UT-LOS-M-SD', good: 20, location: 'B-01' }, { code: 'UT-LOS-M-NV', good: 15, location: 'B-01' }, { code: 'UT-LOS-L-SD', good: 18, location: 'B-02' }, { code: 'UT-LOS-L-NV', good: 14, location: 'B-02' },
-    { code: 'UT-TEE-S', good: 40, location: 'B-03' }, { code: 'UT-TEE-M', good: 55, location: 'B-03' }, { code: 'UT-TEE-L', good: 35, location: 'B-04' },
-  ]);
-  await receive(kopi.id, kl.id, 18, [{ code: 'KC-CBP-6', good: 14, location: 'C-01' }, { code: 'KC-CBP-12', good: 25, location: 'C-01' }, { code: 'KC-KOB-250', good: 70, location: 'C-02' }]);
-  // one still on its way
-  const expectedCode = `IN-${String(++inboundNo).padStart(4, '0')}`;
-  await prisma.inboundShipment.create({
-    data: {
-      code: expectedCode, sellerId: urban.id, warehouseId: kl.id, expectedDate: ahead(3), status: 'EXPECTED', note: 'Restock for the weekend sale', createdById: admin.id,
-      lines: { create: [{ skuId: skus['UT-TEE-M'].id, expectedQty: 60 }, { skuId: skus['UT-LOS-L-NV'].id, expectedQty: 30 }] },
-    },
-  });
-  // a stock count correction and a loss, for the movement history
-  await move(skus['NB-DSS-50'].id, kl.id, 'A-03', 'ADJUSTED', { onHand: -1 }, 'Lost', ago(14), 'One unit missing after a shelf check');
-  await move(skus['UT-TEE-S'].id, kl.id, 'B-03', 'ADJUSTED', { onHand: 3 }, 'Stock count', ago(9), 'Cycle count, three extra found');
 
-  // ---------- orders ----------
-  let orderNo = 10000;
-  let returnNo = 2000;
-  const customers = [['Aina Rahman', '0123456789', '12 Jalan Bunga, 50000 Kuala Lumpur'], ['Tan Wei Ming', '0198765432', '8 Lorong Cempaka, 10450 George Town, Penang'], ['Nurul Huda', '0172223344', '45 Jalan Setia 3, 81100 Johor Bahru'],
-    ['Daniel Lee', '0165551212', '3 Persiaran Hijau, 47500 Subang Jaya'], ['Siti Aminah', '0139998877', '22 Jalan Pantai, 88000 Kota Kinabalu']];
-  type Item = [string, number]; // sku code, qty
-  type OrderSpec = { source: string; seller: { id: string }; wh: { id: string }; days: number; items: Item[]; status: 'TO_PACK' | 'PACKED' | 'WAITING_PICKUP' | 'SHIPPED' | 'CANCELLED'; cancelAfterPack?: boolean; reason?: string; shipping?: number; discount?: number };
-  const createOrder = async (o: OrderSpec) => {
+  const sellable = async (skuId: string, wh: string) => {
+    const rows = await prisma.stockLevel.findMany({ where: { skuId, warehouseId: wh }, select: { id: true, location: true, onHand: true, reserved: true } });
+    return { rows, total: rows.reduce((n, r) => n + r.onHand - r.reserved, 0) };
+  };
+
+  const customers: [string, string, string][] = [
+    ['Aina Rahman', '012-000 1001', '12 Jalan Bunga Raya, 50300 Kuala Lumpur'], ['Tan Wei Ming', '019-000 1002', '8 Lorong Cempaka, 10450 George Town, Penang'],
+    ['Nurul Huda', '017-000 1003', '45 Jalan Setia 3, 81100 Johor Bahru'], ['Daniel Lee', '016-000 1004', '3 Persiaran Hijau, 47500 Subang Jaya'],
+    ['Siti Aminah', '013-000 1005', '22 Jalan Pantai, 88000 Kota Kinabalu'], ['Arjun Nair', '011-000 1006', '17 Jalan Ampang, 50450 Kuala Lumpur'],
+    ['Lim Hui Min', '012-000 1007', '6 Jalan Tun Abdul Razak, 30100 Ipoh'], ['Hafizah Omar', '019-000 1008', '29 Jalan Kenari, 43300 Seri Kembangan'],
+    ['Chong Kar Wai', '016-000 1009', '88 Jalan Bukit Bintang, 55100 Kuala Lumpur'], ['Priya Devi', '017-000 1010', '4 Lorong Delima, 11700 Gelugor, Penang'],
+    ['Muhammad Irfan', '013-000 1011', '15 Jalan Sri Pinang, 93200 Kuching'], ['Wong Mei Ling', '011-000 1012', '31 Jalan Melaka Raya, 75000 Melaka'],
+  ];
+  const sources = ['SHOPEE', 'SHOPEE', 'SHOPEE', 'LAZADA', 'LAZADA', 'TIKTOK', 'TIKTOK', 'STOREFRONT'];
+  const sellerWeight: Record<string, number> = { NB: 3, UT: 2.5, KC: 3, LS: 1.5, GL: 2.5, RL: 1.5, GE: 0.4 };
+  const orderEvent = (orderId: string, action: string, at: Date, note?: string, userId = pick(workers)) => prisma.orderEvent.create({ data: { orderId, action, userId, note, createdAt: at } });
+
+  const placeOrder = async (day: number) => {
+    const sellerKey = weighted(Object.keys(sellerWeight).filter((k) => k !== 'GE' || day > 20), (k) => sellerWeight[k]); // Glow Express stopped selling when suspended
+    const candidates = liveSkus.filter((k) => k.sellerKey === sellerKey);
+    const wanted: { sku: SkuInfo; qty: number }[] = [];
+    const lineCount = chance(0.65) ? 1 : chance(0.7) ? 2 : 3;
+    for (let i = 0; i < lineCount; i++) {
+      const sku = weighted(candidates, (k) => k.demand);
+      if (!wanted.some((w) => w.sku.id === sku.id)) wanted.push({ sku, qty: chance(0.75) ? 1 : chance(0.7) ? 2 : 3 });
+    }
+    // Penang ships about one order in five when it has the stock, otherwise KL
+    const linesAt = async (whId: string) => {
+      const out: { sku: SkuInfo; qty: number; rows: Awaited<ReturnType<typeof sellable>>['rows'] }[] = [];
+      for (const w of wanted) { const st = await sellable(w.sku.id, whId); if (st.total >= w.qty) out.push({ ...w, rows: st.rows }); }
+      return out;
+    };
+    let wh = chance(0.2) ? pg.id : kl.id;
+    let lines = await linesAt(wh);
+    if (!lines.length && wh === pg.id) { wh = kl.id; lines = await linesAt(wh); }
+    if (!lines.length) return; // sold out: the customer could not buy
+
     const number = ++orderNo;
-    const c = customers[number % customers.length];
-    const placedAt = ago(o.days, 2);
-    const itemsMinor = o.items.reduce((n, [code, q]) => n + skus[code].priceMinor * q, 0);
-    const shipping = o.shipping ?? 600;
-    const discount = o.discount ?? 0;
-    const ref = `${o.source.slice(0, 2)}${number}${o.source === 'STOREFRONT' ? '' : 'X'}`;
+    const source = pick(sources);
+    const c = pick(customers);
+    const placedAt = ago(day, between(2, 12));
+    const itemsMinor = lines.reduce((n, l) => n + l.sku.priceMinor * l.qty, 0);
+    const shippingMinor = itemsMinor >= 15000 ? 0 : pick([490, 600, 800]);
+    const discountMinor = chance(0.2) ? pick([300, 500, 1000]) : 0;
     const order = await prisma.order.create({
       data: {
-        number, source: o.source as never, externalRef: o.source === 'STOREFRONT' ? null : ref, sellerId: o.seller.id, warehouseId: o.wh.id, status: 'TO_PACK', customerName: c[0], customerPhone: c[1], address: c[2],
-        itemsMinor, shippingMinor: shipping, discountMinor: discount, totalMinor: itemsMinor + shipping - discount, placedAt, createdAt: placedAt, createdById: admin.id,
-        events: { create: { action: 'CREATED', userId: admin.id, createdAt: placedAt } },
+        number, source: source as never, externalRef: source === 'STOREFRONT' ? null : `${source.slice(0, 2)}${260000000 + number * 7}`,
+        sellerId: sellerIds[sellerKey], warehouseId: wh, status: 'TO_PACK', customerName: c[0], customerPhone: c[1], address: c[2],
+        itemsMinor, shippingMinor, discountMinor, totalMinor: itemsMinor + shippingMinor - discountMinor, placedAt, createdAt: placedAt,
+        note: chance(0.08) ? pick(['Please wrap as a gift', 'Call before delivery', 'Leave with the guard house']) : null,
+        createdById: source === 'STOREFRONT' ? admin.id : pick(workers),
       },
     });
+    await orderEvent(order.id, 'CREATED', placedAt, source === 'STOREFRONT' ? undefined : `Imported from ${source[0] + source.slice(1).toLowerCase()}`);
     const label = `#${number}`;
-    const itemRows: { id: string; skuId: string; qty: number; allocs: { levelId: string; location: string; qty: number }[] }[] = [];
-    for (const [code, qty] of o.items) {
-      const s = skus[code];
-      const item = await prisma.orderItem.create({ data: { orderId: order.id, skuId: s.id, productName: s.productName, variationLabel: s.label, skuCode: code, qty, unitPriceMinor: s.priceMinor } });
-      const rows = await prisma.stockLevel.findMany({ where: { skuId: s.id, warehouseId: o.wh.id }, select: { id: true, location: true, onHand: true, reserved: true } });
-      const plan = planAllocation(rows, qty);
-      if (plan.short) throw new Error(`Seed: not enough stock of ${code} for order ${label}`);
+    const open: OpenOrder = { id: order.id, number, wh, lines: [], plan: [], packed: false, shipped: false, cancelled: false };
+    for (const l of lines) {
+      const item = await prisma.orderItem.create({ data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.productName, variationLabel: l.sku.label, skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.sku.priceMinor } });
+      const plan = planAllocation(l.rows, l.qty);
       const allocs = [];
       for (const a of plan.allocations) {
-        const row = rows.find((r) => r.id === a.stockLevelId)!;
-        await move(s.id, o.wh.id, row.location, 'RESERVED', { reserved: a.qty }, label, placedAt);
+        const row = l.rows.find((r) => r.id === a.stockLevelId)!;
+        await move(l.sku.id, wh, row.location, 'RESERVED', { reserved: a.qty }, label, placedAt);
         await prisma.stockAllocation.create({ data: { orderItemId: item.id, stockLevelId: row.id, qty: a.qty } });
-        allocs.push({ levelId: row.id, location: row.location, qty: a.qty });
+        allocs.push({ location: row.location, qty: a.qty });
       }
-      itemRows.push({ id: item.id, skuId: s.id, qty, allocs });
+      open.lines.push({ itemId: item.id, sku: l.sku, qty: l.qty, allocs });
     }
-    const ev = (action: string, at: Date, note?: string) => prisma.orderEvent.create({ data: { orderId: order.id, action, userId: admin.id, createdAt: at, note } });
-    const packedAt = ago(o.days, 0);
-    const shippedAt = ago(Math.max(0, o.days - 1), 0);
-    const wasPacked = o.status !== 'TO_PACK' && !(o.status === 'CANCELLED' && !o.cancelAfterPack);
-    if (wasPacked) { await ev('PACKED', packedAt); await prisma.order.update({ where: { id: order.id }, data: { status: 'PACKED', packedAt } }); }
-    if (o.status === 'WAITING_PICKUP' || o.status === 'SHIPPED') { await ev('READY_FOR_PICKUP', packedAt); await prisma.order.update({ where: { id: order.id }, data: { status: 'WAITING_PICKUP' } }); }
-    if (o.status === 'SHIPPED') {
-      for (const it of itemRows) for (const a of it.allocs) await move(it.skuId, o.wh.id, a.location, 'SHIPPED', { onHand: -a.qty, reserved: -a.qty }, label, shippedAt);
-      await prisma.stockAllocation.deleteMany({ where: { orderItemId: { in: itemRows.map((i) => i.id) } } });
-      await ev('SHIPPED', shippedAt);
-      await prisma.order.update({ where: { id: order.id }, data: { status: 'SHIPPED', shippedAt } });
+    // What happens next, by day. Steps that fall in the future have not happened yet, so recent orders stay open.
+    const r = rand();
+    if (r < 0.035) open.plan.push({ day, action: 'CANCEL' }); // cancelled before packing
+    else {
+      const packDay = day - (chance(0.15) ? 0 : chance(0.75) ? 1 : 2);
+      open.plan.push({ day: packDay, action: 'PACK' });
+      if (r < 0.065) open.plan.push({ day: packDay - 1, action: 'CANCEL' }); // cancelled after packing
+      else {
+        const readyDay = packDay - (chance(0.4) ? 0 : 1);
+        open.plan.push({ day: readyDay, action: 'READY' }, { day: readyDay - 1, action: 'SHIP' });
+      }
     }
-    if (o.status === 'CANCELLED') {
-      const at = ago(o.days, -1);
-      for (const it of itemRows) {
-        for (const a of it.allocs) {
-          if (o.cancelAfterPack) {
-            await move(it.skuId, o.wh.id, a.location, 'RETURNED', { onHand: -a.qty, reserved: -a.qty, inspection: a.qty }, label, at, o.reason);
-            await prisma.returnRecord.create({ data: { code: `R-${++returnNo}`, orderId: order.id, orderItemId: it.id, skuId: it.skuId, warehouseId: o.wh.id, qty: a.qty, location: a.location, reason: `Order cancelled after packing: ${o.reason}`, createdById: admin.id, receivedAt: at } });
-          } else await move(it.skuId, o.wh.id, a.location, 'RELEASED', { reserved: -a.qty }, label, at, o.reason);
+    orders.push(open);
+  };
+
+  const cancelReasons = ['Customer changed their mind', 'Customer ordered the wrong variation', 'Address could not be reached', 'Duplicate order from the marketplace', 'Payment was not completed'];
+  const runStep = async (o: OpenOrder, action: 'PACK' | 'READY' | 'SHIP' | 'CANCEL', day: number) => {
+    const at = ago(day, rand());
+    const label = `#${o.number}`;
+    const who = o.wh === pg.id ? aiman.id : pick(workers);
+    if (action === 'PACK') {
+      await prisma.order.update({ where: { id: o.id }, data: { status: 'PACKED', packedAt: at } });
+      await orderEvent(o.id, 'PACKED', at, undefined, who);
+      o.packed = true;
+    } else if (action === 'READY') {
+      await prisma.order.update({ where: { id: o.id }, data: { status: 'WAITING_PICKUP' } });
+      await orderEvent(o.id, 'READY_FOR_PICKUP', at, undefined, who);
+    } else if (action === 'SHIP') {
+      for (const l of o.lines) for (const a of l.allocs) await move(l.sku.id, o.wh, a.location, 'SHIPPED', { onHand: -a.qty, reserved: -a.qty }, label, at, undefined, who);
+      await prisma.stockAllocation.deleteMany({ where: { orderItemId: { in: o.lines.map((l) => l.itemId) } } });
+      await prisma.order.update({ where: { id: o.id }, data: { status: 'SHIPPED', shippedAt: at } });
+      await orderEvent(o.id, 'SHIPPED', at, `Collected by ${pick(['J&T Express', 'Ninja Van', 'Pos Laju', 'SPX Express'])}`, who);
+      o.shipped = true;
+      if (chance(0.09) && day >= 2) scheduledReturns.push({ day: day - between(2, Math.min(6, day)), order: o });
+    } else {
+      const reason = pick(cancelReasons);
+      for (const l of o.lines) {
+        for (const a of l.allocs) {
+          if (o.packed) {
+            // packed units go to inspection and wait for a check
+            await move(l.sku.id, o.wh, a.location, 'RETURNED', { onHand: -a.qty, reserved: -a.qty, inspection: a.qty }, label, at, reason, who);
+            const code = `R-${++returnNo}`;
+            await prisma.returnRecord.create({ data: { code, orderId: o.id, orderItemId: l.itemId, skuId: l.sku.id, warehouseId: o.wh, qty: a.qty, location: a.location, reason: `Order cancelled after packing: ${reason}`, createdById: who, receivedAt: at } });
+            inspections.push({ code, day: day - 1, skuId: l.sku.id, wh: o.wh, location: a.location, qty: a.qty, outcome: 'RESTOCKED' });
+          } else await move(l.sku.id, o.wh, a.location, 'RELEASED', { reserved: -a.qty }, label, at, reason, who);
         }
       }
-      await prisma.stockAllocation.deleteMany({ where: { orderItemId: { in: itemRows.map((i) => i.id) } } });
-      await ev('CANCELLED', at, o.reason);
-      await prisma.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', cancelReason: o.reason, cancelledAt: at } });
+      await prisma.stockAllocation.deleteMany({ where: { orderItemId: { in: o.lines.map((l) => l.itemId) } } });
+      await prisma.order.update({ where: { id: o.id }, data: { status: 'CANCELLED', cancelReason: reason, cancelledAt: at } });
+      await orderEvent(o.id, 'CANCELLED', at, reason, who);
+      o.cancelled = true;
     }
-    return { order, itemRows };
   };
 
-  const o1 = await createOrder({ source: 'SHOPEE', seller: nur, wh: kl, days: 13, items: [['NB-HFC-30', 2], ['NB-DSS-50', 1]], status: 'SHIPPED' });
-  await createOrder({ source: 'LAZADA', seller: urban, wh: kl, days: 12, items: [['UT-LOS-M-SD', 1]], status: 'SHIPPED' });
-  await createOrder({ source: 'TIKTOK', seller: nur, wh: kl, days: 10, items: [['NB-MLC-RR', 3]], status: 'SHIPPED' });
-  await createOrder({ source: 'SHOPEE', seller: kopi, wh: kl, days: 9, items: [['KC-CBP-6', 2]], status: 'SHIPPED' });
-  const o5 = await createOrder({ source: 'SHOPEE', seller: nur, wh: kl, days: 7, items: [['NB-HFC-50', 2]], status: 'SHIPPED' });
-  const o6 = await createOrder({ source: 'LAZADA', seller: urban, wh: kl, days: 6, items: [['UT-TEE-M', 2], ['UT-LOS-L-NV', 1]], status: 'SHIPPED', discount: 500 });
-  await createOrder({ source: 'SHOPEE', seller: nur, wh: kl, days: 5, items: [['NB-DSS-50', 2]], status: 'CANCELLED', reason: 'Customer changed their mind' });
-  await createOrder({ source: 'TIKTOK', seller: urban, wh: kl, days: 4, items: [['UT-LOS-M-NV', 1]], status: 'CANCELLED', cancelAfterPack: true, reason: 'Wrong size ordered, customer asked to cancel' });
-  await createOrder({ source: 'SHOPEE', seller: kopi, wh: kl, days: 3, items: [['KC-CBP-6', 3], ['KC-KOB-250', 2]], status: 'SHIPPED' });
-  await createOrder({ source: 'LAZADA', seller: nur, wh: pg, days: 2, items: [['NB-MLC-RR', 2]], status: 'WAITING_PICKUP' });
-  await createOrder({ source: 'SHOPEE', seller: urban, wh: kl, days: 2, items: [['UT-TEE-S', 1]], status: 'PACKED' });
-  await createOrder({ source: 'SHOPEE', seller: nur, wh: kl, days: 1, items: [['NB-HFC-30', 1]], status: 'PACKED' });
-  await createOrder({ source: 'TIKTOK', seller: kopi, wh: kl, days: 1, items: [['KC-CBP-12', 1]], status: 'TO_PACK' });
-  await createOrder({ source: 'STOREFRONT', seller: nur, wh: kl, days: 0, items: [['NB-HFC-30', 2], ['NB-MLC-NP', 1]], status: 'TO_PACK' });
-  await createOrder({ source: 'SHOPEE', seller: urban, wh: kl, days: 0, items: [['UT-LOS-L-SD', 2], ['UT-TEE-L', 1]], status: 'TO_PACK' });
-  await createOrder({ source: 'LAZADA', seller: kopi, wh: kl, days: 0, items: [['KC-CBP-6', 1]], status: 'TO_PACK' });
-
-  // ---------- returns from shipped orders ----------
-  const doReturn = async (o: Awaited<ReturnType<typeof createOrder>>, itemIndex: number, qty: number, reason: string, outcome: 'TO_INSPECT' | 'RESTOCKED' | 'DAMAGED' | 'SELLER_CHECK', daysAgo: number) => {
-    const it = o.itemRows[itemIndex];
-    const at = ago(daysAgo);
+  const returnReasons: [string, 'RESTOCKED' | 'DAMAGED' | 'SELLER_CHECK'][] = [
+    ['Did not fit', 'RESTOCKED'], ['Customer received the wrong item', 'RESTOCKED'], ['Changed mind, unopened', 'RESTOCKED'],
+    ['Did not like it, unused', 'RESTOCKED'], ['Arrived damaged', 'DAMAGED'], ['Seal broken', 'DAMAGED'], ['Colour different from the photo', 'SELLER_CHECK'],
+  ];
+  const receiveReturn = async (o: OpenOrder, day: number) => {
+    const l = pick(o.lines);
+    const a = l.allocs[0];
+    const qty = 1;
+    const [reason, outcome] = pick(returnReasons);
     const code = `R-${++returnNo}`;
-    await move(it.skuId, o.order.warehouseId, '', 'RETURNED', { inspection: qty }, code, at, reason);
-    await prisma.returnRecord.create({ data: { code, orderId: o.order.id, orderItemId: it.id, skuId: it.skuId, warehouseId: o.order.warehouseId, qty, location: '', reason, status: outcome, receivedAt: at, createdById: admin.id } });
-    await prisma.orderEvent.create({ data: { orderId: o.order.id, action: 'RETURN_RECEIVED', note: `${code}: ${qty} unit(s)`, userId: admin.id, createdAt: at } });
-    if (outcome === 'RESTOCKED') await move(it.skuId, o.order.warehouseId, '', 'RESTOCKED', { inspection: -qty, onHand: qty }, code, ago(daysAgo - 1), 'Unopened, in perfect condition');
-    if (outcome === 'DAMAGED') await move(it.skuId, o.order.warehouseId, '', 'DAMAGED', { inspection: -qty, quarantine: qty }, code, ago(daysAgo - 1), 'Seal broken');
-    if (outcome !== 'TO_INSPECT' && outcome !== 'SELLER_CHECK') await prisma.returnRecord.updateMany({ where: { code }, data: { inspectedAt: ago(daysAgo - 1), inspectedById: admin.id, inspectionNote: outcome === 'RESTOCKED' ? 'Unopened, in perfect condition' : 'Seal broken' } });
+    const at = ago(day, 4);
+    await move(l.sku.id, o.wh, a.location, 'RETURNED', { inspection: qty }, code, at, reason, hafiz.id);
+    await prisma.returnRecord.create({ data: { code, orderId: o.id, orderItemId: l.itemId, skuId: l.sku.id, warehouseId: o.wh, qty, location: a.location, reason, receivedAt: at, createdById: hafiz.id } });
+    await orderEvent(o.id, 'RETURN_RECEIVED', at, `${code}: ${qty} unit(s)`, hafiz.id);
+    inspections.push({ code, day: day - between(0, 2), skuId: l.sku.id, wh: o.wh, location: a.location, qty, outcome });
   };
-  await doReturn(o5, 0, 1, 'Customer received the wrong item', 'TO_INSPECT', 2);
-  await doReturn(o6, 1, 1, 'Did not fit', 'RESTOCKED', 3);
-  await doReturn(o1, 0, 1, 'Cream jar arrived cracked', 'DAMAGED', 8);
-  await doReturn(o6, 0, 1, 'Colour different from the photo', 'SELLER_CHECK', 1);
+  const inspect = async (p: PendingReturn) => {
+    const at = ago(p.day, 1);
+    const notes = { RESTOCKED: 'Checked, as new. Back on the shelf.', DAMAGED: 'Not sellable, moved to quarantine.', SELLER_CHECK: 'Asked the seller to decide.' };
+    if (p.outcome === 'RESTOCKED') await move(p.skuId, p.wh, p.location, 'RESTOCKED', { inspection: -p.qty, onHand: p.qty }, p.code, at, notes.RESTOCKED, hafiz.id);
+    if (p.outcome === 'DAMAGED') await move(p.skuId, p.wh, p.location, 'DAMAGED', { inspection: -p.qty, quarantine: p.qty }, p.code, at, notes.DAMAGED, hafiz.id);
+    await prisma.returnRecord.update({
+      where: { code: p.code },
+      data: { status: p.outcome, inspectionNote: notes[p.outcome], ...(p.outcome !== 'SELLER_CHECK' ? { inspectedAt: at, inspectedById: hafiz.id } : {}) },
+    });
+  };
+
+  // Deliveries: everything at the start, restocks for popular items, and small Penang batches.
+  const bySeller = (key: string) => liveSkus.filter((k) => k.sellerKey === key);
+  const deliveries: Record<number, () => Promise<void>> = {
+    [HISTORY_DAYS + 2]: async () => {
+      for (const key of Object.keys(sellerWeight)) {
+        const lines = bySeller(key).map((k, i) => ({ sku: k, good: k.stock, damaged: i === 0 && key === 'NB' ? 2 : undefined }));
+        await receive(key, kl, HISTORY_DAYS + 2, lines, 'Opening stock');
+      }
+    },
+    [HISTORY_DAYS]: async () => {
+      for (const key of ['NB', 'KC', 'GL', 'UT']) await receive(key, pg, HISTORY_DAYS, bySeller(key).filter((k) => k.demand >= 2).map((k) => ({ sku: k, good: Math.ceil(k.stock / 3), location: `P-${shelfOf[k.id]}` })), 'Stock for the Penang hub');
+    },
+    32: async () => {
+      for (const key of ['NB', 'UT', 'KC', 'GL', 'LS', 'RL']) await receive(key, kl, 32, bySeller(key).filter((k) => k.demand >= 1.5).map((k) => ({ sku: k, good: Math.ceil(k.stock * 0.8), damaged: chance(0.1) ? 1 : undefined })), 'Monthly restock');
+    },
+    12: async () => {
+      for (const key of ['NB', 'KC', 'UT']) await receive(key, kl, 12, bySeller(key).filter((k) => k.demand >= 2.5).map((k) => ({ sku: k, good: Math.ceil(k.stock * 0.6) })), 'Top up before the 12.12 sale');
+    },
+  };
+
+  // Stock checks and corrections on the shelves.
+  const corrections: Record<number, () => Promise<void>> = {
+    40: async () => { const k = liveSkus.find((x) => x.code === 'UT-TEE-S')!; await move(k.id, kl.id, shelfOf[k.id], 'ADJUSTED', { onHand: 3 }, 'Stock count', ago(40, 2), 'Cycle count: three more found than recorded', hafiz.id); },
+    27: async () => { const k = liveSkus.find((x) => x.code === 'NB-DSS')!; const st = await sellable(k.id, kl.id); if (st.total >= 1) await move(k.id, kl.id, shelfOf[k.id], 'ADJUSTED', { onHand: -1 }, 'Lost', ago(27, 2), 'One unit missing after a shelf check', hafiz.id); },
+    18: async () => { const k = liveSkus.find((x) => x.code === 'RL-CMS-WHI')!; const st = await sellable(k.id, kl.id); if (st.total >= 1) await move(k.id, kl.id, shelfOf[k.id], 'DAMAGED', { onHand: -1, quarantine: 1 }, 'Damaged', ago(18, 2), 'Mug chipped, found while picking', hafiz.id); },
+    9: async () => { const k = liveSkus.find((x) => x.code === 'KC-KBB')!; const st = await sellable(k.id, kl.id); if (st.total >= 2) await move(k.id, kl.id, shelfOf[k.id], 'ADJUSTED', { onHand: -2 }, 'Expired', ago(9, 2), 'Two packs past their best before date', hafiz.id); },
+  };
+
+  for (let day = HISTORY_DAYS + 2; day >= 0; day--) {
+    await deliveries[day]?.();
+    await corrections[day]?.();
+    // new orders (placed 2 to 12 hours before the day ends), then the steps planned for today, oldest orders first
+    if (day <= HISTORY_DAYS) {
+      const weekend = [0, 6].includes(ago(day).getDay());
+      const sale = day <= 3; // a busy few days at the end, so there is plenty to pack
+      const count = between(2, 4) + (weekend ? 2 : 0) + (sale ? 3 : 0) + (day <= 1 ? 4 : 0);
+      for (let i = 0; i < count; i++) await placeOrder(day);
+    }
+    for (const o of orders) for (const step of o.plan.filter((p) => p.day === day)) if (!o.cancelled) await runStep(o, step.action, day);
+    for (const r of scheduledReturns.filter((x) => x.day === day)) await receiveReturn(r.order, day);
+    for (const p of inspections.filter((x) => x.day === day)) await inspect(p);
+  }
+
+  // Make sure every return state shows up at least once.
+  const shippedOrders = orders.filter((o) => o.shipped && o.wh === kl.id);
+  const ensureReturn = async (outcome: 'TO_INSPECT' | 'SELLER_CHECK', want: number, nth: number) => {
+    if ((await prisma.returnRecord.count({ where: { status: outcome } })) >= want) return;
+    const o = shippedOrders[shippedOrders.length - 5 - nth];
+    if (!o) return;
+    const l = o.lines[0];
+    const code = `R-${++returnNo}`;
+    await move(l.sku.id, o.wh, l.allocs[0].location, 'RETURNED', { inspection: 1 }, code, ago(0, 3), 'Customer received the wrong item', hafiz.id);
+    await prisma.returnRecord.create({ data: { code, orderId: o.id, orderItemId: l.itemId, skuId: l.sku.id, warehouseId: o.wh, qty: 1, location: l.allocs[0].location, reason: outcome === 'SELLER_CHECK' ? 'Colour different from the photo' : 'Customer received the wrong item', status: outcome, inspectionNote: outcome === 'SELLER_CHECK' ? 'Asked the seller to decide.' : null, receivedAt: ago(0, 3), createdById: hafiz.id } });
+    await orderEvent(o.id, 'RETURN_RECEIVED', ago(0, 3), `${code}: 1 unit(s)`, hafiz.id);
+  };
+  for (let i = 0; i < 3; i++) await ensureReturn('TO_INSPECT', 3, i * 2);
+  await ensureReturn('SELLER_CHECK', 1, 7);
+
+  // One variation sold out completely, so "out of stock" can be tested.
+  {
+    const k = liveSkus.find((x) => x.code === 'GL-PST-BLA')!;
+    for (const wh of [kl.id, pg.id]) {
+      const st = await sellable(k.id, wh);
+      for (const r of st.rows) if (r.onHand - r.reserved > 0) await move(k.id, wh, r.location, 'ADJUSTED', { onHand: -(r.onHand - r.reserved) }, 'Stock count', ago(0, 5), 'Stock count: none left on the shelf', hafiz.id);
+    }
+  }
+
+  // ---------- deliveries still to come, and one that was called off ----------
+  const expected = async (sellerKey: string, wh: { id: string }, inDays: number, lines: [string, number][], note?: string, status: 'EXPECTED' | 'CANCELLED' = 'EXPECTED') => {
+    const code = `IN-${String(++inboundNo).padStart(4, '0')}`;
+    await prisma.inboundShipment.create({
+      data: {
+        code, sellerId: sellerIds[sellerKey], warehouseId: wh.id, expectedDate: inDays >= 0 ? ahead(inDays) : ago(-inDays), status, note, createdById: admin.id, createdAt: ago(3),
+        lines: { create: lines.map(([c, q]) => ({ skuId: skus.find((k) => k.code === c)!.id, expectedQty: q })) },
+      },
+    });
+  };
+  await expected('UT', kl, 2, [['UT-TEE-M', 60], ['UT-LOS-L-NAV', 20], ['UT-WDR-M', 15]], 'Restock for the weekend sale');
+  await expected('GL', kl, 5, [['GL-PST-BLA', 30], ['GL-CHG', 40]], 'Phone stands are sold out');
+  await expected('KC', pg, 0, [['KC-KOB', 40]], 'Arriving today');
+  await expected('LS', kl, -1, [['LS-WSR', 10]], 'Late. Seller says the courier lost a day');
+  await expected('RL', kl, -10, [['RL-BCB', 20]], 'Seller cancelled, supplier ran out', 'CANCELLED');
+
+  // ---------- marketplace sync: most variations were sent yesterday, some have changed since ----------
+  for (const k of liveSkus) {
+    if (chance(0.15)) continue; // never sent
+    const rows = await prisma.stockLevel.findMany({ where: { skuId: k.id } });
+    const now = rows.reduce((n, r) => n + r.onHand - r.reserved, 0);
+    const synced = chance(0.6) ? now : Math.max(0, now + pick([-5, -2, 3, 6, 10]));
+    await prisma.marketplaceSync.create({ data: { skuId: k.id, syncedQty: synced, syncedAt: ago(1, between(1, 8)) } });
+  }
 
   // ---------- promotions ----------
-  await prisma.promotion.create({ data: { sellerId: nur.id, productId: productIds['Hydrating Face Cream'], name: '12.12 Skincare sale', type: 'PERCENT', value: 15, startsAt: ago(2), endsAt: ahead(10), status: 'APPROVED', decidedById: admin.id, decidedAt: ago(3) } });
-  await prisma.promotion.create({ data: { sellerId: urban.id, productId: productIds['Linen Overshirt'], name: 'Weekend overshirt deal', type: 'FIXED', value: 2000, startsAt: ahead(2), endsAt: ahead(9), status: 'PENDING' } });
-  await prisma.promotion.create({ data: { sellerId: kopi.id, productId: productIds['Cold Brew Pack'], skuId: skus['KC-CBP-12'].id, name: 'Half price cold brew', type: 'PERCENT', value: 50, startsAt: ahead(1), endsAt: ahead(5), status: 'REJECTED', rejectReason: 'A 50% discount would take the price below cost. Please keep it to 30% or less.', decidedById: admin.id, decidedAt: ago(1) } });
+  const promo = (sellerKey: string, productKey: string, name: string, type: 'PERCENT' | 'FIXED', value: number, startsAt: Date, endsAt: Date, status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'CANCELLED', extra: { skuCode?: string; rejectReason?: string } = {}) =>
+    prisma.promotion.create({
+      data: {
+        sellerId: sellerIds[sellerKey], productId: productIds[productKey], skuId: extra.skuCode ? skus.find((k) => k.code === extra.skuCode)!.id : null,
+        name, type, value, startsAt, endsAt, status, rejectReason: extra.rejectReason,
+        decidedById: status === 'APPROVED' || status === 'REJECTED' ? reviewer.id : null, decidedAt: status === 'APPROVED' || status === 'REJECTED' ? ago(3) : null,
+        createdAt: ago(5),
+      },
+    });
+  await promo('NB', 'NB-HFC', '12.12 Skincare sale', 'PERCENT', 15, ago(2), ahead(12), 'APPROVED');
+  await promo('KC', 'KC-KOB', 'Coffee week', 'FIXED', 400, ago(1), ahead(6), 'APPROVED');
+  await promo('GL', 'GL-WEB', 'Earbuds launch price', 'PERCENT', 20, ago(30), ago(16), 'APPROVED'); // ended
+  await promo('UT', 'UT-LOS', 'Weekend overshirt deal', 'FIXED', 2000, ahead(2), ahead(9), 'PENDING');
+  await promo('LS', 'LS-BMS', 'New parents bundle', 'PERCENT', 10, ahead(1), ahead(30), 'PENDING', { skuCode: 'LS-BMS-WHI' });
+  await promo('RL', 'RL-CMS', 'Year end home sale', 'PERCENT', 25, ahead(20), ahead(35), 'PENDING');
+  await promo('KC', 'KC-CBP', 'Half price cold brew', 'PERCENT', 50, ahead(1), ahead(5), 'REJECTED', { skuCode: 'KC-CBP-12BOT', rejectReason: 'A 50% discount would take the price below cost. Please keep it to 30% or less.' });
+  await promo('UT', 'UT-TEE', 'Tee 3 for 2', 'PERCENT', 33, ago(10), ago(3), 'CANCELLED');
 
-  // ---------- currency ----------
-  await prisma.exchangeRate.createMany({ data: [{ currency: 'SGD', rateToBase: 3.45, note: 'Demo rate' }, { currency: 'USD', rateToBase: 4.72, note: 'Demo rate' }] });
+  // ---------- currency history ----------
+  await prisma.exchangeRate.createMany({
+    data: [
+      { currency: 'SGD', rateToBase: 3.41, note: 'Demo rate', createdById: admin.id, createdAt: ago(60) },
+      { currency: 'SGD', rateToBase: 3.44, note: 'Demo rate', createdById: admin.id, createdAt: ago(30) },
+      { currency: 'SGD', rateToBase: 3.45, note: 'Demo rate', createdById: admin.id, createdAt: ago(2) },
+      { currency: 'USD', rateToBase: 4.68, note: 'Demo rate', createdById: admin.id, createdAt: ago(45) },
+      { currency: 'USD', rateToBase: 4.72, note: 'Demo rate', createdById: admin.id, createdAt: ago(2) },
+      { currency: 'CNY', rateToBase: 0.65, note: 'Demo rate', createdById: admin.id, createdAt: ago(10) },
+    ],
+  });
+
+  // ---------- translations (Malay) ----------
+  const ms: [string, string, string, string][] = [
+    ['category', categories.Beauty, 'name', 'Kecantikan'], ['category', categories.Fashion, 'name', 'Fesyen'], ['category', categories['Food & Drink'], 'name', 'Makanan & Minuman'],
+    ['category', categories['Baby & Kids'], 'name', 'Bayi & Kanak-kanak'], ['category', categories.Electronics, 'name', 'Elektronik'], ['category', categories['Home & Living'], 'name', 'Rumah & Kediaman'],
+    ['product', productIds['NB-HFC'], 'name', 'Krim Muka Pelembap'], ['product', productIds['KC-KOB'], 'name', 'Biji Kopi O 250g'], ['product', productIds['UT-TEE'], 'name', 'Baju-T Kapas'],
+    ['package', packages.Gold.id, 'tagline', 'Tetapkan matlamat'],
+  ];
+  for (const [entityType, entityId, field, text] of ms) await prisma.translation.create({ data: { entityType, entityId, field, locale: 'ms', text } });
+
+  // ---------- who looked at sensitive seller details ----------
+  for (const key of ['NB', 'UT', 'GL']) await prisma.sellerProfileView.create({ data: { sellerId: sellerIds[key], userId: admin.id, createdAt: ago(between(1, 20)) } });
 
   // ---------- counters so new numbers carry on ----------
   const counter = (name: string, value: number) => prisma.counter.upsert({ where: { name }, update: { value }, create: { name, value } });
   await counter('order', orderNo); await counter('inbound', inboundNo); await counter('return', returnNo);
 
-  console.log(`Demo data ready. Orders ${10001}-${orderNo}, ${inboundNo} shipments, ${returnNo - 2000} returns.`);
-  console.log(`Logins (password ${DEMO_PASSWORD}): nur@example.com, urban@example.com, kopi@example.com (sellers), sweet@example.com (pending seller), warehouse@example.com and reviewer@example.com (staff).`);
+  // ---------- summary ----------
+  const byStatus = await prisma.order.groupBy({ by: ['status'], _count: true });
+  const returnsByStatus = await prisma.returnRecord.groupBy({ by: ['status'], _count: true });
+  console.log(`Demo data ready: ${SELLERS.length} sellers, ${Object.keys(productIds).length} products, ${skus.length} variations, ${inboundNo} deliveries.`);
+  console.log(`Orders #10001-#${orderNo}: ${byStatus.map((s) => `${s.status} ${s._count}`).join(', ')}`);
+  console.log(`Returns: ${returnsByStatus.map((s) => `${s.status} ${s._count}`).join(', ')}`);
+  console.log(`Logins, password ${DEMO_PASSWORD}:`);
+  console.log(`  Sellers: ${SELLERS.map((s) => `${s.email} (${s.name}${s.status !== 'APPROVED' ? `, ${s.status.toLowerCase()}` : s.sub !== 'ACTIVE' ? ', awaiting payment' : ''})`).join(', ')}`);
+  console.log('  Staff: warehouse@, warehouse2@, reviewer@, finance@, support@example.com');
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => prisma.$disconnect());

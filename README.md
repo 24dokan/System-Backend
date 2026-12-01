@@ -18,6 +18,12 @@ npm run start:dev           # http://localhost:3000/api/health
 ## Web UI
 Seller portal and admin panel live in [web/](web/README.md). Run it with `cd web && npm install && npm run dev`, then open http://localhost:3001.
 
+## Demo data
+`npm run seed:demo` fills an empty database with made-up data for testing every screen: 9 sellers in every account state,
+about 35 products in every review state with pictures, 60 days of orders, stock movements, returns, promotions, staff
+and payments. It runs once. To start again: `npx prisma migrate reset` (answer y), then `npm run seed:demo`.
+Every demo login uses the password `Demo#2026`; the script prints the list when it finishes.
+
 ## Scripts
 `npm run build` · `npm test` · `npm run lint` · `npm run prisma:validate`
 
