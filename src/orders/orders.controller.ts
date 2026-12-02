@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { AdminPermission, Permission, Roles } from '../common/roles.decorator';
-import { BulkIdsDto, CancelDto, CreateOrderDto, CreateReturnDto, ImportQuery, InspectDto, OrderQuery, ReportQuery, ReturnQuery, ShipDto, ShipmentQuery, TrackingDto } from './dto/orders.dto';
+import { BulkIdsDto, CancelDto, CreateOrderDto, CreateReturnDto, ImportQuery, InspectDto, OrderQuery, ReportQuery, ReturnQuery, ShipDto, ShipmentQuery, TopSellersQuery, TrackingDto } from './dto/orders.dto';
 import { FulfilmentService } from './fulfilment.service';
 import { OrdersService } from './orders.service';
 import { ReportsService } from './reports.service';
@@ -58,6 +58,7 @@ export class OrdersController {
     res.setHeader('Content-Disposition', 'attachment; filename="my-sales.csv"');
     res.send(await this.reports.csv({ ...q, sellerId: u.sellerId ?? '__none__' }));
   }
+  @Permission('reports.view') @Get('reports/top-sellers') topSellers(@Query() q: TopSellersQuery) { return this.reports.topSellers(q); }
   @Permission('reports.view') @Get('reports/sales') sales(@Query() q: ReportQuery) { return this.reports.sales(q); }
   @Permission('reports.view') @Get('reports/sales.csv')
   async salesCsv(@Query() q: ReportQuery, @Res() res: Response) {

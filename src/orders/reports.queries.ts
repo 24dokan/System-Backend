@@ -3,7 +3,7 @@
  * Values go in as numbered parameters.
  */
 export interface Query { text: string; params: unknown[] }
-export interface ReportFilter { from: string; to: string; sellerId?: string; source?: string }
+export interface ReportFilter { from: string; to: string; sellerId?: string; sellerSearch?: string; source?: string }
 
 const LOCAL_DAY = `(o."placedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date`;
 
@@ -11,6 +11,7 @@ function base(f: ReportFilter) {
   const params: unknown[] = [f.from, f.to];
   const where = [`o."status" <> 'CANCELLED'`, `${LOCAL_DAY} BETWEEN $1::date AND $2::date`];
   if (f.sellerId) { params.push(f.sellerId); where.push(`o."sellerId" = $${params.length}`); }
+  if (f.sellerSearch) { params.push(`%${f.sellerSearch.replace(/[\\%_]/g, '\\$&')}%`); where.push(`o."sellerId" IN (SELECT "id" FROM "Seller" WHERE "name" ILIKE $${params.length})`); }
   if (f.source) { params.push(f.source); where.push(`o."source" = $${params.length}::"OrderSource"`); }
   return { params, where: where.join(' AND ') };
 }
@@ -53,5 +54,28 @@ export function orderRows(f: ReportFilter): Query {
     text: `SELECT o."number", to_char(${LOCAL_DAY}, 'YYYY-MM-DD') AS "day", o."source"::text AS "source", COALESCE(o."externalRef",'') AS "ref", s."name" AS "seller",
       o."customerName", o."status"::text AS "status", o."totalMinor"::int AS "totalMinor"
       FROM "Order" o JOIN "Seller" s ON s."id" = o."sellerId" WHERE ${where} ORDER BY o."number" LIMIT 50000`,
+  };
+}
+
+/**
+ * Every seller's sales in a range, biggest first. Sales = quantity x price of the order lines (shipping and discounts left out).
+ * With a category, only lines of products in that category or any category below it count.
+ */
+export function sellerRanking(f: { from: string; to: string; categoryId?: string }): Query {
+  const params: unknown[] = [f.from, f.to];
+  let join = '';
+  let cte = '';
+  if (f.categoryId) {
+    params.push(f.categoryId);
+    cte = `WITH RECURSIVE tree AS (SELECT "id" FROM "Category" WHERE "id" = $3 UNION ALL SELECT c."id" FROM "Category" c JOIN tree t ON c."parentId" = t."id") `;
+    join = `JOIN "Sku" k ON k."id" = i."skuId" JOIN "Product" p ON p."id" = k."productId" AND p."categoryId" IN (SELECT "id" FROM tree)`;
+  }
+  return {
+    params,
+    text: `${cte}SELECT s."id" AS "sellerId", s."name" AS "seller", COUNT(DISTINCT o."id")::int AS "orders", SUM(i."qty")::int AS "units",
+      SUM(i."qty" * i."unitPriceMinor")::int AS "salesMinor"
+      FROM "OrderItem" i JOIN "Order" o ON o."id" = i."orderId" JOIN "Seller" s ON s."id" = o."sellerId" ${join}
+      WHERE o."status" <> 'CANCELLED' AND ${LOCAL_DAY} BETWEEN $1::date AND $2::date
+      GROUP BY s."id", s."name" ORDER BY 5 DESC, 2`,
   };
 }

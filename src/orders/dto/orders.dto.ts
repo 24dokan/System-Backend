@@ -86,5 +86,11 @@ export class ReportQuery {
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) to?: string;
   @IsOptional() @IsUUID() sellerId?: string;
+  @IsOptional() @IsString() @MaxLength(100) sellerSearch?: string; // part of a seller's name
   @IsOptional() @IsIn(SOURCES) source?: string;
+}
+
+export class TopSellersQuery {
+  @IsOptional() @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month?: string; // YYYY-MM, default this month
+  @IsOptional() @IsUUID() categoryId?: string; // empty = all categories
 }
