@@ -191,3 +191,12 @@ Moving to the cloud is a configuration change. Files already saved locally must 
 - **Seller team.** A seller can have up to 20 logins; the oldest login is the owner and the only one who can add, switch off or reset others. Switching a login off takes effect within the access-token lifetime (about 15 minutes).
 - **Discrepancies.** `GET /api/discrepancies` runs read-only SQL checks (stock reservations, order totals, late or stuck orders, forgotten returns, payout totals and overdue payouts, missing couriers, stock on items not for sale). It never changes data.
 - Not handled yet: refunds or returns adjusting a payout that is already paid.
+
+## Customers, marketing and affiliates
+- **Customers and groups.** `Customer` (no login yet; the storefront adds sign-up later) and `UserGroup` (VIP, Wholesale…). Deleting a group leaves its customers ungrouped. Permissions: `customers.view`, `customers.manage`.
+- **Abandoned carts.** `Cart` and `CartItem` are written by the future storefront. A basket is abandoned when it is ACTIVE, has items and has not changed for 24 hours (adjustable on the screen). "Remind" only records the reminder (max 3, at least a day apart); the email goes out once an email service exists.
+- **Filters.** `ProductFilter` defines storefront filters by feature, option (Size, Colour), price band or stock, optionally per category. Choices and counts are computed from approved products (`GET /filters/:id/values`).
+- **Newsletters.** `Subscriber`, `Newsletter`. Queueing fixes the audience (subscribed, optionally limited to a customer group) and counts recipients. No email is sent yet.
+- **Banners, campaigns, ad bookings.** Banners show between their dates. A campaign tracks budget against spend. An ad booking reserves a placement for a seller or 24Dokan; overlapping bookings for the same placement are refused (back to back is fine). Permissions: `marketing.view`, `marketing.manage`.
+- **Affiliates.** `Affiliate` with a referral code and a percent; `AffiliateReferral` credits one order (at most once per order) with a percent of the items value, then PENDING → APPROVED → PAID (or REJECTED). Permissions: `affiliates.view`, `affiliates.manage`.
+- Not built: Amazon (or other marketplace) integration, real email delivery, customer-facing sign-up and checkout.

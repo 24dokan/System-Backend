@@ -23,6 +23,16 @@ const ADMIN_NAV: Group[] = [
     { href: '/admin/categories', label: 'Categories', perm: 'categories.manage' }, { href: '/admin/features', label: 'Features', perm: 'features.manage' },
     { href: '/admin/options', label: 'Option library', perm: 'options.manage' }, { href: '/admin/promotions', label: 'Promotions', perm: 'promotions.review' },
   ] },
+  { title: 'Customers', items: [
+    { href: '/admin/customers', label: 'Customers', perm: 'customers.view' }, { href: '/admin/customer-groups', label: 'Customer groups', perm: 'customers.view' },
+    { href: '/admin/abandoned-carts', label: 'Abandoned carts', perm: 'customers.view' },
+  ] },
+  { title: 'Marketing', items: [
+    { href: '/admin/banners', label: 'Banners', perm: 'marketing.view' }, { href: '/admin/filters', label: 'Filters', perm: 'marketing.view' },
+    { href: '/admin/newsletters', label: 'Newsletters', perm: 'marketing.view' }, { href: '/admin/subscribers', label: 'Subscribers', perm: 'marketing.view' },
+    { href: '/admin/campaigns', label: 'Campaigns', perm: 'marketing.view' }, { href: '/admin/ad-bookings', label: 'Ad bookings', perm: 'marketing.view' },
+    { href: '/admin/affiliates', label: 'Affiliates', perm: 'affiliates.view' },
+  ] },
   { title: 'Orders', items: [
     { href: '/admin/orders', label: 'All orders', perm: 'orders.view' }, { href: '/admin/orders/new', label: 'Create order', perm: 'orders.manage' },
     { href: '/admin/orders/import', label: 'Bulk import', perm: 'orders.manage' }, { href: '/admin/shipments', label: 'Shipments', perm: 'orders.view' },

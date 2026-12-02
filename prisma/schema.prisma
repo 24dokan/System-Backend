@@ -80,6 +80,7 @@ model Seller {
   users         User[]
   products      Product[]
   subscriptions Subscription[]
+  adBookings AdBooking[]
 }
 
 /// Company and store details a seller fills in after their account is approved.
@@ -252,6 +253,7 @@ model Feature {
   name String @unique
 
   products ProductFeature[]
+  filters ProductFilter[]
 }
 
 model Category {
@@ -266,6 +268,7 @@ model Category {
   products Product[]
 
   @@unique([parentId, name])
+  filters ProductFilter[]
 }
 
 // ---------- products ----------
@@ -362,6 +365,7 @@ model Sku {
   marketplaceSync MarketplaceSync?
 
   @@index([productId])
+  cartItems CartItem[]
 }
 
 model SkuOptionValue {
@@ -858,4 +862,276 @@ model Translation {
 
   @@unique([entityType, entityId, field, locale])
   @@index([entityType, entityId])
+}
+
+// ---------- customers, marketing and affiliates ----------
+
+enum CartStatus {
+  ACTIVE
+  CONVERTED
+}
+enum SubscriberStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+enum NewsletterStatus {
+  DRAFT
+  QUEUED
+}
+enum BannerPlacement {
+  HOME_TOP
+  HOME_MIDDLE
+  CATEGORY
+  SIDEBAR
+}
+enum FilterKind {
+  FEATURE
+  OPTION
+  PRICE
+  STOCK
+}
+enum CampaignChannel {
+  EMAIL
+  BANNER
+  SOCIAL
+  PROMOTION
+  AFFILIATE
+  OTHER
+}
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  ENDED
+}
+enum BookingStatus {
+  BOOKED
+  LIVE
+  DONE
+  CANCELLED
+}
+enum AffiliateStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+enum ReferralStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
+/// A named set of customers (for example Wholesale or VIP). Used to target newsletters and, later, prices.
+model UserGroup {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  customers   Customer[]
+  newsletters Newsletter[]
+}
+
+/// A shopper. Customers get a login with the storefront; until then staff can add and edit them.
+model Customer {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  name           String
+  phone          String?
+  groupId        String?
+  isActive       Boolean   @default(true)
+  marketingOptIn Boolean   @default(false)
+  notes          String?
+  city           String?
+  createdAt      DateTime  @default(now())
+  lastSeenAt     DateTime?
+
+  group UserGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  carts Cart[]
+
+  @@index([groupId])
+  @@index([createdAt])
+}
+
+/// A shopping basket. ACTIVE baskets that stay untouched for a day are "abandoned".
+model Cart {
+  id             String     @id @default(uuid())
+  customerId     String?
+  email          String? // for guests who typed an email before leaving
+  status         CartStatus @default(ACTIVE)
+  currency       String     @default("MYR")
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @default(now())
+  convertedAt    DateTime?
+  remindersSent  Int        @default(0)
+  lastReminderAt DateTime?
+
+  customer Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items    CartItem[]
+
+  @@index([status, updatedAt])
+  @@index([customerId])
+}
+
+model CartItem {
+  id             String @id @default(uuid())
+  cartId         String
+  skuId          String
+  qty            Int
+  unitPriceMinor Int
+
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  sku  Sku  @relation(fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, skuId])
+  @@index([skuId])
+}
+
+/// A way shoppers narrow a category: by a product feature, an option (Size, Colour), price band or stock.
+model ProductFilter {
+  id         String     @id @default(uuid())
+  name       String
+  kind       FilterKind
+  featureId  String?
+  optionName String? // for OPTION filters: the option library name, for example Colour
+  categoryId String? // empty = every category
+  position   Int        @default(0)
+  isActive   Boolean    @default(true)
+  createdAt  DateTime   @default(now())
+
+  feature  Feature?  @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([categoryId, position])
+}
+
+model Subscriber {
+  id             String           @id @default(uuid())
+  email          String           @unique
+  name           String?
+  status         SubscriberStatus @default(SUBSCRIBED)
+  source         String           @default("admin")
+  customerId     String?
+  createdAt      DateTime         @default(now())
+  unsubscribedAt DateTime?
+
+  @@index([status])
+}
+
+/// An email to subscribers. Sending is recorded here; delivery needs the email service, which is not connected yet.
+model Newsletter {
+  id             String           @id @default(uuid())
+  subject        String
+  body           String
+  status         NewsletterStatus @default(DRAFT)
+  groupId        String? // empty = all subscribers
+  recipientCount Int              @default(0)
+  queuedAt       DateTime?
+  createdById    String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now())
+
+  group UserGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model Banner {
+  id         String          @id @default(uuid())
+  title      String
+  subtitle   String?
+  linkUrl    String?
+  imageUrl   String?
+  colour     String          @default("#0f766e")
+  placement  BannerPlacement @default(HOME_TOP)
+  position   Int             @default(0)
+  isActive   Boolean         @default(true)
+  startsAt   DateTime?
+  endsAt     DateTime?
+  clicks     Int             @default(0)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @default(now())
+
+  bookings AdBooking[]
+  campaigns Campaign[]
+
+  @@index([placement, isActive, position])
+}
+
+model Campaign {
+  id          String          @id @default(uuid())
+  name        String
+  channel     CampaignChannel @default(OTHER)
+  status      CampaignStatus  @default(DRAFT)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  budgetMinor Int             @default(0)
+  spentMinor  Int             @default(0)
+  goal        String?
+  notes       String?
+  bannerId    String?
+  createdById String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @default(now())
+
+  banner   Banner?    @relation(fields: [bannerId], references: [id], onDelete: SetNull)
+  bookings AdBooking[]
+
+  @@index([status, startsAt])
+}
+
+/// A paid advertising slot, for example a seller buying the home page banner for a week.
+model AdBooking {
+  id         String        @id @default(uuid())
+  code       String        @unique // AD-0001
+  sellerId   String?
+  placement  BannerPlacement
+  bannerId   String?
+  campaignId String?
+  startsAt   DateTime
+  endsAt     DateTime
+  priceMinor Int           @default(0)
+  status     BookingStatus @default(BOOKED)
+  note       String?
+  createdAt  DateTime      @default(now())
+
+  seller   Seller?   @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  banner   Banner?   @relation(fields: [bannerId], references: [id], onDelete: SetNull)
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([placement, startsAt, endsAt])
+  @@index([status])
+}
+
+/// A partner who sends shoppers and earns a share of the orders they bring.
+model Affiliate {
+  id                String          @id @default(uuid())
+  name              String
+  email             String          @unique
+  code              String          @unique // used in referral links
+  status            AffiliateStatus @default(PENDING)
+  commissionPercent Decimal         @default(5) @db.Decimal(5, 2)
+  payoutDetails     String?
+  createdAt         DateTime        @default(now())
+
+  referrals AffiliateReferral[]
+}
+
+model AffiliateReferral {
+  id             String         @id @default(uuid())
+  affiliateId    String
+  orderId        String         @unique // an order earns at most one affiliate commission
+  orderNumber    Int
+  orderMinor     Int // items value of the order
+  percent        Decimal        @db.Decimal(5, 2)
+  amountMinor    Int
+  status         ReferralStatus @default(PENDING)
+  paidAt         DateTime?
+  paymentRef     String?
+  createdAt      DateTime       @default(now())
+
+  affiliate Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+
+  @@index([affiliateId, status])
 }

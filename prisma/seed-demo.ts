@@ -232,6 +232,7 @@ async function main() {
     warehouse: await role('Warehouse staff', 'Stock, orders and returns', ['inventory.view', 'inventory.manage', 'orders.view', 'orders.manage', 'orders.cancel', 'returns.manage', 'products.view']),
     reviewer: await role('Catalogue reviewer', 'Reviews products, options and promotions', ['products.view', 'products.review', 'options.manage', 'features.manage', 'promotions.review', 'sellers.view', 'seo.manage', 'translations.manage']),
     finance: await role('Finance', 'Subscriptions, payments, seller payouts and sales reports', ['payments.view', 'payments.confirm', 'accounting.view', 'accounting.manage', 'reports.view', 'sellers.view', 'sellers.view_sensitive', 'currency.manage', 'bank.manage']),
+    marketing: await role('Marketing', 'Customers, banners, newsletters, campaigns and affiliates', ['customers.view', 'customers.manage', 'marketing.view', 'marketing.manage', 'affiliates.view', 'affiliates.manage', 'products.view', 'reports.view']),
     support: await role('Seller support', 'Looks after sellers and their orders', ['sellers.view', 'sellers.approve', 'sellers.suspend', 'orders.view', 'products.view', 'inventory.view']),
   };
   const staff = async (email: string, name: string, roleId: string, isActive = true) =>
@@ -240,6 +241,7 @@ async function main() {
   const aiman = await staff('warehouse2@example.com', 'Aiman (Warehouse, Penang)', roles.warehouse.id);
   const reviewer = await staff('reviewer@example.com', 'Mei (Reviewer)', roles.reviewer.id);
   const kavitha = await staff('finance@example.com', 'Kavitha (Finance)', roles.finance.id);
+  await staff('marketing@example.com', 'Mei Ling (Marketing)', roles.marketing.id);
   await staff('support@example.com', 'Jason (Seller support)', roles.support.id);
   await staff('former@example.com', 'Former employee (deactivated)', roles.support.id, false);
   const workers = [admin.id, hafiz.id, hafiz.id, aiman.id];
@@ -824,9 +826,119 @@ async function main() {
   // ---------- who looked at sensitive seller details ----------
   for (const key of ['NB', 'UT', 'GL']) await prisma.sellerProfileView.create({ data: { sellerId: sellerIds[key], userId: admin.id, createdAt: ago(between(1, 20)) } });
 
+
+  // ---------- customers, baskets, marketing and affiliates ----------
+  const groupRows = await Promise.all([
+    prisma.userGroup.create({ data: { name: 'Retail', description: 'Everyday shoppers' } }),
+    prisma.userGroup.create({ data: { name: 'VIP', description: 'Repeat customers who get early access to sales' } }),
+    prisma.userGroup.create({ data: { name: 'Wholesale', description: 'Shops and cafes buying in bulk' } }),
+    prisma.userGroup.create({ data: { name: 'Staff & friends', description: 'Team and family accounts', isActive: false } }),
+  ]);
+  const NAMES = ['Aisyah Rahman', 'Wei Jie Tan', 'Priya Nair', 'Farid Ismail', 'Siti Nurhaliza', 'Kumar Rajan', 'Michelle Lim', 'Hakim Zulkifli', 'Jasmine Wong', 'Arjun Singh', 'Nadia Hamid', 'Daniel Lee', 'Fatimah Yusof', 'Ravi Chandran', 'Chloe Ng', 'Izzat Karim', 'Mei Ting Goh', 'Syafiq Aziz', 'Deepa Menon', 'Alvin Chong', 'Zara Abdullah', 'Benjamin Ooi', 'Lina Mokhtar', 'Haziq Omar', 'Sharon Teo', 'Imran Shah', 'Yuki Tanaka', 'Amirul Hakim', 'Grace Lau', 'Naufal Rosli'];
+  const CITIES = ['Kuala Lumpur', 'Petaling Jaya', 'Penang', 'Johor Bahru', 'Ipoh', 'Kuching', 'Kota Kinabalu', 'Shah Alam', 'Melaka'];
+  const shoppers: { id: string; email: string; name: string }[] = [];
+  for (const [i, name] of NAMES.entries()) {
+    const email = `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@mail.example.com`;
+    const c = await prisma.customer.create({ data: {
+      email, name, phone: `01${between(1, 9)}-${between(2000000, 9999999)}`, city: pick(CITIES), createdAt: ago(between(2, 90)),
+      lastSeenAt: chance(0.8) ? ago(between(0, 20)) : null, marketingOptIn: chance(0.6), isActive: i !== 13,
+      groupId: i % 7 === 0 ? groupRows[1].id : i % 11 === 0 ? groupRows[2].id : chance(0.7) ? groupRows[0].id : null,
+      notes: i === 3 ? 'Prefers WhatsApp over phone calls.' : null,
+    } });
+    shoppers.push({ id: c.id, email, name });
+  }
+
+  // Baskets: some bought, some still being filled (under a day), and many abandoned for 1 to 14 days.
+  const live = skus.filter((x) => x.stock > 0);
+  const makeCart = async (who: { id: string; email: string } | null, guestEmail: string | null, idleDays: number, idleHours: number, converted: boolean, reminders = 0) => {
+    const items = new Map<string, { qty: number; price: number }>();
+    for (let k = between(1, 3); k > 0; k--) { const sk = pick(live); items.set(sk.id, { qty: between(1, 3), price: sk.priceMinor }); }
+    const at = ago(idleDays, idleHours);
+    await prisma.cart.create({ data: {
+      customerId: who?.id, email: who ? null : guestEmail, status: converted ? 'CONVERTED' : 'ACTIVE', createdAt: new Date(at.getTime() - between(1, 6) * 3600_000), updatedAt: at,
+      convertedAt: converted ? at : null, remindersSent: reminders, lastReminderAt: reminders ? new Date(at.getTime() + 26 * 3600_000) : null,
+      items: { create: [...items].map(([skuId, v]) => ({ skuId, qty: v.qty, unitPriceMinor: v.price })) },
+    } });
+  };
+  for (const c of shoppers.slice(0, 8)) await makeCart(c, null, 0, between(1, 10), false); // still shopping
+  for (const c of shoppers.slice(8, 14)) await makeCart(c, null, between(5, 20), 0, true); // bought
+  for (const [i, c] of shoppers.slice(14, 26).entries()) await makeCart(c, null, between(1, 14), between(0, 20), false, i % 4 === 0 ? 1 : i % 5 === 0 ? 3 : 0);
+  for (const e of ['guest.shopper1@mail.example.com', 'guest.shopper2@mail.example.com']) await makeCart(null, e, between(2, 6), 3, false);
+  await makeCart(null, null, 3, 2, false); // a guest we cannot contact
+
+  // Filters
+  const cat = (n: string) => categories[n];
+  await prisma.productFilter.createMany({ data: [
+    { name: 'Price', kind: 'PRICE', position: 1 },
+    { name: 'Colour', kind: 'OPTION', optionName: 'Colour', position: 2 },
+    { name: 'Size', kind: 'OPTION', optionName: 'Size', categoryId: cat('Fashion'), position: 3 },
+    { name: 'Material', kind: 'FEATURE', featureId: featureIds['Material'] ?? Object.values(featureIds)[0], position: 4 },
+    { name: 'Availability', kind: 'STOCK', position: 5 },
+    { name: 'Brand', kind: 'FEATURE', featureId: featureIds['Brand'] ?? Object.values(featureIds)[1], categoryId: cat('Beauty'), position: 6, isActive: false },
+  ] });
+
+  // Newsletter subscribers: the opted-in shoppers, a few outsiders, and some who left.
+  await prisma.subscriber.createMany({ data: [
+    ...(await prisma.customer.findMany({ where: { marketingOptIn: true, isActive: true } })).map((c) => ({ email: c.email, name: c.name, customerId: c.id, source: 'customer', createdAt: ago(between(1, 60)) })),
+    { email: 'blogger.aina@mail.example.com', name: 'Aina (blogger)', source: 'footer form', createdAt: ago(12) },
+    { email: 'cafe.owner@mail.example.com', name: 'Cafe owner', source: 'footer form', createdAt: ago(25) },
+    { email: 'left.us@mail.example.com', name: 'Left Us', source: 'footer form', status: 'UNSUBSCRIBED' as const, createdAt: ago(40), unsubscribedAt: ago(8) },
+  ] });
+  const subsNow = await prisma.subscriber.count({ where: { status: 'SUBSCRIBED' } });
+  await prisma.newsletter.createMany({ data: [
+    { subject: 'Hari Raya picks are here', body: 'Hi,\n\nOur sellers have new gift sets for the season. Take a look at the new arrivals.\n\n24Dokan', status: 'QUEUED', recipientCount: subsNow, queuedAt: ago(14), createdById: admin.id, createdAt: ago(15), updatedAt: ago(14) },
+    { subject: 'VIP early access: 11.11 sale', body: 'You get a 24 hour head start on the 11.11 sale.\n\nThanks for being one of our best shoppers.', status: 'DRAFT', groupId: groupRows[1].id, createdById: admin.id, createdAt: ago(2), updatedAt: ago(1) },
+    { subject: 'Welcome to 24Dokan', body: 'Thanks for joining. Here is how to find your first favourite product.', status: 'DRAFT', createdById: admin.id, createdAt: ago(1), updatedAt: ago(1) },
+  ] });
+
+  // Banners, campaigns and ad bookings
+  const bn = async (title: string, subtitle: string, colour: string, placement: 'HOME_TOP' | 'HOME_MIDDLE' | 'CATEGORY' | 'SIDEBAR', extra: object = {}) =>
+    prisma.banner.create({ data: { title, subtitle, colour, placement, linkUrl: '/', ...extra } });
+  const bHome = await bn('Free shipping over RM80', 'On orders from any seller this month', '#0f766e', 'HOME_TOP', { position: 1, startsAt: ago(10), endsAt: ahead(20), clicks: 412 });
+  const bMid = await bn('New: Nur Beauty skin care', 'Fresh arrivals from a top seller', '#be185d', 'HOME_MIDDLE', { position: 1, clicks: 138 });
+  const bSoon = await bn('12.12 sale preview', 'Get ready for the biggest sale of the year', '#7c3aed', 'HOME_TOP', { position: 2, startsAt: ahead(5), endsAt: ahead(12) });
+  await bn('Kopi Corner: coffee week', 'Single origin beans, 15% off', '#92400e', 'CATEGORY', { position: 1, startsAt: ago(30), endsAt: ago(23), clicks: 77 });
+  await bn('Back to school', 'Bags, stationery and more', '#1d4ed8', 'SIDEBAR', { position: 1, isActive: false });
+  const camp = (name: string, channel: any, status: any, budget: number, spent: number, extra: object = {}) =>
+    prisma.campaign.create({ data: { name, channel, status, budgetMinor: budget, spentMinor: spent, createdById: admin.id, ...extra } });
+  const cShip = await camp('Free shipping month', 'BANNER', 'ACTIVE', 300000, 118000, { startsAt: ago(10), endsAt: ahead(20), goal: 'Lift average order value', bannerId: bHome.id });
+  await camp('Raya email push', 'EMAIL', 'ENDED', 80000, 92000, { startsAt: ago(30), endsAt: ago(14), goal: 'Reactivate lapsed shoppers', notes: 'Spent over budget because of extra design work.' });
+  await camp('12.12 sale', 'PROMOTION', 'DRAFT', 500000, 0, { startsAt: ahead(5), endsAt: ahead(12), bannerId: bSoon.id });
+  await camp('Influencer partners', 'AFFILIATE', 'ACTIVE', 150000, 41000, { startsAt: ago(20), goal: 'Find new shoppers' });
+  let adNo = 0;
+  const book = async (sellerKey: string | null, placement: 'HOME_TOP' | 'HOME_MIDDLE' | 'CATEGORY' | 'SIDEBAR', from: Date, to: Date, price: number, status: any, extra: object = {}) =>
+    prisma.adBooking.create({ data: { code: `AD-${String(++adNo).padStart(4, '0')}`, sellerId: sellerKey ? sellerIds[sellerKey] : null, placement, startsAt: from, endsAt: to, priceMinor: price, status, ...extra } });
+  await book('NB', 'HOME_MIDDLE', ago(9), ahead(5), 120000, 'LIVE', { bannerId: bMid.id, note: 'Two weeks, paid by transfer' });
+  await book('KC', 'CATEGORY', ago(30), ago(23), 45000, 'DONE', { note: 'Coffee week' });
+  await book('UT', 'HOME_TOP', ahead(12), ahead(19), 90000, 'BOOKED', { note: 'Fashion week' });
+  await book('GL', 'SIDEBAR', ahead(2), ahead(9), 30000, 'CANCELLED', { note: 'Seller was suspended' });
+  await book(null, 'HOME_TOP', ago(10), ahead(10), 0, 'LIVE', { bannerId: bHome.id, campaignId: cShip.id, note: '24Dokan own banner' });
+
+  // Affiliates earn on real shipped orders.
+  const shippedForAff = await prisma.order.findMany({ where: { status: 'SHIPPED' }, orderBy: { number: 'asc' }, select: { id: true, number: true, itemsMinor: true }, take: 400 });
+  const affs = [
+    { name: 'Amira Hassan', email: 'amira@creators.example.com', code: 'AMIRA4821', percent: 5, status: 'ACTIVE' as const, n: 9 },
+    { name: 'Tech With Ken', email: 'ken@creators.example.com', code: 'TECHKEN2210', percent: 7.5, status: 'ACTIVE' as const, n: 6 },
+    { name: 'Daily Deals MY', email: 'deals@creators.example.com', code: 'DEALS0937', percent: 4, status: 'SUSPENDED' as const, n: 3 },
+    { name: 'Kak Ros Reviews', email: 'rosreviews@creators.example.com', code: 'KAKROS3305', percent: 5, status: 'PENDING' as const, n: 0 },
+  ];
+  let ai = 0;
+  for (const a of affs) {
+    const row = await prisma.affiliate.create({ data: { name: a.name, email: a.email, code: a.code, status: a.status, commissionPercent: a.percent, payoutDetails: 'Maybank 1122 3344 5566', createdAt: ago(between(20, 70)) } });
+    for (let k = 0; k < a.n; k++) {
+      const o = shippedForAff[(ai += 7) % shippedForAff.length];
+      if (!o || (await prisma.affiliateReferral.findUnique({ where: { orderId: o.id } }))) continue;
+      const st = k < 3 ? 'PAID' : k < 6 ? 'APPROVED' : 'PENDING';
+      await prisma.affiliateReferral.create({ data: {
+        affiliateId: row.id, orderId: o.id, orderNumber: o.number, orderMinor: o.itemsMinor, percent: a.percent, amountMinor: Math.floor((o.itemsMinor * Math.round(a.percent * 100) + 5000) / 10000),
+        status: st, paidAt: st === 'PAID' ? ago(between(1, 9)) : null, paymentRef: st === 'PAID' ? `AFF-${a.code}-${k + 1}` : null, createdAt: ago(between(3, 25)),
+      } });
+    }
+  }
+
   // ---------- counters so new numbers carry on ----------
   const counter = (name: string, value: number) => prisma.counter.upsert({ where: { name }, update: { value }, create: { name, value } });
-  await counter('order', orderNo); await counter('inbound', inboundNo); await counter('return', returnNo); await counter('settlement', settlementNo);
+  await counter('order', orderNo); await counter('inbound', inboundNo); await counter('return', returnNo); await counter('settlement', settlementNo); await counter('adbooking', adNo);
 
   // ---------- summary ----------
   const byStatus = await prisma.order.groupBy({ by: ['status'], _count: true });
@@ -836,7 +948,7 @@ async function main() {
   console.log(`Returns: ${returnsByStatus.map((s) => `${s.status} ${s._count}`).join(', ')}`);
   console.log(`Logins, password ${DEMO_PASSWORD}:`);
   console.log(`  Sellers: ${SELLERS.map((s) => `${s.email} (${s.name}${s.status !== 'APPROVED' ? `, ${s.status.toLowerCase()}` : s.sub !== 'ACTIVE' ? ', awaiting payment' : ''})`).join(', ')}`);
-  console.log('  Staff: warehouse@, warehouse2@, reviewer@, finance@, support@example.com');
+  console.log('  Staff: warehouse@, warehouse2@, reviewer@, finance@, support@, marketing@example.com');
   console.log('  Team logins: nur.packer@, nur.admin@, urban.helper@example.com (they work in their store but cannot manage the team)');
 }
 

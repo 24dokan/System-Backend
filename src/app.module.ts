@@ -26,6 +26,9 @@ import { TranslationsModule } from './translations/translations.module';
 import { AccountingModule } from './accounting/accounting.module';
 import { DiscrepanciesModule } from './discrepancies/discrepancies.module';
 import { TeamModule } from './team/team.module';
+import { CustomersModule } from './customers/customers.module';
+import { MarketingModule } from './marketing/marketing.module';
+import { AffiliatesModule } from './affiliates/affiliates.module';
 
 @Module({
   imports: [
@@ -51,7 +54,7 @@ import { TeamModule } from './team/team.module';
     TranslationsModule,
     AccountingModule,
     DiscrepanciesModule,
-    TeamModule,
+    TeamModule, CustomersModule, MarketingModule, AffiliatesModule,
   ],
   providers: [
     // Order matters: authenticate first, then check roles, then check permissions.
