@@ -22,7 +22,7 @@ Seller portal and admin panel live in [web/](web/README.md). Run it with `cd web
 `npm run seed:demo` fills an empty database with made-up data for testing every screen: 9 sellers in every account state,
 about 35 products in every review state with pictures, 60 days of orders, stock movements, returns, promotions, staff
 and payments. It runs once. To start again: `npx prisma migrate reset` (answer y), then `npm run seed:demo`.
-Every demo login uses the password `Demo#2026`; the script prints the list when it finishes.
+Every demo login uses the password `Demo#2026`; the script prints the list when it finishes. Demo shoppers (for the shop at http://localhost:3001) use their email, for example `aisyah.rahman@mail.example.com`, with the same password.
 
 ## Scripts
 `npm run build` · `npm test` · `npm run lint` · `npm run prisma:validate`

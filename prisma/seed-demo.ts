@@ -840,12 +840,31 @@ async function main() {
   for (const [i, name] of NAMES.entries()) {
     const email = `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@mail.example.com`;
     const c = await prisma.customer.create({ data: {
-      email, name, phone: `01${between(1, 9)}-${between(2000000, 9999999)}`, city: pick(CITIES), createdAt: ago(between(2, 90)),
+      email, name, passwordHash: hash, phone: `01${between(1, 9)}-${between(2000000, 9999999)}`, city: pick(CITIES), createdAt: ago(between(2, 90)),
       lastSeenAt: chance(0.8) ? ago(between(0, 20)) : null, marketingOptIn: chance(0.6), isActive: i !== 13,
       groupId: i % 7 === 0 ? groupRows[1].id : i % 11 === 0 ? groupRows[2].id : chance(0.7) ? groupRows[0].id : null,
       notes: i === 3 ? 'Prefers WhatsApp over phone calls.' : null,
     } });
     shoppers.push({ id: c.id, email, name });
+  }
+
+  // Give every shopper an address, and turn a slice of the existing orders into storefront orders they placed themselves.
+  const STATES = ['Kuala Lumpur', 'Selangor', 'Penang', 'Johor', 'Perak', 'Sarawak', 'Sabah', 'Selangor', 'Melaka'];
+  for (const [i, c] of shoppers.entries()) {
+    const k = i % CITIES.length;
+    await prisma.customerAddress.create({ data: {
+      customerId: c.id, recipient: c.name, phone: `012-${between(2000000, 9999999)}`, line1: `${between(1, 99)}, Jalan Demo ${between(1, 30)}`, line2: chance(0.4) ? `Taman Contoh ${between(1, 9)}` : null,
+      city: CITIES[k], state: STATES[k], postcode: String(between(10000, 98000)), isDefault: true,
+    } });
+  }
+  const own = await prisma.order.findMany({ where: { source: 'STOREFRONT' }, orderBy: { number: 'asc' }, select: { id: true, status: true }, take: 40 });
+  for (const [i, o] of own.entries()) {
+    const c = shoppers[i % shoppers.length];
+    const bank = i % 3 === 0;
+    await prisma.order.update({ where: { id: o.id }, data: {
+      customerId: c.id, customerName: c.name, paymentMethod: bank ? 'BANK_TRANSFER' : 'COD',
+      paidAt: bank && o.status !== 'CANCELLED' && o.status !== 'TO_PACK' ? ago(between(1, 40)) : null, paymentRef: bank && o.status !== 'CANCELLED' && o.status !== 'TO_PACK' ? `TRF${between(100000, 999999)}` : null,
+    } });
   }
 
   // Baskets: some bought, some still being filled (under a day), and many abandoned for 1 to 14 days.
@@ -948,6 +967,7 @@ async function main() {
   console.log(`Returns: ${returnsByStatus.map((s) => `${s.status} ${s._count}`).join(', ')}`);
   console.log(`Logins, password ${DEMO_PASSWORD}:`);
   console.log(`  Sellers: ${SELLERS.map((s) => `${s.email} (${s.name}${s.status !== 'APPROVED' ? `, ${s.status.toLowerCase()}` : s.sub !== 'ACTIVE' ? ', awaiting payment' : ''})`).join(', ')}`);
+  console.log(`  Shoppers (storefront), e.g. ${shoppers[0].email}, same password`);
   console.log('  Staff: warehouse@, warehouse2@, reviewer@, finance@, support@, marketing@example.com');
   console.log('  Team logins: nur.packer@, nur.admin@, urban.helper@example.com (they work in their store but cannot manage the team)');
 }

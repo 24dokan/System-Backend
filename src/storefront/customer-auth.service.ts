@@ -1,0 +1,122 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import * as argon2 from 'argon2';
+import { AttemptLimiter } from '../common/attempt-limiter';
+import { normaliseEmail } from '../customers/customers.rules';
+import { PrismaService } from '../prisma/prisma.service';
+import { AddressDto, ChangePasswordDto, LoginDto, RegisterDto, UpdateMeDto } from './dto/storefront.dto';
+
+const MAX_ADDRESSES = 10;
+
+@Injectable()
+export class CustomerAuthService {
+  // 10 tries per email and per address in 15 minutes.
+  private limiter = new AttemptLimiter(10, 15 * 60_000);
+  constructor(private prisma: PrismaService, private jwt: JwtService, private config: ConfigService) {}
+
+  async register(dto: RegisterDto, ip: string) {
+    if (!this.limiter.hit(`reg:${ip}`)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
+    const email = normaliseEmail(dto.email);
+    if (await this.prisma.customer.findUnique({ where: { email } })) {
+      // Accounts added by staff have no password. We cannot prove who owns the email, so we do not let anyone claim it here.
+      throw new ConflictException('This email is already registered. Please log in, or contact support if you cannot.');
+    }
+    const c = await this.prisma.customer.create({ data: { email, name: dto.name.trim(), phone: dto.phone?.trim() || null, passwordHash: await argon2.hash(dto.password), marketingOptIn: dto.marketingOptIn ?? false, lastSeenAt: new Date() } });
+    if (c.marketingOptIn) await this.syncSubscription(c.id, c.email, c.name, true);
+    return this.tokens(c.id);
+  }
+
+  async login(dto: LoginDto, ip: string) {
+    const email = normaliseEmail(dto.email);
+    if (!this.limiter.hit(`login:${email}`) || !this.limiter.hit(`ip:${ip}`)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
+    const c = await this.prisma.customer.findUnique({ where: { email } });
+    // One message for every failure, so nobody can find out which emails are registered.
+    if (!c || !c.isActive || !c.passwordHash || !(await argon2.verify(c.passwordHash, dto.password))) throw new UnauthorizedException('Wrong email or password');
+    this.limiter.reset(`login:${email}`);
+    await this.prisma.customer.update({ where: { id: c.id }, data: { lastSeenAt: new Date() } });
+    return this.tokens(c.id);
+  }
+
+  async refresh(refreshToken: string) {
+    try {
+      const p = await this.jwt.verifyAsync(refreshToken, { secret: this.config.getOrThrow('JWT_REFRESH_SECRET') });
+      if (p.role !== 'CUSTOMER') throw new Error();
+      const c = await this.prisma.customer.findUnique({ where: { id: p.sub } });
+      if (!c || !c.isActive) throw new Error();
+      return this.tokens(c.id);
+    } catch { throw new UnauthorizedException('Please log in again'); }
+  }
+
+  private async tokens(customerId: string) {
+    const payload = { sub: customerId, role: 'CUSTOMER', sellerId: null };
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwt.signAsync(payload, { secret: this.config.getOrThrow('JWT_ACCESS_SECRET'), expiresIn: this.config.get('JWT_ACCESS_TTL', '15m') }),
+      this.jwt.signAsync(payload, { secret: this.config.getOrThrow('JWT_REFRESH_SECRET'), expiresIn: this.config.get('JWT_REFRESH_TTL', '7d') }),
+    ]);
+    return { accessToken, refreshToken };
+  }
+
+  // ---------- profile ----------
+  async me(id: string) {
+    const c = await this.prisma.customer.findUnique({ where: { id }, include: { addresses: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] } } });
+    if (!c || !c.isActive) throw new UnauthorizedException();
+    const { passwordHash, ...rest } = c;
+    return rest;
+  }
+
+  async update(id: string, dto: UpdateMeDto) {
+    const c = await this.prisma.customer.update({ where: { id }, data: { ...(dto.name ? { name: dto.name.trim() } : {}), ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}), ...(dto.marketingOptIn !== undefined ? { marketingOptIn: dto.marketingOptIn } : {}) } });
+    if (dto.marketingOptIn !== undefined) await this.syncSubscription(c.id, c.email, c.name, dto.marketingOptIn);
+    return this.me(id);
+  }
+
+  async changePassword(id: string, dto: ChangePasswordDto) {
+    if (!this.limiter.hit(`pw:${id}`)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
+    const c = await this.prisma.customer.findUnique({ where: { id } });
+    if (!c?.passwordHash || !(await argon2.verify(c.passwordHash, dto.current))) throw new BadRequestException('Your current password is not right');
+    await this.prisma.customer.update({ where: { id }, data: { passwordHash: await argon2.hash(dto.password) } });
+  }
+
+  private async syncSubscription(customerId: string, email: string, name: string, on: boolean) {
+    const have = await this.prisma.subscriber.findUnique({ where: { email } });
+    if (on) {
+      if (!have) await this.prisma.subscriber.create({ data: { email, name, customerId, source: 'account' } });
+      else if (have.status === 'UNSUBSCRIBED') await this.prisma.subscriber.update({ where: { email }, data: { status: 'SUBSCRIBED', unsubscribedAt: null } });
+    } else if (have?.status === 'SUBSCRIBED') await this.prisma.subscriber.update({ where: { email }, data: { status: 'UNSUBSCRIBED', unsubscribedAt: new Date() } });
+  }
+
+  // ---------- address book ----------
+  async addAddress(customerId: string, dto: AddressDto) {
+    const count = await this.prisma.customerAddress.count({ where: { customerId } });
+    if (count >= MAX_ADDRESSES) throw new BadRequestException(`You can save up to ${MAX_ADDRESSES} addresses`);
+    const makeDefault = dto.isDefault || count === 0;
+    return this.prisma.$transaction(async (tx) => {
+      if (makeDefault) await tx.customerAddress.updateMany({ where: { customerId }, data: { isDefault: false } });
+      return tx.customerAddress.create({ data: { ...dto, customerId, isDefault: makeDefault } });
+    });
+  }
+
+  async updateAddress(customerId: string, id: string, dto: AddressDto) {
+    await this.own(customerId, id);
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) await tx.customerAddress.updateMany({ where: { customerId }, data: { isDefault: false } });
+      return tx.customerAddress.update({ where: { id }, data: dto });
+    });
+  }
+
+  async deleteAddress(customerId: string, id: string) {
+    const a = await this.own(customerId, id);
+    await this.prisma.customerAddress.delete({ where: { id } });
+    if (a.isDefault) {
+      const next = await this.prisma.customerAddress.findFirst({ where: { customerId }, orderBy: { createdAt: 'asc' } });
+      if (next) await this.prisma.customerAddress.update({ where: { id: next.id }, data: { isDefault: true } });
+    }
+  }
+
+  private async own(customerId: string, id: string) {
+    const a = await this.prisma.customerAddress.findUnique({ where: { id } });
+    if (!a || a.customerId !== customerId) throw new NotFoundException('Address not found');
+    return a;
+  }
+}

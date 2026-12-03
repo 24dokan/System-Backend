@@ -1,0 +1,147 @@
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ReactNode, useEffect, useState } from 'react';
+import { storeApi, useCart, useCustomer } from '@/lib/store';
+import { money } from '@/lib/format';
+
+// ---------- pictures ----------
+// Picture links are signed and expire, so keep them for a few minutes and share them between cards.
+const urls = new Map<string, { url: string; at: number }>();
+const inflight = new Map<string, Promise<string>>();
+async function pictureUrl(id: string): Promise<string> {
+  const hit = urls.get(id);
+  if (hit && Date.now() - hit.at < 4 * 60_000) return hit.url;
+  let p = inflight.get(id);
+  if (!p) { p = storeApi<{ url: string }>(`media/${id}/url`).then((r) => { urls.set(id, { url: r.url, at: Date.now() }); return r.url; }).finally(() => inflight.delete(id)); inflight.set(id, p); }
+  return p;
+}
+export function Pic({ id, className = '', alt = '' }: { id?: string | null; className?: string; alt?: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setUrl(null); setFailed(false); if (id) pictureUrl(id).then(setUrl).catch(() => setFailed(true)); }, [id]);
+  if (!id || failed) return <div className={`grid place-items-center bg-slate-100 text-xs text-slate-400 ${className}`}>No photo</div>;
+  if (!url) return <div className={`animate-pulse bg-slate-100 ${className}`} />;
+  return <img src={url} alt={alt} className={`object-cover ${className}`} loading="lazy" />;
+}
+
+// ---------- price ----------
+export function Price({ now, was, from, big }: { now: number; was?: number | null; from?: boolean; big?: boolean }) {
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      <span className={`font-semibold ${was ? 'text-red-600' : 'text-slate-900'} ${big ? 'text-2xl' : ''}`}>{from ? 'From ' : ''}{money(now)}</span>
+      {was ? <span className={`text-slate-400 line-through ${big ? 'text-base' : 'text-xs'}`}>{money(was)}</span> : null}
+    </span>
+  );
+}
+
+export function ProductCard({ p }: { p: any }) {
+  const off = p.compareAtMinor ? Math.round((1 - p.priceMinor / p.compareAtMinor) * 100) : 0;
+  return (
+    <Link href={`/p/${p.slug || p.id}`} className="group block overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:shadow-md">
+      <div className="relative aspect-square overflow-hidden bg-slate-100">
+        <Pic id={p.mediaId} alt={p.name} className="h-full w-full transition group-hover:scale-105" />
+        {off > 0 && <span className="absolute left-2 top-2 rounded bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">-{off}%</span>}
+        {!p.inStock && <span className="absolute inset-x-0 bottom-0 bg-slate-900/70 py-1 text-center text-xs text-white">Sold out</span>}
+      </div>
+      <div className="space-y-1 p-3">
+        <div className="line-clamp-2 min-h-[2.5rem] text-sm text-slate-800">{p.name}</div>
+        <Price now={p.priceMinor} was={p.compareAtMinor} from={p.priceVaries} />
+        <div className="truncate text-xs text-slate-500">{p.seller.name}</div>
+      </div>
+    </Link>
+  );
+}
+
+export function Grid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{children}</div>;
+}
+
+export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (n: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  if (pages <= 1) return null;
+  return (
+    <div className="mt-6 flex items-center justify-center gap-3 text-sm">
+      <button className="btn-secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+      <span>Page {page} of {pages}</span>
+      <button className="btn-secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+    </div>
+  );
+}
+
+// ---------- page frame ----------
+function SearchBox() {
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  return (
+    <form className="flex flex-1" onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/shop?search=${encodeURIComponent(q.trim())}` : '/shop'); }}>
+      <input className="input rounded-r-none" placeholder="Search products, brands and stores" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+      <button className="btn-primary rounded-l-none" type="submit">Search</button>
+    </form>
+  );
+}
+
+export function StoreHeader() {
+  const { user, logout } = useCustomer();
+  const { count } = useCart();
+  const [cats, setCats] = useState<any[]>([]);
+  useEffect(() => { storeApi<any[]>('categories').then(setCats).catch(() => {}); }, []);
+  return (
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <Link href="/" className="text-xl font-bold text-brand">24Dokan</Link>
+        <div className="order-3 flex w-full md:order-none md:w-auto md:flex-1"><SearchBox /></div>
+        <nav className="ml-auto flex items-center gap-4 text-sm">
+          {user ? (
+            <>
+              <Link href="/account" className="text-slate-700 hover:text-brand">Hi, {user.name.split(' ')[0]}</Link>
+              <Link href="/account/orders" className="hidden text-slate-700 hover:text-brand sm:inline">My orders</Link>
+              <button className="text-slate-500 hover:text-brand" onClick={logout}>Log out</button>
+            </>
+          ) : (
+            <><Link href="/account/login" className="text-slate-700 hover:text-brand">Log in</Link><Link href="/account/register" className="btn-secondary btn-sm">Sign up</Link></>
+          )}
+          <Link href="/cart" className="relative rounded px-2 py-1 text-slate-700 hover:text-brand" aria-label="Basket">
+            Basket{count > 0 && <span className="ml-1 rounded-full bg-brand px-1.5 py-0.5 text-xs text-white">{count}</span>}
+          </Link>
+        </nav>
+      </div>
+      {cats.length > 0 && (
+        <div className="border-t border-slate-100 bg-slate-50">
+          <div className="mx-auto flex max-w-7xl gap-5 overflow-x-auto px-4 py-2 text-sm">
+            <Link href="/shop" className="whitespace-nowrap font-medium text-slate-700 hover:text-brand">All products</Link>
+            {cats.map((c) => <Link key={c.id} href={`/shop?categoryId=${c.id}`} className="whitespace-nowrap text-slate-600 hover:text-brand">{c.name}</Link>)}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+export function StoreFooter() {
+  return (
+    <footer className="mt-12 border-t border-slate-200 bg-white">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-sm text-slate-600 sm:grid-cols-3">
+        <div><div className="mb-2 text-base font-bold text-brand">24Dokan</div>Shop from many local sellers in one basket. Pay by cash on delivery or bank transfer.</div>
+        <div><div className="mb-2 font-semibold text-slate-800">Shopping</div>
+          <ul className="space-y-1"><li><Link href="/shop">All products</Link></li><li><Link href="/account/orders">My orders</Link></li><li><Link href="/cart">Basket</Link></li></ul></div>
+        <div><div className="mb-2 font-semibold text-slate-800">Sell with us</div>
+          <ul className="space-y-1"><li><Link href="/register">Open a seller account</Link></li><li><Link href="/login">Seller and staff login</Link></li></ul></div>
+      </div>
+    </footer>
+  );
+}
+
+/** Message shown when a page needs a shopper account. */
+export function NeedLogin({ next }: { next: string }) {
+  return (
+    <div className="mx-auto max-w-md rounded-lg border border-slate-200 bg-white p-8 text-center">
+      <p className="mb-4 text-slate-700">Please log in to continue.</p>
+      <Link className="btn-primary" href={`/account/login?next=${encodeURIComponent(next)}`}>Log in</Link>
+      <p className="mt-3 text-sm text-slate-500">New here? <Link href={`/account/register?next=${encodeURIComponent(next)}`}>Create an account</Link></p>
+    </div>
+  );
+}
+
+export const ORDER_LABEL: Record<string, string> = { TO_PACK: 'Being prepared', PACKED: 'Packed', WAITING_PICKUP: 'Waiting for the courier', SHIPPED: 'On its way', CANCELLED: 'Cancelled' };
+export const PAY_LABEL: Record<string, string> = { COD: 'Cash on delivery', BANK_TRANSFER: 'Bank transfer' };

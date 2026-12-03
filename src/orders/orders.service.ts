@@ -26,7 +26,8 @@ export class OrdersService {
     return this.get(user, id);
   }
 
-  private async createIn(tx: Prisma.TransactionClient, user: AuthUser, dto: CreateOrderDto): Promise<string> {
+  /** Also used by the storefront checkout, which passes the customer and the payment method to store on the order. */
+  async createIn(tx: Prisma.TransactionClient, user: AuthUser, dto: CreateOrderDto, extra: { customerId?: string; paymentMethod?: 'COD' | 'BANK_TRANSFER' } = {}): Promise<string> {
     const [seller, warehouse] = await Promise.all([tx.seller.findUnique({ where: { id: dto.sellerId } }), tx.warehouse.findUnique({ where: { id: dto.warehouseId } })]);
     if (!seller || seller.status !== 'APPROVED') throw new BadRequestException('Choose an approved seller');
     if (!warehouse?.isActive) throw new BadRequestException('Warehouse not found or switched off');
@@ -62,6 +63,7 @@ export class OrdersService {
         number, source: dto.source, externalRef: ref, sellerId: dto.sellerId, warehouseId: dto.warehouseId,
         customerName: dto.customerName.trim(), customerPhone: dto.customerPhone?.trim() || null, address: dto.address.trim(),
         itemsMinor, shippingMinor, discountMinor, totalMinor: itemsMinor + shippingMinor - discountMinor, commissionMinor: lines.reduce((n, l) => n + l.commissionMinor, 0), note: dto.note, createdById: user.id,
+        customerId: extra.customerId, paymentMethod: extra.paymentMethod,
         events: { create: { action: 'CREATED', userId: user.id } },
       },
     });
@@ -174,7 +176,7 @@ export class OrdersService {
     const o = await this.prisma.order.findFirst({
       where: { id, ...this.scope(user) },
       include: {
-        seller: { select: { id: true, name: true } }, warehouse: { select: { id: true, name: true } },
+        seller: { select: { id: true, name: true } }, warehouse: { select: { id: true, name: true } }, customer: { select: { id: true, name: true, email: true } },
         items: { include: { allocations: { include: { stockLevel: { select: { location: true } } } } }, orderBy: { skuCode: 'asc' } },
         events: { orderBy: { createdAt: 'asc' } }, returns: true, settlement: { select: { id: true, code: true, status: true } },
       },
@@ -187,6 +189,22 @@ export class OrdersService {
       items: o.items.map(({ allocations, ...i }) => ({ ...i, picks: allocations.map((a) => ({ location: a.stockLevel.location, qty: a.qty })) })),
       events: o.events.map((e) => ({ ...e, by: users.find((u) => u.id === e.userId)?.name ?? users.find((u) => u.id === e.userId)?.email ?? 'System' })),
     };
+  }
+
+  /** Staff confirm that a bank transfer has arrived. */
+  async markPaid(user: AuthUser, id: string, reference?: string) {
+    this.forbidSeller(user);
+    const o = await this.prisma.order.findUnique({ where: { id }, select: { id: true, status: true, paymentMethod: true, paidAt: true } });
+    if (!o) throw new NotFoundException('Order not found');
+    if (o.paymentMethod !== 'BANK_TRANSFER') throw new BadRequestException('Only bank transfer orders are marked as paid by hand');
+    if (o.status === 'CANCELLED') throw new BadRequestException('This order was cancelled');
+    if (o.paidAt) throw new BadRequestException('This order is already marked as paid');
+    const ref = reference?.trim() || null;
+    await this.prisma.$transaction([
+      this.prisma.order.update({ where: { id }, data: { paidAt: new Date(), paymentRef: ref } }),
+      this.prisma.orderEvent.create({ data: { orderId: id, action: 'PAID', note: ref ? `Bank transfer received (${ref})` : 'Bank transfer received', userId: user.id } }),
+    ]);
+    return this.get(user, id);
   }
 
   forbidSeller(user: AuthUser) {

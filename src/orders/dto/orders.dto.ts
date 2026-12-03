@@ -94,3 +94,7 @@ export class TopSellersQuery {
   @IsOptional() @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month?: string; // YYYY-MM, default this month
   @IsOptional() @IsUUID() categoryId?: string; // empty = all categories
 }
+
+export class PaymentDto {
+  @IsOptional() @IsString() @MaxLength(80) reference?: string;
+}

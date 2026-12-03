@@ -9,7 +9,7 @@ import { OrderBadge, SOURCE_LABEL, orderNo } from '@/components/orders';
 import { date, money } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 
-const EVENT: Record<string, string> = { CREATED: 'Order created', PACKED: 'Packed', READY_FOR_PICKUP: 'Ready for pickup', SHIPPED: 'Shipped', CANCELLED: 'Cancelled', RETURN_RECEIVED: 'Return received' };
+const EVENT: Record<string, string> = { CREATED: 'Order created', PACKED: 'Packed', READY_FOR_PICKUP: 'Ready for pickup', SHIPPED: 'Shipped', CANCELLED: 'Cancelled', RETURN_RECEIVED: 'Return received', PAID: 'Payment received' };
 
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +18,7 @@ export default function OrderDetail() {
   const { busy, run } = useAction();
   const [cancelling, setCancelling] = useState(false);
   const [returning, setReturning] = useState<any | null>(null);
+  const [paying, setPaying] = useState(false);
   if (!o.data) return <Spinner />;
   const d = o.data;
   const step = async (name: 'pack' | 'ready' | 'ship') => {
@@ -60,12 +61,35 @@ export default function OrderDetail() {
         </div>
         <div className="space-y-4">
           <Card title="Customer"><div className="text-sm"><div className="font-medium">{d.customerName}</div><div>{d.customerPhone}</div><div className="mt-2 whitespace-pre-line text-slate-600">{d.address}</div>{d.note && <div className="mt-2 text-slate-500">Note: {d.note}</div>}</div></Card>
+          {d.paymentMethod && <Card title="Payment"><div className="space-y-1 text-sm">
+            <div className="font-medium">{d.paymentMethod === 'COD' ? 'Cash on delivery' : 'Bank transfer'}</div>
+            {d.paymentMethod === 'BANK_TRANSFER' && (d.paidAt ? <div className="text-green-700">Received {date(d.paidAt)}{d.paymentRef ? ` · ref ${d.paymentRef}` : ''}</div> : <div className="text-amber-700">Waiting for the transfer</div>)}
+            {d.customer && <div className="text-slate-500">Account: <Link className="text-blue-600 hover:underline" href={`/admin/customers/${d.customer.id}`}>{d.customer.email}</Link></div>}
+            {manage && d.paymentMethod === 'BANK_TRANSFER' && !d.paidAt && d.status !== 'CANCELLED' && <button className="btn-primary btn-sm mt-2" onClick={() => setPaying(true)}>Mark as paid</button>}
+          </div></Card>}
           <Card title="History"><ol className="space-y-3 text-sm">{d.events.map((e: any) => <li key={e.id}><div className="font-medium">{EVENT[e.action] ?? e.action}</div><div className="text-xs text-slate-500">{date(e.createdAt)} by {e.by}{e.note ? `: ${e.note}` : ''}</div></li>)}</ol></Card>
         </div>
       </div>
+      {paying && <Paid order={d} onClose={() => setPaying(false)} onDone={() => { setPaying(false); o.reload(); }} />}
       {cancelling && <Cancel order={d} onClose={() => setCancelling(false)} onDone={() => { setCancelling(false); o.reload(); }} />}
       {returning && <ReturnForm item={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); o.reload(); }} />}
     </>
+  );
+}
+
+function Paid({ order, onClose, onDone }: { order: any; onClose: () => void; onDone: () => void }) {
+  const { busy, run } = useAction();
+  const [reference, setReference] = useState('');
+  return (
+    <Modal title={`Payment for order ${orderNo(order.number)}`} onClose={onClose}>
+      <div className="space-y-4">
+        <Field label="Bank reference (optional)"><input className="input" value={reference} onChange={(e) => setReference(e.target.value)} autoFocus /></Field>
+        <div className="flex gap-2">
+          <button className="btn-primary" disabled={busy} onClick={async () => { if (await run(() => api(`/api/orders/${order.id}/payment`, { method: 'POST', body: { reference } }), 'Marked as paid')) onDone(); }}>Mark as paid</button>
+          <button className="btn-secondary" onClick={onClose}>Cancel</button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

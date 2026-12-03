@@ -5,5 +5,5 @@ import { FiltersService } from './filters.service';
 import { MarketingController } from './marketing.controller';
 import { NewslettersService } from './newsletters.service';
 
-@Module({ controllers: [MarketingController], providers: [BannersService, FiltersService, NewslettersService, CampaignsService] })
+@Module({ controllers: [MarketingController], providers: [BannersService, FiltersService, NewslettersService, CampaignsService], exports: [FiltersService] })
 export class MarketingModule {}

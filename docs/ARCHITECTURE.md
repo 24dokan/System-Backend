@@ -200,3 +200,21 @@ Moving to the cloud is a configuration change. Files already saved locally must 
 - **Banners, campaigns, ad bookings.** Banners show between their dates. A campaign tracks budget against spend. An ad booking reserves a placement for a seller or 24Dokan; overlapping bookings for the same placement are refused (back to back is fine). Permissions: `marketing.view`, `marketing.manage`.
 - **Affiliates.** `Affiliate` with a referral code and a percent; `AffiliateReferral` credits one order (at most once per order) with a percent of the items value, then PENDING → APPROVED → PAID (or REJECTED). Permissions: `affiliates.view`, `affiliates.manage`.
 - Not built: Amazon (or other marketplace) integration, real email delivery, customer-facing sign-up and checkout.
+
+## Storefront (shop for customers)
+
+The shop lives in the same Next.js app as the back office. Public pages are at the root (`/`, `/shop`, `/p/[id]`, `/stores/[slug]`, `/cart`, `/checkout`, `/account/*`); the back office stays under `/admin` and `/seller`, and staff log in at `/login` (linked from the shop footer).
+
+**API.** Everything is under `/api/store/*`. Browsing (home, categories, products, filters, sellers, picture links, guest basket quote) and `auth/register|login|refresh` are `@Public`. Account, basket, checkout and orders use `@CustomerArea()`.
+
+**Customer login is separate from staff login.** A customer token carries `role: 'CUSTOMER'`, which is not a value of the Prisma `Role` enum. `JwtAuthGuard` enforces one rule: a route marked `@CustomerArea()` accepts only customer tokens, and every other route rejects them. So a shopper token can never open a staff screen, and a staff token can never open a shopper screen. The browser keeps the two sets of tokens under different keys (`dokan_ctokens` and `sb_tokens`). Login, register and refresh are rate limited (10 attempts per 15 minutes, in memory, per email and per IP), and every login failure gives the same message. A customer added by staff has no password and cannot be claimed by someone registering with that email, because we do not verify email addresses yet.
+
+**What is for sale.** Only products that are approved (or approved with a pending revision) from approved sellers, with at least one active variation. Picture links for the shop are issued by `store/media/:id/url`, which only signs pictures of products that are for sale, and seller logos.
+
+**Prices and stock are decided by the server.** The browser sends only variation and quantity. `PricingService` applies live promotions (`priceNow`), counts sellable stock (on hand minus reserved, over active warehouses) and works out shipping. Shipping is RM8 per seller, free from RM80 per seller (`storefront.rules.ts`). A line is capped at 20 units.
+
+**Checkout.** A basket can hold several sellers. Checkout re-prices everything, then creates one order per seller in a single transaction through `OrdersService.createIn`, so stock reservation, commission and numbering are exactly the same as for imported orders. The order is `source = STOREFRONT`, with `customerId`, `paymentMethod` (`COD` or `BANK_TRANSFER`) and the delivery address copied onto the order. An affiliate code remembered from a `?ref=CODE` link creates the affiliate referral. Bank transfer orders show the active payment instruction; staff press "Mark as paid" on the order (`POST /api/orders/:id/payment`), which sets `paidAt`/`paymentRef` and writes a `PAID` event. Customers can cancel their own order until it is packed.
+
+**Basket.** Guests keep the basket in the browser (`dokan_cart`); it is priced by `store/cart/quote`. After login it is merged into the saved basket (`Cart`/`CartItem`), whose `updatedAt` is what the marketing "abandoned baskets" screen measures.
+
+**Known limits.** No online payment gateway. No emails are sent (no order confirmation, no password reset, no email verification). Product price filtering and stock filtering run in the application on up to 3000 candidate products, which is fine for a launch catalogue but should move into SQL for a large one. Page titles are set in the browser, so search engines may not see them until server rendering is added.

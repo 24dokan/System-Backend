@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { AdminPermission, Permission, Roles } from '../common/roles.decorator';
-import { BulkIdsDto, CancelDto, CreateOrderDto, CreateReturnDto, ImportQuery, InspectDto, OrderQuery, ReportQuery, ReturnQuery, ShipDto, ShipmentQuery, TopSellersQuery, TrackingDto } from './dto/orders.dto';
+import { BulkIdsDto, CancelDto, CreateOrderDto, CreateReturnDto, ImportQuery, InspectDto, OrderQuery, ReportQuery, ReturnQuery, ShipDto, ShipmentQuery, TopSellersQuery, TrackingDto, PaymentDto } from './dto/orders.dto';
 import { FulfilmentService } from './fulfilment.service';
 import { OrdersService } from './orders.service';
 import { ReportsService } from './reports.service';
@@ -37,6 +37,8 @@ export class OrdersController {
   @Permission('orders.manage') @Post('orders/ship') @HttpCode(200) ship(@CurrentUser() u: AuthUser, @Body() dto: ShipDto) { return this.fulfil.ship(u, dto.ids, dto.courier); }
   @Permission('orders.manage') @Patch('orders/:id/tracking')
   tracking(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TrackingDto) { return this.shipments.setTracking(u, id, dto); }
+  @Permission('orders.manage') @Post('orders/:id/payment') @HttpCode(200)
+  paid(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PaymentDto) { return this.orders.markPaid(u, id, dto.reference); }
   @Permission('orders.cancel') @Post('orders/:id/cancel') @HttpCode(200)
   cancel(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto) { return this.fulfil.cancel(u, id, dto.reason); }
 

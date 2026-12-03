@@ -11,5 +11,6 @@ import { ShipmentsService } from './shipments.service';
   imports: [InventoryModule],
   controllers: [OrdersController],
   providers: [OrdersService, FulfilmentService, ReturnsService, ReportsService, ShipmentsService],
+  exports: [OrdersService, FulfilmentService],
 })
 export class OrdersModule {}

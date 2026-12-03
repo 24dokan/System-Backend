@@ -46,7 +46,12 @@ export class FiltersService {
   /** What shoppers would see: each choice and how many approved products match it. */
   async values(id: string) {
     const f = await this.get(id);
-    const productWhere = { status: 'APPROVED' as const, ...(f.categoryId ? { categoryId: f.categoryId } : {}) };
+    return this.valuesFor(f, f.categoryId ? [f.categoryId] : null);
+  }
+
+  /** The same, for a chosen set of categories (a shop page and everything below it). Live products only. */
+  async valuesFor(f: { kind: string; featureId: string | null; optionName: string | null }, categoryIds: string[] | null) {
+    const productWhere = { status: { in: ['APPROVED' as const, 'PENDING_REVISION' as const] }, ...(categoryIds ? { categoryId: { in: categoryIds } } : {}) };
     if (f.kind === 'FEATURE') {
       const rows = await this.prisma.productFeature.findMany({ where: { featureId: f.featureId!, value: { not: null }, product: productWhere }, select: { value: true, productId: true } });
       return { kind: f.kind, choices: tally(rows.map((r) => [r.value!.trim(), r.productId])) };

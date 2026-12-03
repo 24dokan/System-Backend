@@ -25,7 +25,7 @@ export default function Login() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const go = async (fn: () => Promise<unknown>) => { if (await run(fn)) router.replace('/'); };
+  const go = async (fn: () => Promise<any>) => { const u = await run(fn); if (u) router.replace(u.role === 'ADMIN' ? '/admin' : u.role === 'SELLER' ? '/seller' : '/'); };
   const asAdmin = () => go(() => login(ADMIN.email, ADMIN.password));
   const asSeller = () => go(async () => {
     try { return await login(SELLER.email, SELLER.password); }

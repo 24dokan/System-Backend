@@ -62,7 +62,7 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace('/login');
-    else if (user.role !== role) router.replace('/');
+    else if (user.role !== role) router.replace(user.role === 'ADMIN' ? '/admin' : user.role === 'SELLER' ? '/seller' : '/');
   }, [user, loading, role, router]);
 
   if (loading || !user || user.role !== role) return <Spinner />;

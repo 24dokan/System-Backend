@@ -39,6 +39,20 @@ export class MediaService {
     return { url: await this.storage.presignDownload(media.storageKey) };
   }
 
+  /** A picture anyone may see: only files used by a live product, a live seller's logo or share image. */
+  async publicDownloadUrl(id: string) {
+    const media = await this.prisma.media.findUnique({ where: { id } });
+    if (!media || !media.uploaded) throw new NotFoundException('Picture not found');
+    const live = { status: { in: ['APPROVED' as const, 'PENDING_REVISION' as const] }, seller: { status: 'APPROVED' as const } };
+    const [onProduct, onSeller, asShare] = await Promise.all([
+      this.prisma.productMedia.count({ where: { mediaId: id, product: live } }),
+      this.prisma.seller.count({ where: { OR: [{ logoMediaId: id }, { shareImageMediaId: id }], status: 'APPROVED' } }),
+      this.prisma.product.count({ where: { shareImageMediaId: id, ...live } }),
+    ]);
+    if (!onProduct && !onSeller && !asShare) throw new NotFoundException('Picture not found');
+    return { url: await this.storage.presignDownload(media.storageKey) };
+  }
+
   list(user: AuthUser) {
     return this.prisma.media.findMany({ where: { sellerId: user.sellerId!, uploaded: true }, orderBy: { createdAt: 'desc' } });
   }

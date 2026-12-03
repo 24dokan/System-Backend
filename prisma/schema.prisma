@@ -680,6 +680,12 @@ model Order {
   @@index([status, createdAt])
   @@index([sellerId, createdAt])
   @@index([createdAt])
+  customerId String? // set for storefront orders
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  paymentMethod PaymentMethod?
+  paidAt DateTime?
+  paymentRef String?
+  @@index([customerId])
 }
 
 model OrderItem {
@@ -952,6 +958,9 @@ model Customer {
 
   @@index([groupId])
   @@index([createdAt])
+  passwordHash String? // empty for customers added by staff, who cannot log in yet
+  addresses CustomerAddress[]
+  orders Order[]
 }
 
 /// A shopping basket. ACTIVE baskets that stay untouched for a day are "abandoned".
@@ -1134,4 +1143,28 @@ model AffiliateReferral {
   affiliate Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
 
   @@index([affiliateId, status])
+}
+
+enum PaymentMethod {
+  COD
+  BANK_TRANSFER
+}
+
+/// A delivery address in a customer's address book.
+model CustomerAddress {
+  id         String   @id @default(uuid())
+  customerId String
+  recipient  String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postcode   String
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
 }

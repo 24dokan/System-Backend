@@ -1,8 +1,8 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { PUBLIC_KEY } from './roles.decorator';
+import { CUSTOMER_KEY, PUBLIC_KEY } from './roles.decorator';
 
 /** Global guard: every route needs a valid access token unless marked @Public(). */
 @Injectable()
@@ -31,6 +31,9 @@ export class JwtAuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException();
     }
+    // Shopper tokens open shopper routes only; staff, seller and warehouse tokens never open them.
+    const customerRoute = !!this.reflector.getAllAndOverride<boolean>(CUSTOMER_KEY, [ctx.getHandler(), ctx.getClass()]);
+    if (customerRoute !== (req.user.role === 'CUSTOMER')) throw new ForbiddenException();
     return true;
   }
 }
