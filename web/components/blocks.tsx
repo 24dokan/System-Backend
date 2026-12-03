@@ -22,9 +22,10 @@ function Heading({ title, href, preview, off }: { title?: string | null; href?: 
 
 function BannerCard({ b, preview }: { b: any; preview?: boolean }) {
   const body = (
-    <div className="relative flex h-full min-h-[8rem] flex-col justify-center rounded-lg px-6 py-5 text-white" style={{ background: b.colour || '#0f766e', backgroundImage: b.imageUrl ? `url(${b.imageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
-      <div className="text-xl font-bold drop-shadow">{b.title}</div>
-      {b.subtitle && <div className="mt-1 text-sm opacity-90 drop-shadow">{b.subtitle}</div>}
+    <div className="relative flex h-full min-h-[11rem] flex-col justify-center overflow-hidden rounded-lg px-6 py-8 text-white md:min-h-[16rem] md:px-12" style={{ background: b.colour || '#0f766e', backgroundImage: b.imageUrl ? `url(${b.imageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      {b.imageUrl && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />}
+      <div className="relative text-2xl font-bold drop-shadow md:text-4xl">{b.title}</div>
+      {b.subtitle && <div className="relative mt-2 text-sm opacity-95 drop-shadow md:text-lg">{b.subtitle}</div>}
       {preview && b.live === false && <span className="absolute right-2 top-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Not live now</span>}
     </div>
   );
@@ -43,7 +44,7 @@ function Banners({ block, preview }: { block: any; preview?: boolean }) {
     return () => clearInterval(t);
   }, [slider, list.length]);
   if (!list.length) return preview ? <p className="rounded border border-dashed border-slate-300 p-4 text-sm text-slate-500">No banners to show here yet.</p> : null;
-  if (!slider) return <div className="grid gap-3 md:grid-cols-2">{list.map((b) => <BannerCard key={b.id} b={b} preview={preview} />)}</div>;
+  if (!slider) return <div className={`grid gap-3 ${list.length > 1 ? 'md:grid-cols-2' : ''}`}>{list.map((b) => <BannerCard key={b.id} b={b} preview={preview} />)}</div>;
   const cur = list[Math.min(i, list.length - 1)];
   return (
     <div>

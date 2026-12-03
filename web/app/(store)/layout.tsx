@@ -8,7 +8,7 @@ export default function StoreLayout({ children }: { children: ReactNode }) {
   return (
     <ShopProvider>
       <StoreHeader />
-      <main className="mx-auto min-h-[60vh] max-w-7xl px-4 py-6">{children}</main>
+      <main className="min-h-[60vh] w-full px-4 py-6 md:px-8">{children}</main>
       <StoreFooter />
     </ShopProvider>
   );

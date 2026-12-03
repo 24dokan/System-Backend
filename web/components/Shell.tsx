@@ -81,7 +81,7 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
   return (
     <div className="min-h-screen">
       <TopBar role={role} user={user} onLogout={logout} nav={nav} active={active} />
-      <main className="mx-auto w-full max-w-[1400px] p-4 md:p-5">{children}</main>
+      <main className="w-full p-4 md:px-8 md:py-5">{children}</main>
     </div>
   );
 }
@@ -105,7 +105,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
 
   return (
     <header ref={bar} className="sticky top-0 z-40 shadow print:hidden">
-      <div className="bg-brand text-white"><div className="mx-auto flex h-12 w-full max-w-[1400px] items-center justify-between px-4 md:px-5">
+      <div className="bg-brand text-white"><div className="flex h-12 w-full items-center justify-between px-4 md:px-8">
         <Link href={home} className="flex items-center gap-2 font-semibold text-white">
           <span className="grid h-7 w-7 place-items-center rounded bg-white text-sm text-brand">24</span> Dokan
           <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
@@ -115,7 +115,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
           <button className="rounded border border-white/60 px-3 py-1 text-white hover:bg-white/10" onClick={onLogout}>Log out</button>
         </div>
       </div></div>
-      <div className="bg-white"><nav className="mx-auto grid min-h-12 w-full max-w-[1400px] grid-cols-1 items-center gap-1 px-3 md:px-4 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="bg-white"><nav className="grid min-h-12 w-full grid-cols-1 items-center gap-1 px-3 md:px-4 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="hidden xl:block" />
         <div className="flex flex-wrap items-center justify-center gap-1">
         <Link href={home} aria-label="Dashboard" className={`grid h-9 w-9 place-items-center rounded text-lg ${active(home) ? 'bg-brand text-white' : 'text-brand hover:bg-slate-100'}`}>⌂</Link>

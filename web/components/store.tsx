@@ -54,7 +54,7 @@ export function ProductCard({ p }: { p: any }) {
 }
 
 export function Grid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{children}</div>;
+  return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7">{children}</div>;
 }
 
 export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (n: number) => void }) {
@@ -88,7 +88,7 @@ function CategoryBar({ cats }: { cats: any[] }) {
   const cur = cats.find((c) => c.id === open);
   return (
     <div className="relative border-t border-slate-100 bg-slate-50" onMouseLeave={() => setOpen(null)}>
-      <nav className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 text-sm" aria-label="Categories">
+      <nav className="w-full flex items-center gap-1 overflow-x-auto px-4 md:px-8 text-sm" aria-label="Categories">
         <Link href="/shop" className="whitespace-nowrap rounded px-3 py-2.5 font-semibold text-slate-800 hover:bg-white hover:text-brand">All products</Link>
         {cats.map((c) => (
           <button key={c.id} onMouseEnter={() => setOpen(c.children.length ? c.id : null)} onFocus={() => setOpen(c.children.length ? c.id : null)}
@@ -104,7 +104,7 @@ function CategoryBar({ cats }: { cats: any[] }) {
       </nav>
       {cur && (
         <div className="absolute inset-x-0 top-full z-40 border-b border-slate-200 bg-white shadow-lg">
-          <div className="mx-auto grid max-w-7xl gap-x-8 gap-y-4 px-4 py-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="w-full grid gap-x-8 gap-y-4 px-4 md:px-8 py-5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2 lg:col-span-4"><Link href={`/shop?categoryId=${cur.id}`} onClick={() => setOpen(null)} className="font-semibold">All {cur.name} <span className="font-normal text-slate-400">({cur.productCount})</span></Link></div>
             {cur.children.map((k: any) => (
               <div key={k.id}>
@@ -126,7 +126,7 @@ export function StoreHeader() {
   useEffect(() => { storeApi<any[]>('categories').then(setCats).catch(() => {}); }, []);
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <div className="w-full flex flex-wrap items-center gap-x-4 gap-y-2 px-4 md:px-8 py-3">
         <Link href="/" className="text-xl font-bold text-brand">24Dokan</Link>
         <div className="order-3 flex w-full md:order-none md:w-auto md:flex-1"><SearchBox /></div>
         <nav className="ml-auto flex items-center gap-4 text-sm">
@@ -152,7 +152,7 @@ export function StoreHeader() {
 export function StoreFooter() {
   return (
     <footer className="mt-12 border-t border-slate-200 bg-white">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-sm text-slate-600 sm:grid-cols-3">
+      <div className="w-full grid gap-6 px-4 md:px-8 py-8 text-sm text-slate-600 sm:grid-cols-3">
         <div><div className="mb-2 text-base font-bold text-brand">24Dokan</div>Shop from many local sellers in one basket. Pay by cash on delivery or bank transfer.</div>
         <div><div className="mb-2 font-semibold text-slate-800">Shopping</div>
           <ul className="space-y-1"><li><Link href="/shop">All products</Link></li><li><Link href="/account/orders">My orders</Link></li><li><Link href="/cart">Basket</Link></li><li><Link href="/campaigns">Campaigns</Link></li><li><Link href="/stores">Stores</Link></li></ul></div>
