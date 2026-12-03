@@ -7,6 +7,20 @@ import { ConfigService } from '@nestjs/config';
 import { StorageService, UploadTarget } from './storage.service';
 
 /**
+ * The key that signs file links.
+ *
+ * Set MEDIA_SIGNING_SECRET to give file links a secret of their own. When it is not set, one is
+ * worked out from JWT_ACCESS_SECRET instead, so an existing install keeps working. Either way the
+ * key is different from the one that signs login tokens, so rotating login secrets does not break
+ * every picture on the site, and a leak of one does not hand over the other.
+ */
+function signingSecret(config: ConfigService): string {
+  const own = config.get<string>('MEDIA_SIGNING_SECRET');
+  if (own) return own;
+  return createHmac('sha256', config.getOrThrow('JWT_ACCESS_SECRET')).update('24dokan/media-url-signing/v1').digest('hex');
+}
+
+/**
  * Local driver (default): files are kept in a folder on this machine (STORAGE_LOCAL_DIR, default ./storage).
  * It mimics cloud storage: links are signed and expire, so the rest of the app behaves the same way.
  */
@@ -18,7 +32,7 @@ export class LocalStorage extends StorageService {
   constructor(config: ConfigService) {
     super();
     this.root = resolve(config.get('STORAGE_LOCAL_DIR') || './storage');
-    this.secret = config.getOrThrow('JWT_ACCESS_SECRET');
+    this.secret = signingSecret(config);
     this.base = (config.get<string>('STORAGE_PUBLIC_URL') || '').replace(/\/$/, ''); // '' = same host (relative links)
   }
 
@@ -85,5 +99,24 @@ export class LocalStorage extends StorageService {
     }
     if (written !== expected) { await rm(path, { force: true }); return false; }
     return true;
+  }
+
+  /** Reads only the first bytes, so checking what a file really is costs almost nothing. */
+  async readHead(key: string, bytes: number): Promise<Buffer | null> {
+    let file;
+    try {
+      file = await open(this.pathFor(key), 'r');
+      const buffer = Buffer.alloc(bytes);
+      const { bytesRead } = await file.read(buffer, 0, bytes, 0);
+      return buffer.subarray(0, bytesRead);
+    } catch {
+      return null;
+    } finally {
+      await file?.close().catch(() => undefined);
+    }
+  }
+
+  async remove(key: string): Promise<void> {
+    await rm(this.pathFor(key), { force: true });
   }
 }

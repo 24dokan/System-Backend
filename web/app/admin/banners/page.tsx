@@ -67,7 +67,7 @@ function BannerForm({ b, onClose, onDone }: { b: any; onClose: () => void; onDon
           <Field label="Starts"><input type="date" className="input" value={f.startsAt} onChange={(e) => setF({ ...f, startsAt: e.target.value })} /></Field>
           <Field label="Ends"><input type="date" className="input" value={f.endsAt} onChange={(e) => setF({ ...f, endsAt: e.target.value })} /></Field>
         </div>
-        <Field label="Link when clicked"><input className="input" placeholder="/category/beauty" value={f.linkUrl} onChange={(e) => setF({ ...f, linkUrl: e.target.value })} /></Field>
+        <Field label="Link when clicked" hint="A page on this site such as /shop, or a full https:// address"><input className="input" placeholder="/shop" value={f.linkUrl} onChange={(e) => setF({ ...f, linkUrl: e.target.value })} /></Field>
         <Field label="Picture web address (optional)" hint="Starts with https://. Leave empty to use the colour."><input className="input" value={f.imageUrl} onChange={(e) => setF({ ...f, imageUrl: e.target.value })} /></Field>
         <Field label="Colour"><input type="color" className="h-9 w-20 rounded border border-slate-300" value={f.colour} onChange={(e) => setF({ ...f, colour: e.target.value })} /></Field>
         {bad && <p className="text-sm text-red-600">The end date is before the start date.</p>}

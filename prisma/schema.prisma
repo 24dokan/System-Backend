@@ -30,11 +30,16 @@ model User {
   staffRoleId  String?
   staffRole    StaffRole? @relation(fields: [staffRoleId], references: [id])
   isActive     Boolean  @default(true)
-  // 2FA hook for later
+  /// Two-step login (TOTP). The secret is base32 and only set once the person has confirmed a code.
   twoFactorSecret  String?
   twoFactorEnabled Boolean @default(false)
+  /// Raised to sign every refresh token out: on logout, on a password change, and when two-step login changes.
+  tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  recoveryCodes TwoFactorRecoveryCode[]
+  auditLogs     AuditLog[]
 
   @@index([sellerId])
   @@index([staffRoleId])
@@ -856,6 +861,40 @@ model ExchangeRate {
   @@index([currency, createdAt])
 }
 
+/// Printed codes for signing in when the authenticator phone is lost. Each one works once.
+model TwoFactorRecoveryCode {
+  id     String    @id @default(uuid())
+  userId String
+  code   String
+  usedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+// ---------- audit ----------
+
+/// Every change an administrator or staff member makes through the API. Append-only; nothing deletes rows here.
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  // empty for actions taken before login, e.g. a failed sign-in
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email     String?  // kept as written, so the row still reads well after a user is removed
+  role      String
+  method    String
+  path      String
+  action    String   // short name, e.g. "POST /api/orders"
+  statusCode Int
+  ip        String?
+  userAgent String?
+  body      Json?    // the request body with passwords and tokens removed
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
 // ---------- language ----------
 
 /// Translated text for catalogue records. The original text stays in English on the record itself.
@@ -961,6 +1000,8 @@ model Customer {
   @@index([groupId])
   @@index([createdAt])
   passwordHash String? // empty for customers added by staff, who cannot log in yet
+  /// Raised to sign every refresh token out: on logout and on a password change.
+  tokenVersion Int     @default(0)
   addresses CustomerAddress[]
   orders Order[]
 }

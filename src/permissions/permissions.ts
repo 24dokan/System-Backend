@@ -40,6 +40,7 @@ export const PERMISSIONS = [
   { key: 'currency.manage', group: 'Settings', label: 'Manage currencies and exchange rates' },
   { key: 'translations.manage', group: 'Settings', label: 'Manage translations' },
   { key: 'staff.manage', group: 'Staff', label: 'Add and manage staff accounts' },
+  { key: 'audit.view', group: 'Staff', label: 'Read the audit log of staff actions' },
   { key: 'roles.manage', group: 'Staff', label: 'Create and edit roles' },
 ] as const;
 

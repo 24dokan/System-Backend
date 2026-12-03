@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { AttemptLimiter } from '../common/attempt-limiter';
+import { RevokedSessions } from '../common/revoked-sessions';
 import { normaliseEmail } from '../customers/customers.rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddressDto, ChangePasswordDto, LoginDto, RegisterDto, UpdateMeDto } from './dto/storefront.dto';
@@ -11,12 +12,14 @@ const MAX_ADDRESSES = 10;
 
 @Injectable()
 export class CustomerAuthService {
-  // 10 tries per email and per address in 15 minutes.
+  // 10 tries per email and 20 per network address in 15 minutes. An office can share one address.
   private limiter = new AttemptLimiter(10, 15 * 60_000);
-  constructor(private prisma: PrismaService, private jwt: JwtService, private config: ConfigService) {}
+  private readonly PER_EMAIL = 10;
+  private readonly PER_IP = 20;
+  constructor(private prisma: PrismaService, private jwt: JwtService, private config: ConfigService, private revoked: RevokedSessions) {}
 
   async register(dto: RegisterDto, ip: string) {
-    if (!this.limiter.hit(`reg:${ip}`)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
+    if (!this.limiter.allowed(`reg:${ip}`, this.PER_EMAIL)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
     const email = normaliseEmail(dto.email);
     if (await this.prisma.customer.findUnique({ where: { email } })) {
       // Accounts added by staff have no password. We cannot prove who owns the email, so we do not let anyone claim it here.
@@ -24,18 +27,18 @@ export class CustomerAuthService {
     }
     const c = await this.prisma.customer.create({ data: { email, name: dto.name.trim(), phone: dto.phone?.trim() || null, passwordHash: await argon2.hash(dto.password), marketingOptIn: dto.marketingOptIn ?? false, lastSeenAt: new Date() } });
     if (c.marketingOptIn) await this.syncSubscription(c.id, c.email, c.name, true);
-    return this.tokens(c.id);
+    return this.tokens(c.id, c.tokenVersion);
   }
 
   async login(dto: LoginDto, ip: string) {
     const email = normaliseEmail(dto.email);
-    if (!this.limiter.hit(`login:${email}`) || !this.limiter.hit(`ip:${ip}`)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
+    if (!this.limiter.allowed(`login:${email}`, this.PER_EMAIL) || !this.limiter.allowed(`ip:${ip}`, this.PER_IP)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
     const c = await this.prisma.customer.findUnique({ where: { email } });
     // One message for every failure, so nobody can find out which emails are registered.
     if (!c || !c.isActive || !c.passwordHash || !(await argon2.verify(c.passwordHash, dto.password))) throw new UnauthorizedException('Wrong email or password');
     this.limiter.reset(`login:${email}`);
     await this.prisma.customer.update({ where: { id: c.id }, data: { lastSeenAt: new Date() } });
-    return this.tokens(c.id);
+    return this.tokens(c.id, c.tokenVersion);
   }
 
   async refresh(refreshToken: string) {
@@ -44,12 +47,22 @@ export class CustomerAuthService {
       if (p.role !== 'CUSTOMER') throw new Error();
       const c = await this.prisma.customer.findUnique({ where: { id: p.sub } });
       if (!c || !c.isActive) throw new Error();
-      return this.tokens(c.id);
+      // Signed out or password changed: every older token stops working.
+      if ((p.ver ?? 0) !== c.tokenVersion) throw new Error();
+      return this.tokens(c.id, c.tokenVersion);
     } catch { throw new UnauthorizedException('Please log in again'); }
   }
 
-  private async tokens(customerId: string) {
-    const payload = { sub: customerId, role: 'CUSTOMER', sellerId: null };
+  /** Signing out ends every session of this shopper, on every device. */
+  async logout(customerId: string) {
+    await this.prisma.customer.update({ where: { id: customerId }, data: { tokenVersion: { increment: 1 } } });
+    // tokenVersion stops the refresh token; this stops the access token too, instead of waiting for it to expire.
+    this.revoked.revoke(customerId);
+    return { ok: true };
+  }
+
+  private async tokens(customerId: string, tokenVersion = 0) {
+    const payload = { sub: customerId, role: 'CUSTOMER', sellerId: null, ver: tokenVersion };
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(payload, { secret: this.config.getOrThrow('JWT_ACCESS_SECRET'), expiresIn: this.config.get('JWT_ACCESS_TTL', '15m') }),
       this.jwt.signAsync(payload, { secret: this.config.getOrThrow('JWT_REFRESH_SECRET'), expiresIn: this.config.get('JWT_REFRESH_TTL', '7d') }),
@@ -72,10 +85,13 @@ export class CustomerAuthService {
   }
 
   async changePassword(id: string, dto: ChangePasswordDto) {
-    if (!this.limiter.hit(`pw:${id}`)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
+    if (!this.limiter.allowed(`pw:${id}`, this.PER_EMAIL)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
     const c = await this.prisma.customer.findUnique({ where: { id } });
     if (!c?.passwordHash || !(await argon2.verify(c.passwordHash, dto.current))) throw new BadRequestException('Your current password is not right');
-    await this.prisma.customer.update({ where: { id }, data: { passwordHash: await argon2.hash(dto.password) } });
+    // Changing the password signs the other devices out, which is the point of changing it.
+    await this.prisma.customer.update({ where: { id }, data: { passwordHash: await argon2.hash(dto.password), tokenVersion: { increment: 1 } } });
+    this.revoked.revoke(id);
+    this.limiter.reset(`pw:${id}`);
   }
 
   private async syncSubscription(customerId: string, email: string, name: string, on: boolean) {

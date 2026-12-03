@@ -10,7 +10,7 @@ type Group = { title?: string; items: Item[] };
 
 const SELLER_NAV: Group[] = [
   { items: [{ href: '/seller', label: 'Dashboard' }] },
-  { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/team', label: 'Team logins' }] },
+  { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/security', label: 'Your sign-in' }, { href: '/seller/team', label: 'Team logins' }] },
   { title: 'Products', items: [{ href: '/seller/products', label: 'My products' }, { href: '/seller/promotions', label: 'Promotions' }, { href: '/seller/import', label: 'Import / export' }] },
   { title: 'Orders & stock', items: [{ href: '/seller/orders', label: 'My orders' }, { href: '/seller/stock', label: 'My stock' }] },
   { title: 'Money', items: [{ href: '/seller/earnings', label: 'Earnings & payouts' }, { href: '/seller/commission', label: 'Commission per order' }, { href: '/seller/reports', label: 'Sales report' }] },
@@ -54,7 +54,10 @@ const ADMIN_NAV: Group[] = [
   ] },
   { title: 'Reports', items: [{ href: '/admin/reports', label: 'Sales reports', perm: 'reports.view' }, { href: '/admin/discrepancies', label: 'Discrepancies', perm: 'reports.view' }] },
   { title: 'Settings', items: [{ href: '/admin/packages', label: 'Packages', perm: 'packages.manage' }, { href: '/admin/bank', label: 'Bank details', perm: 'bank.manage' }] },
-  { title: 'Staff', items: [{ href: '/admin/staff', label: 'Staff', perm: 'staff.manage' }, { href: '/admin/roles', label: 'Roles & permissions', perm: 'roles.manage' }] },
+  { title: 'Staff', items: [
+    { href: '/admin/staff', label: 'Staff', perm: 'staff.manage' }, { href: '/admin/roles', label: 'Roles & permissions', perm: 'roles.manage' },
+    { href: '/admin/audit', label: 'Audit log', perm: 'audit.view' }, { href: '/admin/security', label: 'Your sign-in' },
+  ] },
 ];
 
 /** Sidebar + top bar. Sends people to the login page, or to their own area, when they should not be here. */

@@ -1,23 +1,25 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsSafeLink, IsStrongPassword } from '../../common/validators';
 
 export class RegisterDto {
   @IsString() @MinLength(2) @MaxLength(120) name: string;
   @IsEmail() email: string;
-  @IsString() @MinLength(10) @MaxLength(100) password: string;
+  @IsStrongPassword() password: string;
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
   @IsOptional() @IsBoolean() marketingOptIn?: boolean;
 }
-export class LoginDto { @IsEmail() email: string; @IsString() @MaxLength(100) password: string; }
-export class RefreshDto { @IsString() refreshToken: string; }
+export class LoginDto { @IsEmail() email: string; @IsString() @MaxLength(200) password: string; }
+/** The browser sends the token in a cookie it cannot read, so this field is optional. */
+export class RefreshDto { @IsOptional() @IsString() @MaxLength(4000) refreshToken?: string; }
 export class UpdateMeDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) name?: string;
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
   @IsOptional() @IsBoolean() marketingOptIn?: boolean;
 }
 export class ChangePasswordDto {
-  @IsString() @MaxLength(100) current: string;
-  @IsString() @MinLength(10) @MaxLength(100) password: string;
+  @IsString() @MaxLength(200) current: string;
+  @IsStrongPassword('__none__') password: string;
 }
 export class AddressDto {
   @IsString() @MinLength(2) @MaxLength(120) recipient: string;

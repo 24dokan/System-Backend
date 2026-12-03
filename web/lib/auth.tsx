@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { api, getTokens, setTokens } from './api';
+import { api, logout as endSession, mightBeSignedIn, setTokens } from './api';
 
 export type User = {
   id: string; role: 'ADMIN' | 'SELLER' | 'WAREHOUSE_STAFF'; sellerId: string | null;
@@ -12,7 +12,8 @@ type Ctx = {
   user: User | null; loading: boolean;
   /** True when the logged-in administrator may do this (super admins may do everything). */
   can: (permission: string) => boolean;
-  login: (email: string, password: string) => Promise<User>;
+  /** Throws an ApiError with twoFactorRequired when the account needs a code from an authenticator app. */
+  login: (email: string, password: string, code?: string, recoveryCode?: string) => Promise<User>;
   registerSeller: (brandName: string, email: string, password: string) => Promise<User>;
   logout: () => void;
 };
@@ -24,7 +25,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const loadMe = useCallback(async () => {
-    if (!getTokens()) { setUser(null); return null; }
+    // A reload has no access token in memory, but the sign-in cookie may still be good, so ask.
+    if (!mightBeSignedIn()) { setUser(null); return null; }
     try { const me = await api<User>('/api/auth/me'); setUser(me); return me; }
     catch { setUser(null); return null; }
   }, []);
@@ -35,10 +37,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     user, loading,
     can: (permission) => !!user && (user.superAdmin === true || (user.permissions ?? []).includes(permission)),
-    login: async (email, password) => finish(await api('/api/auth/login', { body: { email, password } })),
+    login: async (email, password, code, recoveryCode) =>
+      finish(await api('/api/auth/login', { body: { email, password, ...(code ? { code } : {}), ...(recoveryCode ? { recoveryCode } : {}) } })),
     registerSeller: async (brandName, email, password) =>
       finish(await api('/api/auth/register-seller', { body: { brandName, email, password } })),
-    logout: () => { setTokens(null); setUser(null); window.location.href = '/login'; },
+    logout: () => {
+      // Ends every session of this person on the server, not only this browser.
+      endSession().finally(() => { setUser(null); window.location.href = '/login'; });
+    },
   };
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

@@ -1,16 +1,41 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Length, MaxLength, MinLength } from 'class-validator';
+import { IsStrongPassword } from '../../common/validators';
 
 export class RegisterSellerDto {
   @IsString() @MinLength(2) @MaxLength(100) brandName: string;
   @IsEmail() email: string;
-  @IsString() @MinLength(10) @MaxLength(128) password: string;
+  @IsStrongPassword() password: string;
 }
 
 export class LoginDto {
   @IsEmail() email: string;
-  @IsString() password: string;
+  @IsString() @MaxLength(200) password: string;
+  /** The six digit code from the authenticator app, when the account has two-step login switched on. */
+  @IsOptional() @IsString() @Length(6, 6) code?: string;
+  /** A printed recovery code, for a lost phone. Used instead of `code`. */
+  @IsOptional() @IsString() @MaxLength(20) recoveryCode?: string;
 }
 
 export class RefreshDto {
-  @IsString() refreshToken: string;
+  /** Left out by the browser, which sends the token in a cookie the page cannot read. Other clients may still send it here. */
+  @IsOptional() @IsString() @MaxLength(4000) refreshToken?: string;
+}
+
+export class ChangeOwnPasswordDto {
+  @IsString() @MaxLength(200) current: string;
+  @IsStrongPassword('__none__') password: string;
+}
+
+export class StartTwoFactorDto {
+  /** The current password, so a borrowed screen cannot switch two-step login on or off. */
+  @IsString() @MaxLength(200) password: string;
+}
+
+export class ConfirmTwoFactorDto {
+  @IsString() @Length(6, 6) code: string;
+}
+
+export class StopTwoFactorDto {
+  @IsString() @MaxLength(200) password: string;
+  @IsString() @Length(6, 6) code: string;
 }

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { isExternal, safeHref } from '@/lib/safe-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Grid, Pic, ProductCard } from '@/components/store';
@@ -15,7 +16,7 @@ function Heading({ title, href, preview, off }: { title?: string | null; href?: 
   return (
     <div className="mb-3 flex items-baseline justify-between">
       <h2 className="text-lg font-semibold text-slate-900">{title}{preview && off && tag('Hidden on the shop')}</h2>
-      {href && <Link href={href} className="text-sm">See all</Link>}
+      {safeHref(href) && <Link href={safeHref(href)!} className="text-sm">See all</Link>}
     </div>
   );
 }
@@ -29,9 +30,14 @@ function BannerCard({ b, preview }: { b: any; preview?: boolean }) {
       {preview && b.live === false && <span className="absolute right-2 top-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Not live now</span>}
     </div>
   );
-  if (!b.linkUrl || preview) return body;
+  // Anything that is not a plain page link or an http(s) address is drawn as a picture with no link
+  // at all, so a "javascript:" link saved by someone with access to the banners cannot run here.
+  const href = preview ? null : safeHref(b.linkUrl);
+  if (!href) return body;
   const click = () => { storeApi(`banners/${b.id}/click`, { method: 'POST', body: {} }).catch(() => {}); };
-  return /^https?:/.test(b.linkUrl) ? <a href={b.linkUrl} onClick={click} className="block text-white">{body}</a> : <Link href={b.linkUrl} onClick={click} className="block text-white">{body}</Link>;
+  return isExternal(href)
+    ? <a href={href} onClick={click} rel="noopener noreferrer nofollow" className="block text-white">{body}</a>
+    : <Link href={href} onClick={click} className="block text-white">{body}</Link>;
 }
 
 function Banners({ block, preview }: { block: any; preview?: boolean }) {
@@ -117,7 +123,12 @@ export function WidgetFrame({ w }: { w: { html: string; css: string; js: string;
       const reply = (x: object) => ref.current?.contentWindow?.postMessage({ t: 'res', id: m.id, ...x }, '*');
       if (m.t === 'get') {
         if (typeof m.path !== 'string' || m.path.includes('..') || !WIDGET_GET.test(m.path)) return reply({ ok: false, error: 'This address cannot be read from a widget' });
-        try { const r = await fetch(m.path); reply(r.ok ? { ok: true, data: await r.json() } : { ok: false, error: `Request failed (${r.status})` }); } catch { reply({ ok: false, error: 'Network error' }); }
+        // credentials: 'omit' is the part that matters: even if the address check above were ever got
+        // round, the request carries no login, so a widget can only ever read what a passer-by can.
+        try {
+          const r = await fetch(m.path, { credentials: 'omit' });
+          reply(r.ok ? { ok: true, data: await r.json() } : { ok: false, error: `Request failed (${r.status})` });
+        } catch { reply({ ok: false, error: 'Network error' }); }
       } else if (m.t === 'go' && typeof m.path === 'string' && /^\/[^/\\]/.test(m.path)) router.push(m.path);
       else if (m.t === 'resize') { const n = Number(m.h); if (Number.isFinite(n)) setH(Math.max(40, Math.min(1600, Math.round(n)))); }
     };

@@ -25,8 +25,23 @@ export default function Login() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  /** Set once the server says this account needs a code from an authenticator app. */
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
+  const [useRecovery, setUseRecovery] = useState(false);
   const go = async (fn: () => Promise<any>) => { const u = await run(fn); if (u) router.replace(u.role === 'ADMIN' ? '/admin' : u.role === 'SELLER' ? '/seller' : '/'); };
   const asAdmin = () => go(() => login(ADMIN.email, ADMIN.password));
+
+  /** Signs in, and switches to the second step when the account asks for a code. */
+  const signIn = () =>
+    go(async () => {
+      try {
+        return await login(email.trim(), password, useRecovery ? undefined : code.trim() || undefined, useRecovery ? code.trim() : undefined);
+      } catch (e: any) {
+        if (e?.twoFactorRequired) { setNeedsCode(true); return null; }
+        throw e;
+      }
+    });
   const asSeller = () => go(async () => {
     try { return await login(SELLER.email, SELLER.password); }
     catch (e: any) {
@@ -41,11 +56,27 @@ export default function Login() {
         <button className="btn-primary w-full" disabled={busy} onClick={asAdmin}>{busy ? 'Opening…' : 'Open the back office (Administrator)'}</button>
         <button className="btn-secondary w-full" disabled={busy} onClick={asSeller}>{busy ? 'Opening…' : 'Open the seller portal (Demo Seller)'}</button>
       </div>
-      <form className="mt-6 space-y-3 border-t border-slate-200 pt-5" onSubmit={(e) => { e.preventDefault(); go(() => login(email.trim(), password)); }}>
+      <form className="mt-6 space-y-3 border-t border-slate-200 pt-5" onSubmit={(e) => { e.preventDefault(); signIn(); }}>
         <div className="text-sm font-medium text-slate-700">Staff sign in</div>
         <input className="input" type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input className="input" type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button className="btn-secondary w-full" disabled={busy || !email || !password}>Sign in</button>
+        {needsCode && (
+          <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-3">
+            <div className="text-sm text-slate-700">
+              {useRecovery ? 'Type one of your printed recovery codes.' : 'Open your authenticator app and type the 6 digit code.'}
+            </div>
+            <input
+              className="input" inputMode={useRecovery ? 'text' : 'numeric'} autoComplete="one-time-code" autoFocus
+              placeholder={useRecovery ? 'ABCDE-FGHIJ' : '123456'} value={code} onChange={(e) => setCode(e.target.value)}
+            />
+            <button type="button" className="text-sm text-brand hover:underline" onClick={() => { setUseRecovery(!useRecovery); setCode(''); }}>
+              {useRecovery ? 'Use the app code instead' : 'I do not have my phone'}
+            </button>
+          </div>
+        )}
+        <button className="btn-secondary w-full" disabled={busy || !email || !password || (needsCode && !code.trim())}>
+          {needsCode ? 'Check code and sign in' : 'Sign in'}
+        </button>
       </form>
     </AuthPage>
   );

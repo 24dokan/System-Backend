@@ -1,8 +1,53 @@
 /** The browser talks only to this app. /api/* is forwarded to the backend, so no CORS setup is needed. */
 const API_URL = process.env.API_URL || 'http://127.0.0.1:3000';
+const production = process.env.NODE_ENV === 'production';
+
+/**
+ * Response headers for the pages.
+ *
+ * A note on script-src: there is no strict script policy here, and that is deliberate rather than an
+ * oversight. Next.js draws its pages with inline scripts, and the website builder runs each custom
+ * widget from an inline script inside a sandboxed frame, so a strict policy would need a nonce
+ * threaded through both. Instead the things that actually carry risk are closed off: frames cannot
+ * embed these pages, plugins are blocked, forms can only post back to this site, and a <base> tag
+ * cannot be used to move every relative link somewhere else.
+ *
+ * The widget frames stay safe by a different route: they are served with sandbox="allow-scripts"
+ * and no allow-same-origin, so widget code runs in its own origin and cannot read this page, its
+ * cookies or the shopper's login.
+ */
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+  { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+  {
+    key: 'Content-Security-Policy',
+    value: [
+      "default-src 'self'",
+      "img-src 'self' data: blob: https:",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "connect-src 'self'",
+      // Widgets run in sandboxed frames made by this page, which count as the same origin here.
+      "frame-src 'self'",
+      "frame-ancestors 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join('; '),
+  },
+  ...(production ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }] : []),
+];
 
 export default {
   reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_URL}/api/:path*` }];
   },

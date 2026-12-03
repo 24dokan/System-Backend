@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
@@ -31,10 +31,15 @@ import { MarketingModule } from './marketing/marketing.module';
 import { AffiliatesModule } from './affiliates/affiliates.module';
 import { StorefrontModule } from './storefront/storefront.module';
 import { WebsiteModule } from './website/website.module';
+import { AuditModule } from './audit/audit.module';
+import { AuditInterceptor } from './audit/audit.interceptor';
+import { ThrottleGuard } from './common/throttle';
+import { CommonModule } from './common/common.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    CommonModule,
     PrismaModule,
     PermissionsModule,
     HealthModule,
@@ -56,13 +61,17 @@ import { WebsiteModule } from './website/website.module';
     TranslationsModule,
     AccountingModule,
     DiscrepanciesModule,
-    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule, WebsiteModule,
+    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule, WebsiteModule, AuditModule,
   ],
   providers: [
-    // Order matters: authenticate first, then check roles, then check permissions.
+    // Order matters: authenticate first, then check roles, then check permissions, then count the request.
+    // Counting last means the limit is keyed on the person once we know who they are, not only their address.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: ThrottleGuard },
+    // Records every request that changes something.
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
 })
 export class AppModule {}

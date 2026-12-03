@@ -4,21 +4,40 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api';
 
-const TOKENS = 'dokan_ctokens';
 const GUEST_CART = 'dokan_cart';
 const REF = 'dokan_ref';
-type Tokens = { accessToken: string; refreshToken: string };
+/**
+ * Not a token: just a note that this browser may hold a sign-in cookie, so the shop knows whether
+ * it is worth asking for a new access token when the page loads.
+ */
+const SIGNED_IN = 'dokan_signedin';
+type Tokens = { accessToken: string; refreshToken?: string };
 export type Line = { skuId: string; qty: number };
 
 const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
+/**
+ * The access token is kept in memory only, and the long-lived sign-in sits in a cookie the page
+ * cannot read. So a cross-site scripting bug on the shop cannot walk off with a shopper's login.
+ * The cost is that a page reload asks for a fresh access token, which is one quick request.
+ */
+let accessToken: string | null = null;
+const maybeSignedIn = () => { try { return localStorage.getItem(SIGNED_IN) === '1'; } catch { return false; } };
+const noteSignedIn = (on: boolean) => { try { on ? localStorage.setItem(SIGNED_IN, '1') : localStorage.removeItem(SIGNED_IN); } catch {} };
+export const forgetShopperToken = () => { accessToken = null; noteSignedIn(false); };
+
 let refreshing: Promise<boolean> | null = null;
+/** Asks for a new access token. The refresh token travels as the cookie, so nothing is sent in the body. */
 async function refresh(): Promise<boolean> {
-  const t = read<Tokens | null>(TOKENS, null);
-  if (!t) return false;
-  refreshing ??= fetch('/api/store/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: t.refreshToken }) })
-    .then(async (r) => { if (!r.ok) return false; write(TOKENS, await r.json()); return true; })
+  refreshing ??= fetch('/api/store/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(async (r) => {
+      if (!r.ok) { forgetShopperToken(); return false; }
+      const t = (await r.json()) as Tokens;
+      accessToken = t.accessToken;
+      noteSignedIn(true);
+      return true;
+    })
     .catch(() => false).finally(() => { refreshing = null; });
   return refreshing;
 }
@@ -34,9 +53,11 @@ async function send(path: string, method: string, body: unknown, token?: string)
 /** Calls the shop API. Sends the shopper token when there is one, and refreshes it once if it has expired. */
 export async function storeApi<T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined ? 'POST' : 'GET');
-  let res = await send(`/api/store/${path}`, method, opts.body, read<Tokens | null>(TOKENS, null)?.accessToken);
-  if (res.status === 401 && read(TOKENS, null) && (await refresh())) res = await send(`/api/store/${path}`, method, opts.body, read<Tokens | null>(TOKENS, null)?.accessToken);
-  if (res.status === 401 && read(TOKENS, null) && !path.startsWith('auth/')) { write(TOKENS, null); window.dispatchEvent(new Event('dokan-logout')); }
+  // Never retry the sign-in routes: a 401 there is the real answer (wrong email or password).
+  const isAuthRoute = path.startsWith('auth/');
+  let res = await send(`/api/store/${path}`, method, opts.body, accessToken ?? undefined);
+  if (res.status === 401 && !isAuthRoute && (accessToken || maybeSignedIn()) && (await refresh())) res = await send(`/api/store/${path}`, method, opts.body, accessToken ?? undefined);
+  if (res.status === 401 && !isAuthRoute) { forgetShopperToken(); window.dispatchEvent(new Event('dokan-logout')); }
   if (!res.ok) {
     let msg = res.status >= 500 ? 'Something went wrong on our side. Please try again in a moment.' : `Request failed (${res.status})`;
     try { const j = await res.json(); msg = Array.isArray(j.message) ? j.message.join('. ') : j.message || msg; } catch {}
@@ -88,7 +109,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadMe = useCallback(async () => {
-    if (!read(TOKENS, null)) { setUser(null); return null; }
+    if (!accessToken && !maybeSignedIn()) { setUser(null); return null; }
     try { const me = await storeApi<Shopper>('me'); setUser(me); return me; } catch { setUser(null); return null; }
   }, []);
 
@@ -102,7 +123,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (!loading) loadCart(); }, [loading, user?.id, loadCart]);
 
   const afterAuth = async (t: Tokens) => {
-    write(TOKENS, t);
+    accessToken = t.accessToken;
+    noteSignedIn(true);
     userRef.current = { id: 'pending' } as any;
     const guest = read<Line[]>(GUEST_CART, []);
     if (guest.length) { try { await storeApi('cart/merge', { body: { items: guest } }); } catch {} write(GUEST_CART, null); }
@@ -110,7 +132,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   };
   const login = async (email: string, password: string) => { await afterAuth(await storeApi<Tokens>('auth/login', { body: { email, password } })); };
   const register = async (v: any) => { await afterAuth(await storeApi<Tokens>('auth/register', { body: v })); };
-  const logout = () => { write(TOKENS, null); setUser(null); setQuote(EMPTY); };
+  /** Tells the server to end every session of this shopper, then clears what this page holds. */
+  const logout = () => {
+    storeApi('auth/logout', { method: 'POST', body: {} }).catch(() => {});
+    forgetShopperToken();
+    setUser(null);
+    setQuote(EMPTY);
+  };
 
   const set = async (skuId: string, qty: number) => {
     if (userRef.current) { setQuote(await storeApi<Quote>('cart/items', { method: 'PUT', body: { skuId, qty } })); return; }

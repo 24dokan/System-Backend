@@ -238,3 +238,27 @@ The shop lives in the same Next.js app as the back office. Public pages are at t
 Categories are three levels deep: main category, sub-category, leaf category. Products are listed in leaf categories. The tree lives in `prisma/catalogue.ts` (Electronics, Women's Fashion, Men's Fashion, Beauty & Health, Baby & Toys, Sports & Outdoors) and the normal seed (`npx prisma db seed`) creates it; it is safe to run again. Admin can add, rename or switch off categories in Admin → Categories.
 
 `npm run seed:demo` also adds two demo-only mains (Food & Drink, Home & Living), 16 extra sellers, and 20 products in every leaf category (about 2,080 products, with variations, stock and a matching stock ledger). Product pictures are plain placeholder tiles.
+
+## Security
+
+A review in December 2026 found a set of weaknesses; this is what was put in place.
+
+**Signing in.** Staff, seller and shopper sign-in are all rate limited: 10 tries per email address and 20 per network address in 15 minutes (`src/common/attempt-limiter.ts`). Passwords must be at least 10 characters and are checked against the ones that get guessed first and against the person's own email address (`src/common/password.rules.ts`). Administrators and sellers can switch on two-step login, which is TOTP, the kind Google Authenticator shows; the code is written with Node's own crypto and checked against the RFC 4226 and RFC 6238 test vectors (`src/common/totp.ts`). Setting it up hands over eight printed recovery codes, stored as hashes, each usable once.
+
+**Sessions.** Every token carries the account's `tokenVersion`. Signing out, changing a password and turning two-step login on or off all raise it, so every refresh token issued earlier stops working. Access tokens are short-lived but would otherwise outlive a sign-out by up to 15 minutes, so the moment is also noted in `RevokedSessions` (`src/common/revoked-sessions.ts`) and the guard turns away older access tokens at once. That list is in memory, so after a restart, or behind more than one server, an access token can still live out its remaining minutes; `tokenVersion` is the part that always holds.
+
+**Where tokens live.** The refresh token is set as an httpOnly, SameSite=Strict cookie on the `/api` path, so a cross-site scripting bug cannot read it. The access token is kept in a variable in memory and never in `localStorage`. The only thing stored in the browser is a flag saying a sign-in cookie may exist, so a reload knows whether to ask for a new access token.
+
+**Links typed into the admin.** Banner and block links are checked on the way in (`src/common/safe-url.ts`) and again when the page draws them (`web/lib/safe-link.ts`). Only a path on this site or a full http(s) address is allowed; `javascript:` and the like are refused, including when written with tabs, control characters or odd capitals.
+
+**Uploads.** The first bytes of every uploaded file are checked against the type the browser declared (`src/media/image-sniff.ts`). A file that is not a JPEG, PNG, GIF or WebP is deleted and refused. Links that serve files are signed with their own key: `MEDIA_SIGNING_SECRET` if set, otherwise one worked out from `JWT_ACCESS_SECRET`, so file links never share a key with login tokens.
+
+**Headers and limits.** `src/common/security-headers.ts` sets a content security policy, `nosniff`, frame and referrer rules on every API response, and HSTS when the connection is HTTPS in production. The Next.js app sets its own in `web/next.config.mjs`; its script policy is deliberately permissive, because Next draws pages with inline scripts and the builder runs widgets from inline scripts, so the frame sandbox is what keeps widget code out of the page. Request bodies are capped at 256kb (`MAX_BODY_SIZE`). Every route is throttled, 600 requests a minute per caller by default and much tighter on the sign-in routes (`src/common/throttle.ts`).
+
+**Widgets.** A custom widget runs in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`, so its code sits in its own origin and cannot read the page, its cookies or the shopper's login. Its requests go out with `credentials: 'omit'`, so even if the address allow-list were got round, a widget can only read what a passer-by could.
+
+**The audit log.** Every request that changes something and comes from a logged-in person writes a row (`src/audit/`), with passwords, tokens and bank numbers removed from the body first. Admin → Audit log reads it, behind the `audit.view` permission. There is no route that edits or deletes a row.
+
+**Secrets.** The app checks `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` at startup: they must be set, at least 32 characters, different from each other and not the example values. In production a problem stops the server; elsewhere it prints a warning. The API reference at `/docs` is off in production unless `ENABLE_API_DOCS=true`. `npm run seed:demo` refuses to run with `NODE_ENV=production` unless `ALLOW_DEMO_SEED=true`, because it creates 25 accounts sharing one published password.
+
+**Known limits.** Rate limits and the sign-out list are per server and in memory; a shared store such as Redis would be needed for a hard guarantee across several servers. Registration still says when an email is already in use, which is a deliberate trade for a usable message, held back by the rate limit on that route.

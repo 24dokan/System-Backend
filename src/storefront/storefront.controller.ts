@@ -1,4 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Request, Response } from 'express';
+import { SHOP_REFRESH_COOKIE, appendCookie, clearRefreshCookie, readCookie, refreshCookie, ttlSeconds } from '../common/cookies';
+import { Throttle } from '../common/throttle';
 import { CurrentUser } from '../common/current-user.decorator';
 import { CustomerArea, Public } from '../common/roles.decorator';
 import { CartService } from './cart.service';
@@ -15,7 +19,13 @@ const uuid = () => new ParseUUIDPipe();
 /** Pages anyone can see: no login needed. */
 @Controller('store')
 export class StorefrontController {
-  constructor(private catalog: CatalogService, private pricing: PricingService, private auth: CustomerAuthService, private pages: PageRenderService) {}
+  constructor(
+    private catalog: CatalogService,
+    private pricing: PricingService,
+    private auth: CustomerAuthService,
+    private pages: PageRenderService,
+    private config: ConfigService,
+  ) {}
 
   @Public() @Get('home') home() { return this.catalog.home(); }
   /** A page built in the admin (the home page is "home"). Only published pages. */
@@ -33,20 +43,50 @@ export class StorefrontController {
   /** Prices a basket kept in the browser (a guest who has not logged in). */
   @Public() @Post('cart/quote') @HttpCode(200) quote(@Body() dto: QuoteDto) { return this.pricing.quote(dto.items); }
 
-  @Public() @Post('auth/register') register(@Body() dto: RegisterDto, @Ip() ip: string) { return this.auth.register(dto, ip); }
-  @Public() @Post('auth/login') @HttpCode(200) login(@Body() dto: LoginDto, @Ip() ip: string) { return this.auth.login(dto, ip); }
-  @Public() @Post('auth/refresh') @HttpCode(200) refresh(@Body() dto: RefreshDto) { return this.auth.refresh(dto.refreshToken); }
+  @Public() @Throttle(10, 15 * 60) @Post('auth/register')
+  async register(@Body() dto: RegisterDto, @Ip() ip: string, @Res({ passthrough: true }) res: Response) {
+    return this.handOver(res, await this.auth.register(dto, ip));
+  }
+
+  @Public() @Throttle(20, 15 * 60) @Post('auth/login') @HttpCode(200)
+  async login(@Body() dto: LoginDto, @Ip() ip: string, @Res({ passthrough: true }) res: Response) {
+    return this.handOver(res, await this.auth.login(dto, ip));
+  }
+
+  @Public() @Throttle(60, 15 * 60) @Post('auth/refresh') @HttpCode(200)
+  async refresh(@Body() dto: RefreshDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.handOver(res, await this.auth.refresh(readCookie(req, SHOP_REFRESH_COOKIE) ?? dto.refreshToken));
+  }
+
+  /**
+   * The refresh token goes into a cookie the page cannot read, so a cross-site scripting bug
+   * cannot walk off with a seven day login. The shop keeps the access token in memory only.
+   */
+  private handOver(res: Response, tokens: { accessToken: string; refreshToken: string }) {
+    appendCookie(res, refreshCookie(SHOP_REFRESH_COOKIE, tokens.refreshToken, {
+      secure: this.config.get('NODE_ENV') === 'production',
+      maxAgeSeconds: ttlSeconds(this.config.get('JWT_REFRESH_TTL'), 7 * 24 * 60 * 60),
+    }));
+    return tokens;
+  }
 }
 
 /** Routes for a logged-in shopper. Only shopper tokens are accepted here. */
 @CustomerArea()
 @Controller('store')
 export class ShopperController {
-  constructor(private auth: CustomerAuthService, private cart: CartService, private checkout: CheckoutService) {}
+  constructor(private auth: CustomerAuthService, private cart: CartService, private checkout: CheckoutService, private config: ConfigService) {}
 
   @Get('me') me(@CurrentUser() u: Shopper) { return this.auth.me(u.id); }
+
+  /** Signs this shopper out everywhere. The access token already handed out stops working within 15 minutes. */
+  @Post('auth/logout') @HttpCode(200)
+  logout(@CurrentUser() u: Shopper, @Res({ passthrough: true }) res: Response) {
+    appendCookie(res, clearRefreshCookie(SHOP_REFRESH_COOKIE, { secure: this.config.get('NODE_ENV') === 'production' }));
+    return this.auth.logout(u.id);
+  }
   @Patch('me') update(@CurrentUser() u: Shopper, @Body() dto: UpdateMeDto) { return this.auth.update(u.id, dto); }
-  @Post('me/password') @HttpCode(204) password(@CurrentUser() u: Shopper, @Body() dto: ChangePasswordDto) { return this.auth.changePassword(u.id, dto); }
+  @Throttle(10, 15 * 60) @Post('me/password') @HttpCode(204) password(@CurrentUser() u: Shopper, @Body() dto: ChangePasswordDto) { return this.auth.changePassword(u.id, dto); }
 
   @Post('addresses') addAddress(@CurrentUser() u: Shopper, @Body() dto: AddressDto) { return this.auth.addAddress(u.id, dto); }
   @Put('addresses/:id') updateAddress(@CurrentUser() u: Shopper, @Param('id', uuid()) id: string, @Body() dto: AddressDto) { return this.auth.updateAddress(u.id, id, dto); }

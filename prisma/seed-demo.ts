@@ -254,6 +254,10 @@ function valueCode(v: string) {
 }
 
 async function main() {
+  // 25 accounts that all share one printed password have no business on a live site.
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
+    throw new Error('Refusing to run the demo seed with NODE_ENV=production. It creates accounts with a shared, published password. Set ALLOW_DEMO_SEED=true only if you are certain this is not the live database.');
+  }
   if (await prisma.seller.findUnique({ where: { slug: 'nur-beauty' } })) {
     throw new Error('Demo data already exists. To start again run: npx prisma migrate reset (it also runs the normal seed), then npm run seed:demo');
   }

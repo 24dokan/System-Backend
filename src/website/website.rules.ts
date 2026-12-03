@@ -1,4 +1,5 @@
 // Rules for the website builder. Pure functions, no database, so they are easy to test.
+import { safeInternalPath } from '../common/safe-url';
 
 export const BLOCK_TYPES = ['BANNERS', 'PRODUCTS', 'CATEGORIES', 'STORES', 'TEXT', 'WIDGET'] as const;
 export type BlockKind = (typeof BLOCK_TYPES)[number];
@@ -48,7 +49,9 @@ export function cleanConfig(type: BlockKind, raw: unknown): Record<string, unkno
         out.productIds = ids(c.productIds, 24, 'products');
         if (!(out.productIds as string[]).length) fail('Choose at least one product');
       }
-      if (typeof c.seeAllUrl === 'string' && /^\/[^/]/.test(c.seeAllUrl.trim())) out.seeAllUrl = c.seeAllUrl.trim().slice(0, 200);
+      // Only a page on this site or a full http(s) address; "javascript:" and friends never get through.
+      const seeAll = safeInternalPath(c.seeAllUrl, 200);
+      if (seeAll) out.seeAllUrl = seeAll;
       return out;
     }
     case 'CATEGORIES':

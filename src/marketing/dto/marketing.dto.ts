@@ -1,6 +1,7 @@
 import { BannerPlacement, BookingStatus, CampaignChannel, CampaignStatus, FilterKind } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsEmail, IsEnum, IsHexColor, IsInt, IsISO8601, IsOptional, IsString, IsUUID, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsSafeLink } from '../../common/validators';
 import { PageQuery } from '../../common/paging';
 
 
@@ -9,7 +10,7 @@ export class BannerQuery { @IsOptional() @IsEnum(BannerPlacement) placement?: Ba
 export class BannerDto {
   @IsString() @MinLength(2) @MaxLength(120) title: string;
   @IsOptional() @IsString() @MaxLength(200) subtitle?: string;
-  @IsOptional() @IsString() @MaxLength(300) linkUrl?: string;
+  @IsOptional() @IsString() @MaxLength(300) @IsSafeLink(300) linkUrl?: string;
   @IsOptional() @IsUrl({ protocols: ['https', 'http'], require_protocol: true }) imageUrl?: string;
   @IsOptional() @IsHexColor() colour?: string;
   @IsOptional() @IsEnum(BannerPlacement) placement?: BannerPlacement;
@@ -21,7 +22,7 @@ export class BannerDto {
 export class UpdateBannerDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) title?: string;
   @IsOptional() @IsString() @MaxLength(200) subtitle?: string;
-  @IsOptional() @IsString() @MaxLength(300) linkUrl?: string;
+  @IsOptional() @IsString() @MaxLength(300) @IsSafeLink(300) linkUrl?: string;
   @IsOptional() @IsUrl({ protocols: ['https', 'http'], require_protocol: true }) imageUrl?: string | null;
   @IsOptional() @IsHexColor() colour?: string;
   @IsOptional() @IsEnum(BannerPlacement) placement?: BannerPlacement;

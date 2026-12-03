@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { AuthUser } from '../common/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadUrlDto } from './dto/media.dto';
+import { SNIFF_BYTES, uploadBytesProblem } from './image-sniff';
 import { ALLOWED, checkUpload } from './media.rules';
 import { StorageService } from './storage.service';
 
@@ -24,12 +25,26 @@ export class MediaService {
     return { id: media.id, uploadUrl: target.url, method: target.method, headers: target.headers, expiresInSeconds: 600 };
   }
 
-  /** Step 2: after uploading, the client confirms. We check the file really arrived at the declared size. */
+  /**
+   * Step 2: after uploading, the client confirms. We check the file really arrived at the declared size,
+   * and that its first bytes are a picture of the type the uploader said. The browser decides the type
+   * when it asks for the link, and anyone can write anything there, so the bytes are what we trust.
+   */
   async confirm(user: AuthUser, id: string) {
     const media = await this.getOwned(user, id);
     const size = await this.storage.objectSize(media.storageKey);
     if (size === null) throw new BadRequestException('File has not been uploaded yet');
     if (size !== media.sizeBytes) throw new BadRequestException('Uploaded file size does not match what was declared');
+    const head = await this.storage.readHead(media.storageKey, SNIFF_BYTES);
+    if (head) {
+      const problem = uploadBytesProblem(media.mimeType, head);
+      if (problem) {
+        // Not a picture, so it does not stay on the server waiting to be served to someone.
+        await this.storage.remove(media.storageKey).catch(() => undefined);
+        await this.prisma.media.delete({ where: { id } }).catch(() => undefined);
+        throw new BadRequestException(problem);
+      }
+    }
     return this.prisma.media.update({ where: { id }, data: { uploaded: true } });
   }
 
