@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { MAIN_CATEGORIES, ensureTree } from './catalogue';
 
 const prisma = new PrismaClient();
 
@@ -30,6 +31,11 @@ async function seedPackages() {
   }
   console.log('Packages ready');
 }
+// ---- marketplace categories (Admin can edit all of this afterwards) ----
+async function seedCategories() {
+  const ids = await ensureTree(prisma, MAIN_CATEGORIES);
+  console.log(`Categories ready (${Object.keys(ids).length})`);
+}
 // ---- starter option library (Admin can edit all of this afterwards) ----
 async function seedOptions() {
   const starter: Record<string, string[]> = {
@@ -52,6 +58,7 @@ async function seedOptions() {
 }
 main()
   .then(seedPackages)
+  .then(seedCategories)
   .then(seedOptions)
   .catch((e) => {
     console.error(e);

@@ -232,3 +232,9 @@ The shop lives in the same Next.js app as the back office. Public pages are at t
 **Dev kit.** `GET /api/website/devkit` returns the shop API reference, block settings and widget notes, shown at Admin > Website > Dev kit next to the Swagger page (`/docs`). The reference is hand-written in `src/website/devkit.ts` and must be updated when routes change. Any page's layout can be read, copied and (with `website.code`) replaced as JSON.
 
 **Store pages and campaigns.** Sellers set a banner picture, logo and about text in Store profile (`Seller.bannerMediaId`, `Seller.about`; pictures must be the seller's own uploads). `/stores` and `/stores/<slug>` show them. `/campaigns` lists campaigns that are Active and inside their dates; a campaign page shows its banner and the products on sale. The category bar in the header shows all top-level categories with sub-categories in a drop-down.
+
+## Category tree and demo catalogue
+
+Categories are three levels deep: main category, sub-category, leaf category. Products are listed in leaf categories. The tree lives in `prisma/catalogue.ts` (Electronics, Women's Fashion, Men's Fashion, Beauty & Health, Baby & Toys, Sports & Outdoors) and the normal seed (`npx prisma db seed`) creates it; it is safe to run again. Admin can add, rename or switch off categories in Admin → Categories.
+
+`npm run seed:demo` also adds two demo-only mains (Food & Drink, Home & Living), 16 extra sellers, and 20 products in every leaf category (about 2,080 products, with variations, stock and a matching stock ledger). Product pictures are plain placeholder tiles.

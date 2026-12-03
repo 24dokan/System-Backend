@@ -1,6 +1,6 @@
 /**
  * Full demo data for testing every screen:
- *   9 sellers in every account state, 16 categories, product features, option library requests,
+ *   25 sellers (9 in every account state, 16 that fill the catalogue), the full category tree (8 main categories, 104 leaf categories with 20 products each), product features, option library requests,
  *   about 40 products in every review state with pictures, 3 warehouses, 60 days of stock movements,
  *   orders from every channel in every state, returns in every state, promotions in every state,
  *   marketplace sync records, subscriptions and payments, staff with roles, exchange rates and translations.
@@ -19,6 +19,7 @@ import { dirname, resolve } from 'path';
 import { commissionOf, settlementTotals } from '../src/accounting/commission.rules';
 import { planAllocation } from '../src/inventory/stock.rules';
 import { initials, tilePng } from './demo-images';
+import { DEMO_EXTRA_MAINS, MAIN_CATEGORIES, VARIANTS, ensureTree } from './catalogue';
 
 const prisma = new PrismaClient();
 const DEMO_PASSWORD = 'Demo#2026';
@@ -86,6 +87,11 @@ async function move(skuId: string, warehouseId: string, location: string, type: 
     },
   });
   return u;
+}
+
+/** Inserts many rows at once, 1000 at a time. */
+async function bulk(model: string, rows: unknown[]) {
+  for (let i = 0; i < rows.length; i += 1000) await (prisma as any)[model].createMany({ data: rows.slice(i, i + 1000) });
 }
 
 // ---------- the catalogue ----------
@@ -198,14 +204,46 @@ const SELLERS: SellerSpec[] = [
   },
 ];
 
-const CATEGORIES: [string, number, [string, number][]][] = [
-  ['Beauty', 10, [['Skincare', 10], ['Makeup', 12], ['Hair care', 10]]],
-  ['Fashion', 12, [['Men Clothing', 12], ['Women Clothing', 12], ['Accessories', 15]]],
-  ['Food & Drink', 6, [['Beverages', 6], ['Snacks', 6]]],
-  ['Baby & Kids', 8, [['Baby care', 8], ['Toys', 9]]],
-  ['Electronics', 5, [['Phone accessories', 7], ['Audio', 5]]],
-  ['Home & Living', 9, [['Kitchen', 9], ['Decor', 10]]],
+/**
+ * The first demo sellers' products were written with short category names. Each name points at a leaf (or main) of the real tree.
+ * Names the tree does not have (Beverages, Snacks, Kitchen, Decor) live in the demo-only Food & Drink and Home & Living mains.
+ */
+/** Two extra sellers for every main category. They list the generated products (20 or more in every leaf category). */
+const CATALOGUE_SELLERS: [main: string, name: string, colour: string, person: [string, string], city: string, state: string][] = [
+  ['Electronics', 'Volt Avenue', '#1f6feb', ['Hariz', 'Lim'], 'Kuala Lumpur', 'Kuala Lumpur'],
+  ['Electronics', 'Circuit Corner', '#0b7285', ['Siva', 'Raj'], 'Cyberjaya', 'Selangor'],
+  ["Women's Fashion", 'Bunga Atelier', '#d6336c', ['Aisyah', 'Karim'], 'Shah Alam', 'Selangor'],
+  ["Women's Fashion", 'Pearl & Thread', '#9c36b5', ['Mei', 'Chan'], 'Ipoh', 'Perak'],
+  ["Men's Fashion", 'Kapten Menswear', '#364fc7', ['Farid', 'Hamzah'], 'Johor Bahru', 'Johor'],
+  ["Men's Fashion", 'Rustic Gent', '#5c3d2e', ['Kevin', 'Ong'], 'Georgetown', 'Penang'],
+  ['Beauty & Health', 'Glow Pharmacy', '#e8590c', ['Siti', 'Noor'], 'Petaling Jaya', 'Selangor'],
+  ['Beauty & Health', 'Herbal Hearth', '#2b8a3e', ['Grace', 'Teo'], 'Melaka', 'Melaka'],
+  ['Baby & Toys', 'Little Sprout', '#f08c00', ['Farah', 'Idris'], 'Subang Jaya', 'Selangor'],
+  ['Baby & Toys', 'Toy Tortoise', '#12b886', ['Daniel', 'Yap'], 'Seremban', 'Negeri Sembilan'],
+  ['Sports & Outdoors', 'Rimba Outfitters', '#2f9e44', ['Azlan', 'Mat'], 'Kuantan', 'Pahang'],
+  ['Sports & Outdoors', 'Pacer Sports', '#e03131', ['Jason', 'Koh'], 'Kota Kinabalu', 'Sabah'],
+  ['Food & Drink', 'Kedai Kopi Mak', '#8d6e63', ['Mak', 'Cik'], 'Alor Setar', 'Kedah'],
+  ['Food & Drink', 'Snack Station', '#fd7e14', ['Ravi', 'Nair'], 'Klang', 'Selangor'],
+  ['Home & Living', 'Teduh Home', '#868e96', ['Nadia', 'Rosli'], 'Putrajaya', 'Putrajaya'],
+  ['Home & Living', 'Anyam Living', '#a9814a', ['Lina', 'Foo'], 'Kuching', 'Sarawak'],
 ];
+const CATALOGUE_SELLER_KEYS = CATALOGUE_SELLERS.map((_, i) => `CS${String(i + 1).padStart(2, '0')}`);
+CATALOGUE_SELLERS.forEach(([, name, colour, person, city, state], i) => {
+  const slug = slugify(name);
+  SELLERS.push({
+    key: CATALOGUE_SELLER_KEYS[i], name, slug, email: `${slug}@example.com`, colour, pkg: 'Platinum', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
+    person, legal: `${name} (Demo)`, city, state, postcode: String(10000 + i * 3711).slice(0, 5), address: `${i + 1} Jalan Contoh`, bank: 'Demo Bank Berhad', products: [],
+  });
+});
+
+const ALIASES: Record<string, string> = {
+  'Skincare': "Beauty & Health/Beauty/Skin Care", 'Makeup': 'Beauty & Health/Beauty/Makeup', 'Hair care': 'Beauty & Health/Beauty/Personal Care',
+  'Men Clothing': "Men's Fashion/Men Clothing/Shirts", 'Women Clothing': "Women's Fashion/Clothing/Dresses", 'Accessories': "Women's Fashion/Girls Fashion/Accessories",
+  'Baby care': 'Baby & Toys/Baby & Toddler/Health & Safety', 'Toys': 'Baby & Toys/Toys & Games/Learning & Education',
+  'Phone accessories': 'Electronics/Mobiles & Tablets/Accessories & Supplies', 'Audio': 'Electronics/TV , A/V , Gaming & Wearables/Audio',
+  'Beverages': 'Food & Drink/Food & Drink/Beverages', 'Snacks': 'Food & Drink/Food & Drink/Snacks', 'Kitchen': 'Home & Living/Home & Living/Kitchen', 'Decor': 'Home & Living/Home & Living/Decor',
+  'Beauty': 'Beauty & Health', 'Fashion': "Women's Fashion", 'Food & Drink': 'Food & Drink', 'Baby & Kids': 'Baby & Toys', 'Electronics': 'Electronics', 'Home & Living': 'Home & Living',
+};
 
 /** Short code for an option value: "30ml" -> 30ML, "6 bottles" -> 6BOT, "Ruby Red" -> RR, "M" -> M. */
 function valueCode(v: string) {
@@ -247,16 +285,15 @@ async function main() {
   const workers = [admin.id, hafiz.id, hafiz.id, aiman.id];
 
   // ---------- categories ----------
-  const categories: Record<string, string> = {};
-  for (const [parentName, parentRate, children] of CATEGORIES) {
-    const parent = (await prisma.category.findFirst({ where: { name: parentName, parentId: null } })) ?? await prisma.category.create({ data: { name: parentName, commissionPercent: parentRate } });
-    categories[parentName] = parent.id;
-    for (const [name, rate] of children) {
-      const c = (await prisma.category.findFirst({ where: { name, parentId: parent.id } })) ?? await prisma.category.create({ data: { name, parentId: parent.id, commissionPercent: rate } });
-      categories[name] = c.id;
-    }
+  const tree = await ensureTree(prisma, [...MAIN_CATEGORIES, ...DEMO_EXTRA_MAINS]);
+  const categories: Record<string, string> = { ...tree };
+  const mainRate = new Map<string, number>([...MAIN_CATEGORIES, ...DEMO_EXTRA_MAINS].map((m) => [m.name, m.commission]));
+  const rateOf: Record<string, number> = {};
+  for (const [alias, path] of Object.entries(ALIASES)) {
+    if (!tree[path]) throw new Error(`Demo category "${path}" is missing from prisma/catalogue.ts`);
+    categories[alias] = tree[path];
+    rateOf[alias] = mainRate.get(path.split('/')[0])!;
   }
-  const rateOf: Record<string, number> = Object.fromEntries(CATEGORIES.flatMap(([parent, rate, kids]) => [[parent, rate], ...kids.map(([n, r]) => [n, r])]));
   await prisma.category.create({ data: { name: 'Seasonal (Hari Raya)', parentId: categories['Food & Drink'], commissionPercent: 5, isActive: false } });
 
   // ---------- product features (extra fields) ----------
@@ -994,6 +1031,75 @@ async function main() {
   for (const [i, [type, title, config]] of offerBlocks.entries()) await prisma.siteBlock.create({ data: { pageId: offers.id, type: type as any, title, position: i, config: config as any } });
   await prisma.sitePage.create({ data: { slug: 'new-year-teaser', title: 'New year teaser (draft)', status: 'DRAFT' } });
 
+  // ---------- the rest of the catalogue: at least 20 products in every leaf category ----------
+  const PER_LEAF = 20;
+  const COUNTRIES = ['Malaysia', 'China', 'Japan', 'Korea', 'Vietnam', 'Thailand'];
+  const catalogueUsers: Record<string, string> = {};
+  const covers = new Map<string, string>();
+  const libraryDone = new Set<string>();
+  const rows = { product: [] as any[], media: [] as any[], feature: [] as any[], option: [] as any[], optionValue: [] as any[], sku: [] as any[], skuValue: [] as any[], event: [] as any[], level: [] as any[], movement: [] as any[], promo: [] as any[] };
+  let made = 0;
+  const leafCounts: Record<string, number> = {};
+  for (const main of [...MAIN_CATEGORIES, ...DEMO_EXTRA_MAINS]) {
+    const keys = CATALOGUE_SELLERS.flatMap(([m], i) => (m === main.name ? [CATALOGUE_SELLER_KEYS[i]] : []));
+    for (const [subName, leaves] of main.subs) {
+      for (const [leafName, low, high, variant, bases] of leaves) {
+        const categoryId = tree[`${main.name}/${subName}/${leafName}`];
+        for (let i = 0; i < PER_LEAF; i++) {
+          const key = keys[i % keys.length];
+          const sellerSpec = SELLERS.find((x) => x.key === key)!;
+          const sellerId = sellerIds[key];
+          if (!catalogueUsers[key]) catalogueUsers[key] = (await prisma.user.findFirstOrThrow({ where: { sellerId } })).id;
+          const base = bases[i % bases.length];
+          const mod = main.mods[Math.floor(i / bases.length) % main.mods.length];
+          const name = `${mod} ${base}`;
+          made++;
+          const id = randomUUID();
+          const created = ago(between(5, 45));
+          const cover = covers.get(`${sellerId}|${base}`) ?? (await picture(sellerId, initials(base), sellerSpec.colour)).id;
+          covers.set(`${sellerId}|${base}`, cover);
+          rows.product.push({
+            id, sellerId, categoryId, name, description: `${name} from ${sellerSpec.name}. A demo listing in ${leafName}, made up for testing.`, status: 'APPROVED', receivable: true, createdAt: created,
+            seoSlug: `${slugify(name)}-${slugify(leafName)}-${made}`, metaTitle: `${name} | ${sellerSpec.name}`, metaDescription: `Buy ${name} from ${sellerSpec.name} on 24Dokan.`, shareImageMediaId: cover,
+          });
+          rows.media.push({ productId: id, mediaId: cover, position: 0 });
+          rows.feature.push({ productId: id, featureId: featureIds['Brand'], value: mod }, { productId: id, featureId: featureIds['Country of origin'], value: COUNTRIES[(made * 7) % COUNTRIES.length] });
+          rows.event.push({ productId: id, action: 'SUBMIT', actorId: catalogueUsers[key], createdAt: created }, { productId: id, action: 'APPROVE', actorId: admin.id, createdAt: ago(between(1, 4)) });
+
+          const spec = variant === 'none' ? null : VARIANTS[variant];
+          const baseRM = Math.round(low + (high - low) * ((i * 37 + leafName.length * 11) % 100) / 100);
+          const valueIds: string[] = [];
+          if (spec) {
+            for (const v of spec.values) if (!libraryDone.has(`${spec.option}|${v}`)) { libraryDone.add(`${spec.option}|${v}`); await libraryValue(spec.option, v); }
+            const optionId = randomUUID();
+            rows.option.push({ id: optionId, productId: id, name: spec.option, position: 0 });
+            for (const [j, v] of spec.values.entries()) { const vid = randomUUID(); valueIds.push(vid); rows.optionValue.push({ id: vid, optionId, value: v, position: j }); }
+          }
+          const values = spec ? spec.values : [null];
+          const letter = String.fromCharCode(65 + Object.keys(sellerIds).indexOf(key));
+          for (const [j, v] of values.entries()) {
+            const skuId = randomUUID();
+            const code = `G${String(made).padStart(5, '0')}${v ? `-${valueCode(v)}` : ''}`;
+            const priceMinor = Math.max(100, (baseRM + (spec ? spec.step * j : 0)) * 100 - 10);
+            const qty = between(6, 80);
+            rows.sku.push({ id: skuId, productId: id, code, priceMinor, lowStockLevel: 5, createdAt: created });
+            if (v) rows.skuValue.push({ skuId, optionValueId: valueIds[j] });
+            const location = `${letter}-${String(100 + (made % 60)).padStart(3, '0')}`;
+            rows.level.push({ skuId, warehouseId: kl.id, location, onHand: qty });
+            rows.movement.push({ skuId, warehouseId: kl.id, location, type: 'RECEIVED', onHandDelta: qty, onHandAfter: qty, refLabel: 'IN-DEMO', note: 'Opening stock', userId: admin.id, createdAt: ago(between(20, 50)) });
+          }
+          if (made % 7 === 0) rows.promo.push({ sellerId, productId: id, name: 'Year-end sale', type: 'PERCENT', value: 10 + (made % 3) * 5, startsAt: ago(5), endsAt: ahead(20), status: 'APPROVED', decidedById: admin.id, decidedAt: ago(5), createdAt: ago(6) });
+          leafCounts[`${main.name}/${subName}/${leafName}`] = (leafCounts[`${main.name}/${subName}/${leafName}`] ?? 0) + 1;
+        }
+      }
+    }
+  }
+  await bulk('product', rows.product); await bulk('productMedia', rows.media); await bulk('productFeature', rows.feature);
+  await bulk('productOption', rows.option); await bulk('productOptionValue', rows.optionValue);
+  await bulk('sku', rows.sku); await bulk('skuOptionValue', rows.skuValue); await bulk('approvalEvent', rows.event);
+  await bulk('stockLevel', rows.level); await bulk('stockMovement', rows.movement); await bulk('promotion', rows.promo);
+  console.log(`Catalogue filled: ${made} products in ${Object.keys(leafCounts).length} leaf categories (${PER_LEAF} each), ${rows.sku.length} variations`);
+
   // ---------- counters so new numbers carry on ----------
   const counter = (name: string, value: number) => prisma.counter.upsert({ where: { name }, update: { value }, create: { name, value } });
   await counter('order', orderNo); await counter('inbound', inboundNo); await counter('return', returnNo); await counter('settlement', settlementNo); await counter('adbooking', adNo);
@@ -1001,7 +1107,7 @@ async function main() {
   // ---------- summary ----------
   const byStatus = await prisma.order.groupBy({ by: ['status'], _count: true });
   const returnsByStatus = await prisma.returnRecord.groupBy({ by: ['status'], _count: true });
-  console.log(`Demo data ready: ${SELLERS.length} sellers, ${Object.keys(productIds).length} products, ${skus.length} variations, ${inboundNo} deliveries.`);
+  console.log(`Demo data ready: ${SELLERS.length} sellers, ${Object.keys(productIds).length + made} products, ${skus.length} variations, ${inboundNo} deliveries.`);
   console.log(`Orders #10001-#${orderNo}: ${byStatus.map((s) => `${s.status} ${s._count}`).join(', ')}`);
   console.log(`Returns: ${returnsByStatus.map((s) => `${s.status} ${s._count}`).join(', ')}`);
   console.log(`Logins, password ${DEMO_PASSWORD}:`);
