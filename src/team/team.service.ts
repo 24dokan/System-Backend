@@ -38,7 +38,8 @@ export class TeamService {
   /** For administrators looking at a seller. */
   async forSeller(sellerId: string) {
     if (!(await this.prisma.seller.findUnique({ where: { id: sellerId }, select: { id: true } }))) throw new NotFoundException('Seller not found');
-    return this.members(sellerId);
+    const members = await this.members(sellerId);
+    return { canManage: false, max: MAX_TEAM, members: members.map((m) => ({ ...m, isYou: false })) };
   }
 
   async create(user: AuthUser, dto: CreateMemberDto) {
