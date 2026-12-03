@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 :root {
-  /* Brand colour as "R G B". Replace with 24Dokan's colours. */
-  --brand: 11 132 198;
-  --brand-dark: 8 105 160;
-  --brand-soft: 219 238 250;
+  /* Tomato theme. Brand colour as "R G B". Deep enough that white text on it passes contrast (about 6:1). */
+  --brand: 200 48 32;
+  --brand-dark: 150 32 20;
+  --brand-soft: 253 233 227;
 }
 
-body { @apply bg-[#f1f3f5] text-slate-700 antialiased; font-family: 'Open Sans', 'Segoe UI', system-ui, -apple-system, sans-serif; }
+body { @apply bg-[#faf3f0] text-slate-800 antialiased; font-family: 'Open Sans', 'Segoe UI', system-ui, -apple-system, sans-serif; }
 a { @apply text-brand; }
 
 @layer components {

@@ -64,7 +64,7 @@ export default function OrderDetail() {
           {d.paymentMethod && <Card title="Payment"><div className="space-y-1 text-sm">
             <div className="font-medium">{d.paymentMethod === 'COD' ? 'Cash on delivery' : 'Bank transfer'}</div>
             {d.paymentMethod === 'BANK_TRANSFER' && (d.paidAt ? <div className="text-green-700">Received {date(d.paidAt)}{d.paymentRef ? ` · ref ${d.paymentRef}` : ''}</div> : <div className="text-amber-700">Waiting for the transfer</div>)}
-            {d.customer && <div className="text-slate-500">Account: <Link className="text-blue-600 hover:underline" href={`/admin/customers/${d.customer.id}`}>{d.customer.email}</Link></div>}
+            {d.customer && <div className="text-slate-500">Account: <Link className="text-brand hover:underline" href={`/admin/customers/${d.customer.id}`}>{d.customer.email}</Link></div>}
             {manage && d.paymentMethod === 'BANK_TRANSFER' && !d.paidAt && d.status !== 'CANCELLED' && <button className="btn-primary btn-sm mt-2" onClick={() => setPaying(true)}>Mark as paid</button>}
           </div></Card>}
           <Card title="History"><ol className="space-y-3 text-sm">{d.events.map((e: any) => <li key={e.id}><div className="font-medium">{EVENT[e.action] ?? e.action}</div><div className="text-xs text-slate-500">{date(e.createdAt)} by {e.by}{e.note ? `: ${e.note}` : ''}</div></li>)}</ol></Card>
