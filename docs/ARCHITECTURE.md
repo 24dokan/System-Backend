@@ -218,3 +218,17 @@ The shop lives in the same Next.js app as the back office. Public pages are at t
 **Basket.** Guests keep the basket in the browser (`dokan_cart`); it is priced by `store/cart/quote`. After login it is merged into the saved basket (`Cart`/`CartItem`), whose `updatedAt` is what the marketing "abandoned baskets" screen measures.
 
 **Known limits.** No online payment gateway. No emails are sent (no order confirmation, no password reset, no email verification). Product price filtering and stock filtering run in the application on up to 3000 candidate products, which is fine for a launch catalogue but should move into SQL for a large one. Page titles are set in the browser, so search engines may not see them until server rendering is added.
+
+## Website builder and dev kit
+
+**Pages.** The shop's pages are rows in `SitePage`; each holds ordered `SiteBlock`s. The home page has slug `home` (created with default blocks the first time it is needed, and cannot be deleted or unpublished). Other pages are served at `/pages/<slug>`; their addresses cannot collide with the shop's own (`website.rules.ts` lists the reserved ones). New pages are drafts until published.
+
+**Blocks.** `BANNERS` (a placement or hand-picked banners, as slider or tiles), `PRODUCTS` (newest, on sale, best sellers of the last 30 days, a category, one store, or hand-picked products in a chosen order), `CATEGORIES`, `STORES`, `TEXT` (plain text only) and `WIDGET`. Each block's settings are checked and trimmed by `cleanConfig` on every save and on JSON import, so the shop never has to trust what is stored. Product lists and banners are resolved fresh on every visit (`PageRenderService`), so a banner's dates, stock and promotions always apply; one broken block shows nothing instead of breaking the page.
+
+**Admin.** Website > Pages (reorder by drag or arrows, hide/show, edit, live preview, SEO title and description, publish), Widgets, Shop preview (banners, campaigns and store pages as shoppers see them, including ones not live yet, flagged) and Dev kit. Permissions: `website.view`, `website.manage` (pages and blocks), `website.code` (widgets and replacing a page layout from JSON).
+
+**Widgets and the sandbox.** A widget is HTML, CSS and JavaScript stored in `SiteWidget`. It runs in an `<iframe sandbox="allow-scripts">` with no `allow-same-origin`: it cannot read the shop page, cookies, or the shopper's login token. A small `window.dokan` helper lets it ask the parent page for public read-only data (`dokan.get`, limited to `/api/store/{pages,categories,products,filters,sellers,campaigns,media}`), navigate inside the shop (`dokan.go`) and resize itself (`dokan.resize`).
+
+**Dev kit.** `GET /api/website/devkit` returns the shop API reference, block settings and widget notes, shown at Admin > Website > Dev kit next to the Swagger page (`/docs`). The reference is hand-written in `src/website/devkit.ts` and must be updated when routes change. Any page's layout can be read, copied and (with `website.code`) replaced as JSON.
+
+**Store pages and campaigns.** Sellers set a banner picture, logo and about text in Store profile (`Seller.bannerMediaId`, `Seller.about`; pictures must be the seller's own uploads). `/stores` and `/stores/<slug>` show them. `/campaigns` lists campaigns that are Active and inside their dates; a campaign page shows its banner and the products on sale. The category bar in the header shows all top-level categories with sub-categories in a drop-down.

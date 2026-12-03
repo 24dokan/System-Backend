@@ -33,6 +33,10 @@ const ADMIN_NAV: Group[] = [
     { href: '/admin/campaigns', label: 'Campaigns', perm: 'marketing.view' }, { href: '/admin/ad-bookings', label: 'Ad bookings', perm: 'marketing.view' },
     { href: '/admin/affiliates', label: 'Affiliates', perm: 'affiliates.view' },
   ] },
+  { title: 'Website', items: [
+    { href: '/admin/website/pages', label: 'Pages & home layout', perm: 'website.view' }, { href: '/admin/website/widgets', label: 'Custom widgets', perm: 'website.view' },
+    { href: '/admin/website/preview', label: 'Shop preview', perm: 'website.view' }, { href: '/admin/website/devkit', label: 'Dev kit', perm: 'website.view' },
+  ] },
   { title: 'Orders', items: [
     { href: '/admin/orders', label: 'All orders', perm: 'orders.view' }, { href: '/admin/orders/new', label: 'Create order', perm: 'orders.manage' },
     { href: '/admin/orders/import', label: 'Bulk import', perm: 'orders.manage' }, { href: '/admin/shipments', label: 'Shipments', perm: 'orders.view' },

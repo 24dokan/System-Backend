@@ -24,4 +24,6 @@ export class UpdateCategoryDto {
 export class UpdateBrandProfileDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(100) name?: string;
   @IsOptional() @IsUUID() logoMediaId?: string;
+  @IsOptional() @IsUUID() bannerMediaId?: string;
+  @IsOptional() @IsString() @MaxLength(1000) about?: string;
 }

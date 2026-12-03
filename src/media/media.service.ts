@@ -46,7 +46,7 @@ export class MediaService {
     const live = { status: { in: ['APPROVED' as const, 'PENDING_REVISION' as const] }, seller: { status: 'APPROVED' as const } };
     const [onProduct, onSeller, asShare] = await Promise.all([
       this.prisma.productMedia.count({ where: { mediaId: id, product: live } }),
-      this.prisma.seller.count({ where: { OR: [{ logoMediaId: id }, { shareImageMediaId: id }], status: 'APPROVED' } }),
+      this.prisma.seller.count({ where: { OR: [{ logoMediaId: id }, { bannerMediaId: id }, { shareImageMediaId: id }], status: 'APPROVED' } }),
       this.prisma.product.count({ where: { shareImageMediaId: id, ...live } }),
     ]);
     if (!onProduct && !onSeller && !asShare) throw new NotFoundException('Picture not found');

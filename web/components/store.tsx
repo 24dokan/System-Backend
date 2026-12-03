@@ -81,6 +81,44 @@ function SearchBox() {
   );
 }
 
+/** The bar under the header: every top-level category, with its sub-categories in a drop-down panel (hover, or tap on a phone). */
+function CategoryBar({ cats }: { cats: any[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const router = useRouter();
+  const cur = cats.find((c) => c.id === open);
+  return (
+    <div className="relative border-t border-slate-100 bg-slate-50" onMouseLeave={() => setOpen(null)}>
+      <nav className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 text-sm" aria-label="Categories">
+        <Link href="/shop" className="whitespace-nowrap rounded px-3 py-2.5 font-semibold text-slate-800 hover:bg-white hover:text-brand">All products</Link>
+        {cats.map((c) => (
+          <button key={c.id} onMouseEnter={() => setOpen(c.children.length ? c.id : null)} onFocus={() => setOpen(c.children.length ? c.id : null)}
+            onClick={() => (c.children.length && open !== c.id ? setOpen(c.id) : router.push(`/shop?categoryId=${c.id}`))}
+            className={`whitespace-nowrap rounded px-3 py-2.5 ${open === c.id ? 'bg-white text-brand' : 'text-slate-700 hover:bg-white hover:text-brand'}`} aria-expanded={open === c.id}>
+            {c.name}{c.children.length > 0 && <span className="ml-1 text-xs text-slate-400">▾</span>}
+          </button>
+        ))}
+        <span className="ml-auto flex shrink-0 gap-1 pl-4">
+          <Link href="/campaigns" className="whitespace-nowrap rounded px-3 py-2.5 text-red-600 hover:bg-white">Campaigns</Link>
+          <Link href="/stores" className="whitespace-nowrap rounded px-3 py-2.5 text-slate-700 hover:bg-white hover:text-brand">Stores</Link>
+        </span>
+      </nav>
+      {cur && (
+        <div className="absolute inset-x-0 top-full z-40 border-b border-slate-200 bg-white shadow-lg">
+          <div className="mx-auto grid max-w-7xl gap-x-8 gap-y-4 px-4 py-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="sm:col-span-2 lg:col-span-4"><Link href={`/shop?categoryId=${cur.id}`} onClick={() => setOpen(null)} className="font-semibold">All {cur.name} <span className="font-normal text-slate-400">({cur.productCount})</span></Link></div>
+            {cur.children.map((k: any) => (
+              <div key={k.id}>
+                <Link href={`/shop?categoryId=${k.id}`} onClick={() => setOpen(null)} className="font-medium text-slate-900 hover:text-brand">{k.name}</Link>
+                <ul className="mt-1 space-y-1">{k.children.slice(0, 6).map((g: any) => <li key={g.id}><Link href={`/shop?categoryId=${g.id}`} onClick={() => setOpen(null)} className="text-sm text-slate-600 hover:text-brand">{g.name}</Link></li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function StoreHeader() {
   const { user, logout } = useCustomer();
   const { count } = useCart();
@@ -106,14 +144,7 @@ export function StoreHeader() {
           </Link>
         </nav>
       </div>
-      {cats.length > 0 && (
-        <div className="border-t border-slate-100 bg-slate-50">
-          <div className="mx-auto flex max-w-7xl gap-5 overflow-x-auto px-4 py-2 text-sm">
-            <Link href="/shop" className="whitespace-nowrap font-medium text-slate-700 hover:text-brand">All products</Link>
-            {cats.map((c) => <Link key={c.id} href={`/shop?categoryId=${c.id}`} className="whitespace-nowrap text-slate-600 hover:text-brand">{c.name}</Link>)}
-          </div>
-        </div>
-      )}
+      <CategoryBar cats={cats} />
     </header>
   );
 }
@@ -124,7 +155,7 @@ export function StoreFooter() {
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-sm text-slate-600 sm:grid-cols-3">
         <div><div className="mb-2 text-base font-bold text-brand">24Dokan</div>Shop from many local sellers in one basket. Pay by cash on delivery or bank transfer.</div>
         <div><div className="mb-2 font-semibold text-slate-800">Shopping</div>
-          <ul className="space-y-1"><li><Link href="/shop">All products</Link></li><li><Link href="/account/orders">My orders</Link></li><li><Link href="/cart">Basket</Link></li></ul></div>
+          <ul className="space-y-1"><li><Link href="/shop">All products</Link></li><li><Link href="/account/orders">My orders</Link></li><li><Link href="/cart">Basket</Link></li><li><Link href="/campaigns">Campaigns</Link></li><li><Link href="/stores">Stores</Link></li></ul></div>
         <div><div className="mb-2 font-semibold text-slate-800">Sell with us</div>
           <ul className="space-y-1"><li><Link href="/register">Open a seller account</Link></li><li><Link href="/login">Seller and staff login</Link></li></ul></div>
       </div>

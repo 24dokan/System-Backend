@@ -232,7 +232,7 @@ async function main() {
     warehouse: await role('Warehouse staff', 'Stock, orders and returns', ['inventory.view', 'inventory.manage', 'orders.view', 'orders.manage', 'orders.cancel', 'returns.manage', 'products.view']),
     reviewer: await role('Catalogue reviewer', 'Reviews products, options and promotions', ['products.view', 'products.review', 'options.manage', 'features.manage', 'promotions.review', 'sellers.view', 'seo.manage', 'translations.manage']),
     finance: await role('Finance', 'Subscriptions, payments, seller payouts and sales reports', ['payments.view', 'payments.confirm', 'accounting.view', 'accounting.manage', 'reports.view', 'sellers.view', 'sellers.view_sensitive', 'currency.manage', 'bank.manage']),
-    marketing: await role('Marketing', 'Customers, banners, newsletters, campaigns and affiliates', ['customers.view', 'customers.manage', 'marketing.view', 'marketing.manage', 'affiliates.view', 'affiliates.manage', 'products.view', 'reports.view']),
+    marketing: await role('Marketing', 'Customers, banners, newsletters, campaigns and affiliates', ['customers.view', 'customers.manage', 'marketing.view', 'marketing.manage', 'website.view', 'website.manage', 'affiliates.view', 'affiliates.manage', 'products.view', 'reports.view']),
     support: await role('Seller support', 'Looks after sellers and their orders', ['sellers.view', 'sellers.approve', 'sellers.suspend', 'orders.view', 'products.view', 'inventory.view']),
   };
   const staff = async (email: string, name: string, roleId: string, isActive = true) =>
@@ -954,6 +954,45 @@ async function main() {
       } });
     }
   }
+
+  // ---------- the website: home page, an extra page, and a custom widget ----------
+  const sellerRows = await prisma.seller.findMany({ where: { status: 'APPROVED' }, orderBy: { name: 'asc' }, take: 8, select: { id: true, name: true } });
+  for (const [i, sr] of sellerRows.entries()) await prisma.seller.update({ where: { id: sr.id }, data: { about: i % 4 === 3 ? null : `${sr.name} is a local brand on 24Dokan. We pack every order ourselves and ship within one working day. Message us if you need help choosing.` } });
+  const topCats = await prisma.category.findMany({ where: { parentId: null, isActive: true }, orderBy: { name: 'asc' }, take: 6, select: { id: true } });
+  const sampleProducts = await prisma.product.findMany({ where: { status: 'APPROVED' }, orderBy: { createdAt: 'desc' }, take: 6, select: { id: true } });
+  const perks = await prisma.siteWidget.create({ data: {
+    name: 'Shopping promises', heightPx: 96,
+    html: '<ul class="perks"><li><b>Free shipping</b><span>from RM80 per seller</span></li><li><b>Cash on delivery</b><span>pay when it arrives</span></li><li><b>Easy returns</b><span>talk to the seller</span></li></ul>',
+    css: 'body{margin:0;font-family:system-ui,sans-serif}.perks{display:flex;gap:12px;margin:0;padding:0;list-style:none}.perks li{flex:1;background:#ecfdf5;border-radius:8px;padding:14px;text-align:center}.perks b{display:block;color:#065f46}.perks span{font-size:13px;color:#047857}',
+    js: '',
+  } });
+  const clock = await prisma.siteWidget.create({ data: {
+    name: 'Live product count', heightPx: 70,
+    html: '<p id="n">Counting our products…</p>', css: 'body{margin:0;font-family:system-ui,sans-serif;text-align:center;color:#334155}',
+    js: 'dokan.get("/api/store/products?pageSize=1").then(function(r){document.getElementById("n").textContent=r.total+" products from local sellers are waiting for you."})',
+  } });
+  const home = await prisma.sitePage.create({ data: { slug: 'home', title: 'Home page', status: 'PUBLISHED' } });
+  const homeBlocks: [string, string, object][] = [
+    ['BANNERS', 'Top banners', { mode: 'PLACEMENT', placement: 'HOME_TOP', layout: 'SLIDER' }],
+    ['WIDGET', 'Shopping promises', { widgetId: perks.id }],
+    ['CATEGORIES', 'Shop by category', { ids: [], style: 'CHIPS' }],
+    ['PRODUCTS', 'On sale now', { source: 'SALE', limit: 10, layout: 'GRID', seeAllUrl: '/shop?onSale=1' }],
+    ['BANNERS', 'Middle banners', { mode: 'PLACEMENT', placement: 'HOME_MIDDLE', layout: 'TILES' }],
+    ['PRODUCTS', 'Best sellers this month', { source: 'BEST', limit: 10, layout: 'ROW' }],
+    ['STORES', 'Stores we love', { sellerIds: sellerRows.slice(0, 4).map((x) => x.id) }],
+    ['PRODUCTS', 'Staff picks', { source: 'HAND', productIds: sampleProducts.map((x) => x.id), limit: 6, layout: 'GRID' }],
+    ['PRODUCTS', 'New arrivals', { source: 'NEW', limit: 10, layout: 'GRID', seeAllUrl: '/shop?sort=newest' }],
+    ['WIDGET', 'Live product count', { widgetId: clock.id }],
+  ];
+  for (const [i, [type, title, config]] of homeBlocks.entries()) await prisma.siteBlock.create({ data: { pageId: home.id, type: type as any, title, position: i, config: config as any } });
+  const offers = await prisma.sitePage.create({ data: { slug: 'year-end-offers', title: 'Year-end offers', status: 'PUBLISHED', metaTitle: 'Year-end offers on 24Dokan', metaDescription: 'The best deals from our local sellers this season.' } });
+  const offerBlocks: [string, string, object][] = [
+    ['TEXT', null as any, { heading: 'Year-end offers', body: 'Prices drop across our sellers until the end of the month. Free shipping from RM80 per seller.', align: 'CENTER' }],
+    ['PRODUCTS', 'Everything on sale', { source: 'SALE', limit: 12, layout: 'GRID' }],
+    ...(topCats[0] ? [['PRODUCTS', 'From our first category', { source: 'CATEGORY', categoryId: topCats[0].id, limit: 6, layout: 'ROW' }] as [string, string, object]] : []),
+  ];
+  for (const [i, [type, title, config]] of offerBlocks.entries()) await prisma.siteBlock.create({ data: { pageId: offers.id, type: type as any, title, position: i, config: config as any } });
+  await prisma.sitePage.create({ data: { slug: 'new-year-teaser', title: 'New year teaser (draft)', status: 'DRAFT' } });
 
   // ---------- counters so new numbers carry on ----------
   const counter = (name: string, value: number) => prisma.counter.upsert({ where: { name }, update: { value }, create: { name, value } });

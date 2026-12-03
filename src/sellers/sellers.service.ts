@@ -22,8 +22,12 @@ export class SellersService {
     return seller;
   }
 
-  updateProfile(id: string, data: { name?: string; logoMediaId?: string }) {
-    return this.prisma.seller.update({ where: { id }, data });
+  /** A seller may only use its own uploaded pictures as logo or store banner. */
+  async updateProfile(id: string, data: { name?: string; logoMediaId?: string; bannerMediaId?: string; about?: string }) {
+    for (const mediaId of [data.logoMediaId, data.bannerMediaId]) {
+      if (mediaId && !(await this.prisma.media.findFirst({ where: { id: mediaId, sellerId: id, uploaded: true, kind: 'IMAGE' }, select: { id: true } }))) throw new BadRequestException('Choose a picture you have uploaded');
+    }
+    return this.prisma.seller.update({ where: { id }, data: { ...data, ...(data.about !== undefined ? { about: data.about.trim() || null } : {}) } });
   }
 
   async setStatus(id: string, status: SellerStatus, reason?: string) {

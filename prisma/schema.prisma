@@ -69,6 +69,8 @@ model Seller {
   metaTitle   String?
   metaDescription String?
   shareImageMediaId String?
+  bannerMediaId String? // wide picture at the top of the public store page
+  about String? // a few lines about the store, shown on the public store page
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -1167,4 +1169,64 @@ model CustomerAddress {
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([customerId])
+}
+
+// ---------- website builder ----------
+
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum BlockType {
+  BANNERS
+  PRODUCTS
+  CATEGORIES
+  STORES
+  TEXT
+  WIDGET
+}
+
+/// A page of the public shop. The home page has slug "home"; every other page lives at /pages/<slug>.
+model SitePage {
+  id              String     @id @default(uuid())
+  slug            String     @unique
+  title           String
+  status          PageStatus @default(DRAFT)
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @default(now())
+
+  blocks SiteBlock[]
+}
+
+/// One block on a page. `position` is the order from top to bottom; `config` depends on the type (see website.rules.ts).
+model SiteBlock {
+  id        String    @id @default(uuid())
+  pageId    String
+  type      BlockType
+  title     String?
+  position  Int       @default(0)
+  isActive  Boolean   @default(true)
+  config    Json      @default("{}")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now())
+
+  page SitePage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, position])
+}
+
+/// Custom HTML, CSS and JavaScript written by a developer. It runs inside a sandboxed frame on the shop.
+model SiteWidget {
+  id        String   @id @default(uuid())
+  name      String
+  html      String   @default("")
+  css       String   @default("")
+  js        String   @default("")
+  heightPx  Int      @default(300)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
 }

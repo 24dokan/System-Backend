@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import StorePageCard from '@/components/StorePageCard';
 import { api } from '@/lib/api';
 import { Card, Field, PageHeader, Spinner, useAction, useLoad } from '@/components/ui';
 import SeoCard from '@/components/SeoCard';
@@ -68,6 +69,7 @@ export default function StoreProfile() {
         <div className="mb-5 rounded-md border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">Your profile is complete. You can submit products.</div>
       )}
       <div className="space-y-5">
+        <StorePageCard seller={seller.data} onSaved={seller.reload} />
         <Card title="Contact person"><div className="grid gap-4 sm:grid-cols-2">
           <Field label="First name *">{b.text('contactFirstName')}</Field><Field label="Last name *">{b.text('contactLastName')}</Field>
           <Field label="I.C. / Passport no. *" hint="Shown to staff only if their role allows it">{b.text('idNumber')}</Field>

@@ -6,6 +6,7 @@ import { CatalogService } from './catalog.service';
 import { CheckoutService } from './checkout.service';
 import { CustomerAuthService } from './customer-auth.service';
 import { AddressDto, ChangePasswordDto, CheckoutDto, FiltersQuery, LoginDto, OrdersQuery, ProductsQuery, QuoteDto, RefreshDto, RegisterDto, SetItemDto, UpdateMeDto } from './dto/storefront.dto';
+import { PageRenderService } from './page-render.service';
 import { PricingService } from './pricing.service';
 
 type Shopper = { id: string };
@@ -14,9 +15,14 @@ const uuid = () => new ParseUUIDPipe();
 /** Pages anyone can see: no login needed. */
 @Controller('store')
 export class StorefrontController {
-  constructor(private catalog: CatalogService, private pricing: PricingService, private auth: CustomerAuthService) {}
+  constructor(private catalog: CatalogService, private pricing: PricingService, private auth: CustomerAuthService, private pages: PageRenderService) {}
 
   @Public() @Get('home') home() { return this.catalog.home(); }
+  /** A page built in the admin (the home page is "home"). Only published pages. */
+  @Public() @Get('pages/:slug') page(@Param('slug') slug: string) { return this.pages.page(slug); }
+  @Public() @Get('campaigns') campaigns() { return this.catalog.campaigns(); }
+  @Public() @Get('campaigns/:id') campaign(@Param('id', uuid()) id: string) { return this.catalog.campaign(id); }
+  @Public() @Get('sellers') stores() { return this.catalog.stores(); }
   @Public() @Get('categories') categories() { return this.catalog.categoryTree(); }
   @Public() @Get('products') products(@Query() q: ProductsQuery) { return this.catalog.products(q); }
   @Public() @Get('products/:idOrSlug') product(@Param('idOrSlug') id: string) { return this.catalog.product(id); }

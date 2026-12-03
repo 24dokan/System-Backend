@@ -171,10 +171,73 @@ export class CatalogService {
 
   // ---------- sellers and pictures ----------
   async seller(slug: string) {
-    const s = await this.prisma.seller.findFirst({ where: { slug, status: 'APPROVED' }, select: { id: true, name: true, slug: true, logoMediaId: true, metaTitle: true, metaDescription: true, createdAt: true } });
+    const s = await this.prisma.seller.findFirst({ where: { slug, status: 'APPROVED' }, select: { id: true, name: true, slug: true, logoMediaId: true, bannerMediaId: true, about: true, metaTitle: true, metaDescription: true, createdAt: true, profile: { select: { city: true, state: true } } } });
     if (!s) throw new NotFoundException('Store not found');
     const productCount = await this.prisma.product.count({ where: { ...LIVE, sellerId: s.id, skus: { some: { isActive: true } } } });
-    return { ...s, productCount };
+    const { profile, ...rest } = s;
+    return { ...rest, location: [profile?.city, profile?.state].filter(Boolean).join(', ') || null, productCount };
+  }
+
+  // ---------- lists used by the page builder ----------
+  private liveWhere(extra: Prisma.ProductWhereInput = {}): Prisma.ProductWhereInput { return { ...LIVE, skus: { some: { isActive: true } }, ...extra }; }
+
+  /** Product cards in a given order of ids. Products that are not for sale are skipped. */
+  async byIds(ids: string[]) {
+    if (!ids.length) return [];
+    const rows = await this.prisma.product.findMany({ where: this.liveWhere({ id: { in: ids } }), include: this.cardInclude });
+    const cards = await this.cards(rows);
+    return ids.map((id) => cards.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
+  }
+
+  /** The newest, on-sale, best-selling, category or store product lists. */
+  async byRule(rule: { source: 'NEW' | 'SALE' | 'BEST' | 'CATEGORY' | 'SELLER'; categoryId?: string; sellerId?: string; limit: number }) {
+    const now = new Date();
+    if (rule.source === 'BEST') {
+      const since = new Date(now.getTime() - 30 * 86_400_000);
+      const sold = await this.prisma.orderItem.groupBy({ by: ['skuId'], where: { order: { placedAt: { gte: since }, status: { not: 'CANCELLED' } } }, _sum: { qty: true } });
+      const skus = sold.length ? await this.prisma.sku.findMany({ where: { id: { in: sold.map((x) => x.skuId) } }, select: { id: true, productId: true } }) : [];
+      const byProduct = new Map<string, number>();
+      for (const x of sold) { const pid = skus.find((k) => k.id === x.skuId)?.productId; if (pid) byProduct.set(pid, (byProduct.get(pid) ?? 0) + (x._sum.qty ?? 0)); }
+      const top = [...byProduct.entries()].sort((a, b) => b[1] - a[1]).slice(0, rule.limit * 3).map(([id]) => id);
+      return (await this.byIds(top)).slice(0, rule.limit);
+    }
+    let where: Prisma.ProductWhereInput = this.liveWhere();
+    if (rule.source === 'SALE') where = this.liveWhere({ promotions: { some: { status: 'APPROVED', startsAt: { lte: now }, endsAt: { gt: now } } } });
+    if (rule.source === 'SELLER' && rule.sellerId) where = this.liveWhere({ sellerId: rule.sellerId });
+    if (rule.source === 'CATEGORY' && rule.categoryId) where = this.liveWhere({ categoryId: { in: this.subtree(await this.categories(), rule.categoryId) } });
+    return this.cards(await this.prisma.product.findMany({ where, include: this.cardInclude, orderBy: { createdAt: 'desc' }, take: rule.limit }));
+  }
+
+  /** How many live products each store has. */
+  async storeCounts(sellerIds: string[]) {
+    const rows = sellerIds.length ? await this.prisma.product.groupBy({ by: ['sellerId'], where: this.liveWhere({ sellerId: { in: sellerIds } }), _count: { _all: true } }) : [];
+    return new Map(rows.map((r) => [r.sellerId, r._count._all]));
+  }
+
+  // ---------- campaigns ----------
+  private bannerOut(b: any) { return b ? { id: b.id, title: b.title, subtitle: b.subtitle, linkUrl: b.linkUrl, imageUrl: b.imageUrl, colour: b.colour } : null; }
+
+  /** Running campaigns. With `preview`, campaigns that are not running yet or already ended are listed too, so staff can see them. */
+  async campaigns(preview = false) {
+    const now = new Date();
+    const rows = await this.prisma.campaign.findMany({ where: preview ? {} : { status: 'ACTIVE', OR: [{ startsAt: null }, { startsAt: { lte: now } }], AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] }, include: { banner: true }, orderBy: { createdAt: 'desc' }, take: 50 });
+    return rows.map((c) => ({ id: c.id, name: c.name, goal: c.goal, status: c.status, startsAt: c.startsAt, endsAt: c.endsAt, banner: this.bannerOut(c.banner) }));
+  }
+
+  async campaign(id: string, preview = false) {
+    const c = await this.prisma.campaign.findUnique({ where: { id }, include: { banner: true } });
+    const now = new Date();
+    const running = !!c && c.status === 'ACTIVE' && (!c.startsAt || c.startsAt <= now) && (!c.endsAt || c.endsAt > now);
+    if (!c || (!running && !preview)) throw new NotFoundException('This campaign is not running');
+    const products = await this.byRule({ source: 'SALE', limit: 24 });
+    return { id: c.id, name: c.name, goal: c.goal, status: c.status, startsAt: c.startsAt, endsAt: c.endsAt, running, banner: this.bannerOut(c.banner), products };
+  }
+
+  /** Stores with a few details, for the store list page. */
+  async stores() {
+    const sellers = await this.prisma.seller.findMany({ where: { status: 'APPROVED' }, select: { id: true, name: true, slug: true, logoMediaId: true, bannerMediaId: true, about: true }, orderBy: { name: 'asc' }, take: 200 });
+    const counts = await this.storeCounts(sellers.map((s) => s.id));
+    return sellers.map((s) => ({ ...s, productCount: counts.get(s.id) ?? 0 })).filter((s) => s.productCount > 0);
   }
 
   pictureUrl(id: string) { return this.media.publicDownloadUrl(id); }

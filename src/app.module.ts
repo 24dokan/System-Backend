@@ -30,6 +30,7 @@ import { CustomersModule } from './customers/customers.module';
 import { MarketingModule } from './marketing/marketing.module';
 import { AffiliatesModule } from './affiliates/affiliates.module';
 import { StorefrontModule } from './storefront/storefront.module';
+import { WebsiteModule } from './website/website.module';
 
 @Module({
   imports: [
@@ -55,7 +56,7 @@ import { StorefrontModule } from './storefront/storefront.module';
     TranslationsModule,
     AccountingModule,
     DiscrepanciesModule,
-    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule,
+    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule, WebsiteModule,
   ],
   providers: [
     // Order matters: authenticate first, then check roles, then check permissions.
