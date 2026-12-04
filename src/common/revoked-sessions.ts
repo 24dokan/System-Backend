@@ -18,8 +18,12 @@ export class RevokedSessions {
   private cutoff = new Map<string, number>();
   private lastSweep = 0;
 
-  /** Longest an access token can live. Anything older than this is expired anyway, so it can be forgotten. */
-  constructor(private keepSeconds = 24 * 60 * 60) {}
+  /**
+   * Longest an access token can live. Anything older than this is expired anyway, so it can be
+   * forgotten. A plain property rather than a constructor argument, because Nest reads a
+   * constructor as a list of things to inject and would try to find a provider for a number.
+   */
+  keepSeconds = 24 * 60 * 60;
 
   /** Called when sessions should end. Tokens issued before now are turned away. */
   revoke(subjectId: string, nowMs = Date.now()) {

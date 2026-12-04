@@ -38,7 +38,8 @@ describe('RevokedSessions', () => {
   });
 
   it('forgets people whose tokens would have expired anyway', () => {
-    const r = new RevokedSessions(60);
+    const r = new RevokedSessions();
+    r.keepSeconds = 60;
     const now = 1_700_000_000 * SECOND;
     r.revoke('u1', now);
     expect(r.size).toBe(1);
