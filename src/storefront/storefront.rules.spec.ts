@@ -1,4 +1,4 @@
-import { addressText, FLAT_SHIPPING_MINOR, mergeLines, pickWarehouse, priceNow, sellable, shippingFor, stockLabel, validPostcode } from './storefront.rules';
+import { addressText, FLAT_SHIPPING_MINOR, mergeLines, pickWarehouse, priceNow, sellable, shippingFor, stockLabel, validPostcode, packageCard } from './storefront.rules';
 
 describe('shipping', () => {
   it('is free from RM80 and a flat fee below', () => {
@@ -42,5 +42,52 @@ describe('addresses and baskets', () => {
   it('merges guest lines and caps them', () => {
     expect(mergeLines([{ skuId: 'a', qty: 2 }], [{ skuId: 'a', qty: 3 }, { skuId: 'b', qty: 1 }])).toEqual([{ skuId: 'a', qty: 5 }, { skuId: 'b', qty: 1 }]);
     expect(mergeLines([{ skuId: 'a', qty: 19 }], [{ skuId: 'a', qty: 9 }])).toEqual([{ skuId: 'a', qty: 20 }]);
+  });
+});
+
+describe('packageCard', () => {
+  const base = {
+    id: 'p1', name: 'Silver', tagline: 'For a new shop', priceMinor: 29900, currency: 'MYR',
+    billingPeriod: 'YEARLY' as const, isContactUs: false, isPopular: false,
+    maxProducts: 100, maxSkus: 1000, maxMicroStores: 1,
+    transactionFeePercent: '2.50', pickupFeeMinor: 500,
+    features: [{ included: true, note: null, feature: { label: 'Own store page', groupName: 'Store' } }],
+  };
+
+  it('reads the price and how often it is paid', () => {
+    const c = packageCard(base);
+    expect(c.priceMinor).toBe(29900);
+    expect(c.per).toBe('per year');
+    expect(packageCard({ ...base, billingPeriod: 'MONTHLY' }).per).toBe('per month');
+  });
+
+  it('turns the caps into sentences a seller can read', () => {
+    expect(packageCard(base).limits).toEqual(['100 products', '1,000 variations', '1 micro store']);
+  });
+
+  it('says unlimited rather than leaving a gap', () => {
+    expect(packageCard({ ...base, maxProducts: null, maxSkus: null }).limits).toEqual([
+      'Unlimited products', 'Unlimited variations', '1 micro store',
+    ]);
+  });
+
+  it('uses the singular for one of something', () => {
+    expect(packageCard({ ...base, maxProducts: 1 }).limits[0]).toBe('1 product');
+  });
+
+  it('hides the price when it is on request', () => {
+    const c = packageCard({ ...base, isContactUs: true, priceMinor: 999900 });
+    expect(c.priceMinor).toBeNull();
+    expect(c.per).toBeNull();
+    expect(c.isContactUs).toBe(true);
+  });
+
+  it('turns the fee into a number, because Prisma hands it over as a Decimal', () => {
+    expect(packageCard(base).transactionFeePercent).toBe(2.5);
+    expect(packageCard({ ...base, transactionFeePercent: null }).transactionFeePercent).toBe(0);
+  });
+
+  it('flattens the features for the page', () => {
+    expect(packageCard(base).features).toEqual([{ label: 'Own store page', groupName: 'Store', included: true, note: null }]);
   });
 });

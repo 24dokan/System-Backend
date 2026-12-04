@@ -6,7 +6,7 @@ import { MediaService } from '../media/media.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { FiltersQuery, ProductsQuery } from './dto/storefront.dto';
 import { LIVE, PricingService } from './pricing.service';
-import { MAX_LINE_QTY, priceNow, stockLabel, variationLabel } from './storefront.rules';
+import { MAX_LINE_QTY, packageCard, priceNow, stockLabel, variationLabel } from './storefront.rules';
 
 const CANDIDATE_CAP = 3000;
 
@@ -238,6 +238,19 @@ export class CatalogService {
     const sellers = await this.prisma.seller.findMany({ where: { status: 'APPROVED' }, select: { id: true, name: true, slug: true, logoMediaId: true, bannerMediaId: true, about: true }, orderBy: { name: 'asc' }, take: 200 });
     const counts = await this.storeCounts(sellers.map((s) => s.id));
     return sellers.map((s) => ({ ...s, productCount: counts.get(s.id) ?? 0 })).filter((s) => s.productCount > 0);
+  }
+
+  /**
+   * The seller packages and their prices, for the "Become a seller" page.
+   * Public, because someone deciding whether to sell here has no account yet.
+   */
+  async packages() {
+    const rows = await this.prisma.package.findMany({
+      where: { isActive: true },
+      orderBy: { displayOrder: 'asc' },
+      include: { features: { include: { feature: true }, orderBy: { feature: { displayOrder: 'asc' } } } },
+    });
+    return rows.map((p) => packageCard(p as never));
   }
 
   pictureUrl(id: string) { return this.media.publicDownloadUrl(id); }

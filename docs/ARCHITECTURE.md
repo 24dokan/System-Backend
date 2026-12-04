@@ -239,6 +239,15 @@ Categories are three levels deep: main category, sub-category, leaf category. Pr
 
 `npm run seed:demo` also adds two demo-only mains (Food & Drink, Home & Living), 16 extra sellers, and 20 products in every leaf category (about 2,080 products, with variations, stock and a matching stock ledger). Product pictures are plain placeholder tiles.
 
+## Become a seller page
+
+`/become-a-seller` on the storefront is the public page a prospective seller reads before signing up.
+It shows the packages and their prices, read live from `GET /api/store/packages` (public, no login, since
+the visitor has no account yet). Admin > Packages is the only place prices are set: changing one there
+changes this page with no code change. A package marked "contact us" shows "Let's talk" instead of a
+price, and one marked popular gets the highlighted card. `packageCard` in `src/storefront/storefront.rules.ts`
+turns the stored caps into the sentences the page shows, so "no maximum" reads as "Unlimited products".
+
 ## Security
 
 A review in December 2026 found a set of weaknesses; this is what was put in place.

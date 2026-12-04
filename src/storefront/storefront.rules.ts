@@ -53,3 +53,70 @@ export function mergeLines(saved: { skuId: string; qty: number }[], extra: { sku
 /** "M / Red": the option values of a variation in option order. */
 export const variationLabel = (values: { optionValue: { value: string; option: { position: number } } }[]) =>
   [...values].sort((a, b) => a.optionValue.option.position - b.optionValue.option.position).map((v) => v.optionValue.value).join(' / ');
+
+// ---------- seller packages, for the "Become a seller" page ----------
+
+export interface PackageRow {
+  id: string;
+  name: string;
+  tagline: string | null;
+  priceMinor: number | null;
+  currency: string;
+  billingPeriod: 'YEARLY' | 'MONTHLY';
+  isContactUs: boolean;
+  isPopular: boolean;
+  maxProducts: number | null;
+  maxSkus: number | null;
+  maxMicroStores: number;
+  transactionFeePercent: unknown; // Prisma Decimal
+  pickupFeeMinor: number;
+  features: { included: boolean; note: string | null; feature: { label: string; groupName: string | null } }[];
+}
+
+export interface PackageCard {
+  id: string;
+  name: string;
+  tagline: string | null;
+  priceMinor: number | null;
+  currency: string;
+  billingPeriod: 'YEARLY' | 'MONTHLY';
+  /** "per year" / "per month", or null when the price is on request. */
+  per: string | null;
+  isContactUs: boolean;
+  isPopular: boolean;
+  /** Plain sentences a seller can read without knowing the database. */
+  limits: string[];
+  transactionFeePercent: number;
+  pickupFeeMinor: number;
+  features: { label: string; groupName: string | null; included: boolean; note: string | null }[];
+}
+
+/** "Unlimited" reads better than an empty space when a package has no cap. */
+const cap = (n: number | null, one: string, many: string) =>
+  n === null ? `Unlimited ${many}` : `${n.toLocaleString('en-MY')} ${n === 1 ? one : many}`;
+
+/**
+ * Turns a package row into what the public page shows. Nothing here is specific to a seller,
+ * so the same card is right for a visitor who has not signed up yet.
+ */
+export function packageCard(p: PackageRow): PackageCard {
+  return {
+    id: p.id,
+    name: p.name,
+    tagline: p.tagline,
+    priceMinor: p.isContactUs ? null : p.priceMinor,
+    currency: p.currency,
+    billingPeriod: p.billingPeriod,
+    per: p.isContactUs ? null : p.billingPeriod === 'MONTHLY' ? 'per month' : 'per year',
+    isContactUs: p.isContactUs,
+    isPopular: p.isPopular,
+    limits: [
+      cap(p.maxProducts, 'product', 'products'),
+      cap(p.maxSkus, 'variation', 'variations'),
+      cap(p.maxMicroStores, 'micro store', 'micro stores'),
+    ],
+    transactionFeePercent: Number(p.transactionFeePercent ?? 0),
+    pickupFeeMinor: p.pickupFeeMinor,
+    features: p.features.map((f) => ({ label: f.feature.label, groupName: f.feature.groupName, included: f.included, note: f.note })),
+  };
+}

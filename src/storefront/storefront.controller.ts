@@ -33,6 +33,8 @@ export class StorefrontController {
   @Public() @Get('campaigns') campaigns() { return this.catalog.campaigns(); }
   @Public() @Get('campaigns/:id') campaign(@Param('id', uuid()) id: string) { return this.catalog.campaign(id); }
   @Public() @Get('sellers') stores() { return this.catalog.stores(); }
+  /** Seller packages and prices, for the "Become a seller" page. No login: the visitor has no account yet. */
+  @Public() @Get('packages') packages() { return this.catalog.packages(); }
   @Public() @Get('categories') categories() { return this.catalog.categoryTree(); }
   @Public() @Get('products') products(@Query() q: ProductsQuery) { return this.catalog.products(q); }
   @Public() @Get('products/:idOrSlug') product(@Param('idOrSlug') id: string) { return this.catalog.product(id); }

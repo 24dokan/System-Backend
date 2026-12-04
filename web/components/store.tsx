@@ -130,6 +130,7 @@ export function StoreHeader() {
         <Link href="/" className="text-xl font-bold text-brand">24Dokan</Link>
         <div className="order-3 flex w-full md:order-none md:w-auto md:flex-1"><SearchBox /></div>
         <nav className="ml-auto flex items-center gap-4 text-sm">
+          <Link href="/become-a-seller" className="hidden text-slate-700 hover:text-brand lg:inline">Sell on 24Dokan</Link>
           {user ? (
             <>
               <Link href="/account" className="text-slate-700 hover:text-brand">Hi, {user.name.split(' ')[0]}</Link>
@@ -157,7 +158,7 @@ export function StoreFooter() {
         <div><div className="mb-2 font-semibold text-slate-800">Shopping</div>
           <ul className="space-y-1"><li><Link href="/shop">All products</Link></li><li><Link href="/account/orders">My orders</Link></li><li><Link href="/cart">Basket</Link></li><li><Link href="/campaigns">Campaigns</Link></li><li><Link href="/stores">Stores</Link></li></ul></div>
         <div><div className="mb-2 font-semibold text-slate-800">Sell with us</div>
-          <ul className="space-y-1"><li><Link href="/register">Open a seller account</Link></li><li><Link href="/login">Seller and staff login</Link></li></ul></div>
+          <ul className="space-y-1"><li><Link href="/become-a-seller">Packages and prices</Link></li><li><Link href="/register">Open a seller account</Link></li><li><Link href="/login">Seller and staff login</Link></li></ul></div>
       </div>
     </footer>
   );
