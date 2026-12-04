@@ -15,13 +15,14 @@ const ADMIN = {
   password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD || 'change-me-now',
 };
 const SELLER = {
-  email: process.env.NEXT_PUBLIC_DEMO_SELLER_EMAIL || 'demo-seller@example.com',
-  password: process.env.NEXT_PUBLIC_DEMO_SELLER_PASSWORD || 'DemoSeller#2026',
-  brand: 'Demo Seller',
+  // Nur Beauty, an approved Gold seller created by `npm run seed:demo`.
+  email: process.env.NEXT_PUBLIC_DEMO_SELLER_EMAIL || 'nur@example.com',
+  password: process.env.NEXT_PUBLIC_DEMO_SELLER_PASSWORD || 'Demo#2026',
+  brand: 'Nur Beauty',
 };
 
 export default function Login() {
-  const { login, registerSeller } = useAuth();
+  const { login } = useAuth();
   const router = useRouter();
   const { busy, run } = useAction();
 
@@ -44,13 +45,7 @@ export default function Login() {
         throw e;
       }
     });
-  const asSeller = () => go(async () => {
-    try { return await login(SELLER.email, SELLER.password); }
-    catch (e: any) {
-      if (e?.status && e.status !== 401) throw e; // backend problem: show it, do not try to register
-      return await registerSeller(SELLER.brand, SELLER.email, SELLER.password);
-    }
-  });
+  const asSeller = () => go(() => login(SELLER.email, SELLER.password));
 
   return (
     <AuthPage
