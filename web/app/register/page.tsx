@@ -40,6 +40,8 @@ function Register() {
   const [method, setMethod] = useState<'BANK' | 'ONLINE'>('BANK');
   const [bank, setBank] = useState<Bank>(null);
   const [problem, setProblem] = useState('');
+  /** True when the account was made but asking for the package did not go through. */
+  const [planFailed, setPlanFailed] = useState(false);
 
   const [form, setForm] = useState({ brandName: '', contactFirstName: '', contactLastName: '', email: '', contactPhone: '', password: '' });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
@@ -65,13 +67,13 @@ function Register() {
       }
       // Now signed in as a seller, so these two need no extra sign-in step.
       if (chosen && !chosen.isContactUs) {
-        await api('/api/subscriptions', { body: { packageId: chosen.id } }).catch(() => {});
+        await api('/api/subscriptions', { body: { packageId: chosen.id } }).catch(() => setPlanFailed(true));
       }
       setBank(await api<Bank>('/api/payment-instruction').catch(() => null));
       setStep(3);
     });
 
-  if (step === 3) return <Done chosen={chosen} bank={bank} method={method} />;
+  if (step === 3) return <Done chosen={chosen} bank={bank} method={method} planFailed={planFailed} />;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
@@ -205,7 +207,7 @@ function Chosen({ chosen, packageId, loading }: { chosen: Pkg | null; packageId:
 }
 
 /** After the account exists: the bank details and what happens next. */
-function Done({ chosen, bank, method }: { chosen: Pkg | null; bank: Bank; method: 'BANK' | 'ONLINE' }) {
+function Done({ chosen, bank, method, planFailed }: { chosen: Pkg | null; bank: Bank; method: 'BANK' | 'ONLINE'; planFailed: boolean }) {
   return (
     <div className="mx-auto max-w-2xl px-4 py-12 md:px-8">
       <div className="card p-6">
@@ -213,6 +215,12 @@ function Done({ chosen, bank, method }: { chosen: Pkg | null; bank: Bank; method
         <p className="mt-2 text-slate-600">
           You are signed in. {chosen && !chosen.isContactUs ? <>We have noted that you want the <strong>{chosen.name}</strong> package.</> : null}
         </p>
+
+        {planFailed && (
+          <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            Your account is open, but we could not record the package you picked. Please choose it again under Plan in your seller portal.
+          </p>
+        )}
 
         <h2 className="mt-6 font-semibold text-slate-900">What happens next</h2>
         <ol className="mt-2 space-y-2 text-sm text-slate-700">
