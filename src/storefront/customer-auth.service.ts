@@ -41,7 +41,9 @@ export class CustomerAuthService {
     return this.tokens(c.id, c.tokenVersion);
   }
 
-  async refresh(refreshToken: string) {
+  /** The token comes from the cookie the page cannot read, so it may be missing altogether. */
+  async refresh(refreshToken: string | undefined) {
+    if (!refreshToken) throw new UnauthorizedException('Please log in again');
     try {
       const p = await this.jwt.verifyAsync(refreshToken, { secret: this.config.getOrThrow('JWT_REFRESH_SECRET') });
       if (p.role !== 'CUSTOMER') throw new Error();
