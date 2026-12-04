@@ -11,8 +11,8 @@ import { useAuth } from '@/lib/auth';
 // These buttons sign in to two accounts that already exist (the admin comes from the backend seed,
 // the demo seller is created the first time it is used). Override with NEXT_PUBLIC_DEMO_* in web/.env.local.
 const ADMIN = {
-  email: process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL || 'admin@example.com',
-  password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD || 'change-me-now',
+  email: process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL || 'superadmin@example.com',
+  password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD || 'Demo#2026',
 };
 const SELLER = {
   // Nur Beauty, an approved Gold seller created by `npm run seed:demo`.

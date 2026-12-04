@@ -13,6 +13,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { ensureDemoAdmin } from './demo-admin';
 import { randomUUID } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, resolve } from 'path';
@@ -266,6 +267,7 @@ async function main() {
   const packages = Object.fromEntries((await prisma.package.findMany()).map((p) => [p.name, p]));
   if (!packages.Gold || !packages.Silver || !packages.Platinum) throw new Error('Packages are missing. Run: npx prisma db seed');
   const hash = await argon2.hash(DEMO_PASSWORD);
+  await ensureDemoAdmin(prisma);
   console.log(STORAGE.local ? `Pictures go to ${STORAGE.dir}` : 'Cloud storage is set, so pictures are skipped');
 
   // ---------- staff ----------
