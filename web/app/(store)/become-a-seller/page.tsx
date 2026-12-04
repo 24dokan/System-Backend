@@ -49,9 +49,8 @@ export default function BecomeASellerPage() {
           page, your own prices and your own stock, in a marketplace that handles the basket, the checkout and the
           payment for you.
         </p>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <Link href="/register" className="btn-primary px-5 py-2.5">Open a seller account</Link>
-          <a href="#packages" className="btn-secondary px-5 py-2.5">See the prices</a>
+        <div className="mt-7 flex justify-center">
+          <a href="#packages" className="btn-primary px-5 py-2.5">See packages</a>
         </div>
         <p className="mt-3 text-sm text-slate-500">
           Already selling with us? <Link href="/login" className="text-brand hover:underline">Seller login</Link>
@@ -84,8 +83,7 @@ export default function BecomeASellerPage() {
 
         {failed && (
           <div className="mx-auto mt-8 max-w-xl rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            We could not load the prices just now. Please refresh the page, or{' '}
-            <Link href="/register" className="font-medium underline">open an account</Link> and we will talk you through them.
+            We could not load the prices just now. Please refresh the page and try again.
           </div>
         )}
 
@@ -97,7 +95,7 @@ export default function BecomeASellerPage() {
 
         {cards && cards.length === 0 && (
           <p className="mt-8 text-center text-slate-600">
-            Our packages are being updated. <Link href="/register" className="text-brand hover:underline">Open an account</Link> and we will be in touch with the prices.
+            Our packages are being updated. Please check back shortly.
           </p>
         )}
 
@@ -130,9 +128,9 @@ export default function BecomeASellerPage() {
       <section className="my-10 rounded border border-slate-200 bg-brand-soft px-6 py-10 text-center">
         <h2 className="text-2xl font-bold text-slate-900">Ready to open your store?</h2>
         <p className="mx-auto mt-3 max-w-xl text-slate-700">
-          Signing up is free. You only pay once you have picked a package and we have switched it on.
+          Pick a package to start. Signing up is free, and you only pay once we have approved your account.
         </p>
-        <Link href="/register" className="btn-primary mt-6 px-5 py-2.5">Open a seller account</Link>
+        <a href="#packages" className="btn-primary mt-6 px-5 py-2.5">See packages</a>
       </section>
     </div>
   );
@@ -147,18 +145,24 @@ function PackageCard({ card: c }: { card: Card }) {
       <div className="text-lg font-bold text-slate-900">{c.name}</div>
       {c.tagline && <p className="mt-1 text-sm text-slate-600">{c.tagline}</p>}
 
-      <div className="mt-4">
+      {/* Price and button sit at a fixed height, so the buttons line up across cards whatever
+          the feature lists below them do. */}
+      <div className="mt-4 flex h-14 items-end">
         {c.isContactUs ? (
           <div className="text-2xl font-bold text-slate-900">Let&rsquo;s talk</div>
         ) : (
-          <>
+          <div>
             <span className="text-3xl font-bold text-slate-900">{money(c.priceMinor, c.currency)}</span>
             {c.per && <span className="ml-1.5 text-sm text-slate-500">{c.per}</span>}
-          </>
+          </div>
         )}
       </div>
 
-      <dl className="mt-4 space-y-1.5 border-t border-slate-200 pt-4 text-sm">
+      <Link href={`/register?package=${c.id}`} className={`mt-4 w-full ${c.isPopular ? 'btn-primary' : 'btn-secondary'}`}>
+        {c.isContactUs ? 'Talk to us' : `Pick ${c.name}`}
+      </Link>
+
+      <dl className="mt-5 space-y-1.5 border-t border-slate-200 pt-4 text-sm">
         {c.limits.map((l) => (
           <div key={l} className="flex gap-2 text-slate-700"><Tick on /> <span>{l}</span></div>
         ))}
@@ -184,10 +188,6 @@ function PackageCard({ card: c }: { card: Card }) {
           ))}
         </ul>
       )}
-
-      <Link href="/register" className={`mt-5 w-full ${c.isPopular ? 'btn-primary' : 'btn-secondary'}`}>
-        {c.isContactUs ? 'Talk to us' : `Start with ${c.name}`}
-      </Link>
     </div>
   );
 }

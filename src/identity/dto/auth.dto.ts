@@ -5,6 +5,13 @@ export class RegisterSellerDto {
   @IsString() @MinLength(2) @MaxLength(100) brandName: string;
   @IsEmail() email: string;
   @IsStrongPassword() password: string;
+  /**
+   * The person signing up. Optional, so an account can still be made with the three fields above,
+   * but the public sign-up form asks for these and they save the seller filling them in later.
+   */
+  @IsOptional() @IsString() @MaxLength(60) contactFirstName?: string;
+  @IsOptional() @IsString() @MaxLength(60) contactLastName?: string;
+  @IsOptional() @IsString() @MaxLength(40) contactPhone?: string;
 }
 
 export class LoginDto {

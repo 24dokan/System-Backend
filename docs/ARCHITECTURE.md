@@ -248,6 +248,22 @@ changes this page with no code change. A package marked "contact us" shows "Let'
 price, and one marked popular gets the highlighted card. `packageCard` in `src/storefront/storefront.rules.ts`
 turns the stored caps into the sentences the page shows, so "no maximum" reads as "Unlimited products".
 
+### Signing up as a seller
+
+Picking a package on `/become-a-seller` leads to `/register?package=<id>`, which is a three step form:
+the seller's details, how they will pay, then what happens next. The account is created only when the
+last step is submitted, because the bank details come from `GET /api/payment-instruction`, which needs
+a seller login to read.
+
+Two payment methods are offered. Bank transfer is the working one: the details and the amount are shown,
+and an administrator confirms the payment in Admin > Subscriptions, which switches the package on. Paying
+online by card or FPX is shown as "coming soon" and cannot be chosen.
+
+`POST /api/auth/register-seller` also takes the contact person's name and phone now, and saves them to
+`SellerProfile`, so the seller does not type them again on the profile screen. The rest of the profile
+(company, bank, e-invoicing) is still filled in at `/seller/profile`, and is needed before an
+administrator approves the account.
+
 ## Security
 
 A review in December 2026 found a set of weaknesses; this is what was put in place.

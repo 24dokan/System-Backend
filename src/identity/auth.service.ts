@@ -62,10 +62,22 @@ export class AuthService {
     let slug = base;
     for (let i = 2; await this.prisma.seller.findUnique({ where: { slug } }); i++) slug = `${base}-${i}`;
 
+    const fullName = [dto.contactFirstName, dto.contactLastName].filter(Boolean).join(' ').trim();
+
     // Seller starts PENDING until an Admin approves the account.
     const user = await this.prisma.$transaction(async (tx) => {
       const seller = await tx.seller.create({ data: { name: dto.brandName, slug } });
-      return tx.user.create({ data: { email, passwordHash, role: 'SELLER', sellerId: seller.id } });
+      // What the sign-up form collected, so the seller does not type it again on the profile screen.
+      await tx.sellerProfile.create({
+        data: {
+          sellerId: seller.id,
+          contactFirstName: dto.contactFirstName ?? null,
+          contactLastName: dto.contactLastName ?? null,
+          contactEmail: email,
+          contactPhone: dto.contactPhone ?? null,
+        },
+      });
+      return tx.user.create({ data: { email, passwordHash, role: 'SELLER', sellerId: seller.id, name: fullName || null } });
     });
     return this.issueTokens(user);
   }

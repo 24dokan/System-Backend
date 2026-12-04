@@ -1,11 +1,13 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AuthPage } from '@/components/AuthForm';
 import { useAction } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 
-// TEMPORARY demo access: normal login and registration are switched off while the UI is being shown around.
+// TEMPORARY demo access: these two buttons are a shortcut while the UI is being shown around.
+// Normal staff sign-in is below them, and sellers can now sign themselves up at /register.
 // These buttons sign in to two accounts that already exist (the admin comes from the backend seed,
 // the demo seller is created the first time it is used). Override with NEXT_PUBLIC_DEMO_* in web/.env.local.
 const ADMIN = {
@@ -51,7 +53,11 @@ export default function Login() {
   });
 
   return (
-    <AuthPage title="Demo access" subtitle="Log in and registration are switched off for now. Pick an account to look around." footer={<>Preview build</>}>
+    <AuthPage
+      title="Sign in"
+      subtitle="Staff and sellers sign in here. The two buttons below open demo accounts for a look around."
+      footer={<>New seller? <Link href="/become-a-seller" className="text-brand hover:underline">See the packages</Link> to sign up.</>}
+    >
       <div className="space-y-3">
         <button className="btn-primary w-full" disabled={busy} onClick={asAdmin}>{busy ? 'Opening…' : 'Open the back office (Administrator)'}</button>
         <button className="btn-secondary w-full" disabled={busy} onClick={asSeller}>{busy ? 'Opening…' : 'Open the seller portal (Demo Seller)'}</button>

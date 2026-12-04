@@ -2,6 +2,9 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
 import { api, logout as endSession, mightBeSignedIn, setTokens } from './api';
 
+/** The person signing up, collected by the public seller form so they do not type it again later. */
+export type SellerContact = { contactFirstName?: string; contactLastName?: string; contactPhone?: string };
+
 export type User = {
   id: string; role: 'ADMIN' | 'SELLER' | 'WAREHOUSE_STAFF'; sellerId: string | null;
   email?: string; name?: string | null; staffRole?: string | null;
@@ -14,7 +17,7 @@ type Ctx = {
   can: (permission: string) => boolean;
   /** Throws an ApiError with twoFactorRequired when the account needs a code from an authenticator app. */
   login: (email: string, password: string, code?: string, recoveryCode?: string) => Promise<User>;
-  registerSeller: (brandName: string, email: string, password: string) => Promise<User>;
+  registerSeller: (brandName: string, email: string, password: string, contact?: SellerContact) => Promise<User>;
   logout: () => void;
 };
 const AuthCtx = createContext<Ctx>(null as any);
@@ -39,8 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     can: (permission) => !!user && (user.superAdmin === true || (user.permissions ?? []).includes(permission)),
     login: async (email, password, code, recoveryCode) =>
       finish(await api('/api/auth/login', { body: { email, password, ...(code ? { code } : {}), ...(recoveryCode ? { recoveryCode } : {}) } })),
-    registerSeller: async (brandName, email, password) =>
-      finish(await api('/api/auth/register-seller', { body: { brandName, email, password } })),
+    registerSeller: async (brandName, email, password, contact) =>
+      finish(await api('/api/auth/register-seller', { body: { brandName, email, password, ...(contact ?? {}) } })),
     logout: () => {
       // Ends every session of this person on the server, not only this browser.
       endSession().finally(() => { setUser(null); window.location.href = '/login'; });
