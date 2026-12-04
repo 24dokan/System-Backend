@@ -15,7 +15,7 @@ export class AuditService {
 
   /** Newest first. Nothing here can be changed or removed through the API. */
   async list(q: AuditQuery) {
-    const { page, pageSize, skip } = paging(q);
+    const { page, pageSize, offset } = paging(q);
     const where = {
       ...(q.userId ? { userId: q.userId } : {}),
       ...(q.method ? { method: q.method.toUpperCase() } : {}),
@@ -25,7 +25,7 @@ export class AuditService {
       ...(q.search ? { OR: [{ action: { contains: q.search, mode: 'insensitive' as const } }, { email: { contains: q.search, mode: 'insensitive' as const } }] } : {}),
     };
     const [rows, total] = await Promise.all([
-      this.prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, take: pageSize, skip, include: { user: { select: { name: true, email: true } } } }),
+      this.prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, take: pageSize, skip: offset, include: { user: { select: { name: true, email: true } } } }),
       this.prisma.auditLog.count({ where }),
     ]);
     return {
