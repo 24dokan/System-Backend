@@ -32,12 +32,39 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   );
 }
 
-export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: string }) {
+/** A column header that can be clicked to sort. `sort` is the field name the server understands. */
+export type SortHead = { label: ReactNode; sort: string; align?: 'right' };
+
+/** The sort a list is showing, as "field:asc" or "field:desc". Empty means the list's normal order. */
+export function useSort(initial = '') {
+  const [sort, setSort] = useState(initial);
+  /** Each click on the same column goes from high-to-low, to low-to-high, and back to normal. */
+  const toggle = (field: string) => setSort((cur) => (cur === `${field}:desc` ? `${field}:asc` : cur === `${field}:asc` ? '' : `${field}:desc`));
+  return { sort, toggle, setSort };
+}
+
+/**
+ * Plain headings are just text. A heading made with { label, sort } can be clicked to sort that column:
+ * first highest to lowest, then lowest to highest, then back to the normal order.
+ */
+export function Table({ head, children, empty, sort, onSort }: { head: (ReactNode | SortHead)[]; children: ReactNode; empty?: string; sort?: string; onSort?: (field: string) => void }) {
+  const isSortable = (h: unknown): h is SortHead => typeof h === 'object' && h !== null && 'sort' in (h as object) && 'label' in (h as object);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-slate-200 bg-white text-slate-900">
-          <tr>{head.map((h, i) => <th key={i} className="px-4 py-3 text-sm font-semibold">{h}</th>)}</tr>
+          <tr>{head.map((h, i) => {
+            if (!isSortable(h) || !onSort) return <th key={i} className="px-4 py-3 text-sm font-semibold">{isSortable(h) ? h.label : h}</th>;
+            const dir = sort === `${h.sort}:desc` ? 'desc' : sort === `${h.sort}:asc` ? 'asc' : null;
+            return (
+              <th key={i} className="px-4 py-3 text-sm font-semibold" aria-sort={dir === 'desc' ? 'descending' : dir === 'asc' ? 'ascending' : 'none'}>
+                <button type="button" onClick={() => onSort(h.sort)} title="Click to sort: highest to lowest, lowest to highest, then normal"
+                  className={`inline-flex items-center gap-1 font-semibold hover:text-brand ${dir ? 'text-brand' : ''}`}>
+                  {h.label}<span aria-hidden className={`text-[10px] ${dir ? '' : 'text-slate-300'}`}>{dir === 'desc' ? '▼' : dir === 'asc' ? '▲' : '↕'}</span>
+                </button>
+              </th>
+            );
+          })}</tr>
         </thead>
         <tbody className="divide-y divide-slate-200">{children}</tbody>
       </table>

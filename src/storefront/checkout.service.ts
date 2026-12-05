@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthUser } from '../common/current-user.decorator';
 import { referralAmount } from '../affiliates/affiliates.rules';
@@ -10,7 +11,7 @@ import { addressText, pickWarehouse } from './storefront.rules';
 
 @Injectable()
 export class CheckoutService {
-  constructor(private prisma: PrismaService, private pricing: PricingService, private orders: OrdersService, private fulfil: FulfilmentService) {}
+  constructor(private prisma: PrismaService, private pricing: PricingService, private orders: OrdersService, private fulfil: FulfilmentService, private notifications: NotificationsService) {}
 
   /** Turns the saved basket into one order per seller. All orders are made together or none are. */
   async checkout(customerId: string, dto: CheckoutDto) {
@@ -59,7 +60,8 @@ export class CheckoutService {
       return ids;
     }, { timeout: 30_000 });
 
-    const orders = await this.prisma.order.findMany({ where: { id: { in: made } }, orderBy: { number: 'asc' }, select: { number: true, totalMinor: true, seller: { select: { name: true } } } });
+    const orders = await this.prisma.order.findMany({ where: { id: { in: made } }, orderBy: { number: 'asc' }, select: { id: true, number: true, totalMinor: true, sellerId: true, currency: true, seller: { select: { name: true } } } });
+    for (const o of orders) await this.notifications.notify(o.sellerId, { kind: 'ORDER_PLACED', title: `New order #${o.number} from the shop`, body: `Total ${(o.totalMinor / 100).toFixed(2)} ${o.currency}`, link: `/seller/orders/${o.id}` });
     return {
       orders: orders.map((o) => ({ number: o.number, totalMinor: o.totalMinor, seller: o.seller.name })), totalMinor: orders.reduce((n, o) => n + o.totalMinor, 0),
       paymentMethod: dto.paymentMethod, bank: dto.paymentMethod === 'BANK_TRANSFER' ? await this.bank() : null,

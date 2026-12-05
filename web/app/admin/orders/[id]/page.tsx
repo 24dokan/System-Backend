@@ -29,7 +29,7 @@ export default function OrderDetail() {
   const manage = can('orders.manage');
   return (
     <>
-      <PageHeader title={`Order ${orderNo(d.number)}`} subtitle={`${SOURCE_LABEL[d.source]}${d.externalRef ? ` · ${d.externalRef}` : ''} · ${d.seller.name} · ${d.warehouse.name}`}
+      <PageHeader title={`Order ${orderNo(d.number)}`} subtitle={`${SOURCE_LABEL[d.source]}${d.externalRef ? ` · ${d.externalRef}` : ''} · ${d.seller.name} · ${d.warehouse.name} · ${d.currency}`}
         actions={<div className="flex items-center gap-2"><OrderBadge status={d.status} />
           {manage && d.status === 'TO_PACK' && <button className="btn-primary" disabled={busy} onClick={() => step('pack')}>Mark packed</button>}
           {manage && d.status === 'PACKED' && <button className="btn-primary" disabled={busy} onClick={() => step('ready')}>Ready for pickup</button>}
@@ -44,22 +44,33 @@ export default function OrderDetail() {
               {d.items.map((i: any) => (
                 <tr key={i.id}>
                   <td className="px-4 py-3 font-mono">{i.skuCode}</td><td className="px-4 py-3">{i.productName}<div className="text-xs text-slate-500">{i.variationLabel}</div></td>
-                  <td className="px-4 py-3">{i.qty}</td><td className="px-4 py-3">{money(i.unitPriceMinor)}</td>
+                  <td className="px-4 py-3">{i.qty}</td><td className="px-4 py-3">{money(i.unitPriceMinor, d.currency)}</td>
                   <td className="px-4 py-3 text-slate-500">{i.picks.length ? i.picks.map((p: any) => `${p.location || 'Unassigned'} x${p.qty}`).join(', ') : '-'}</td>
                   <td className="px-4 py-3 text-right">{d.status === 'SHIPPED' && can('returns.manage') && <button className="btn-secondary btn-sm" onClick={() => setReturning(i)}>Record return</button>}</td>
                 </tr>
               ))}
             </Table>
             <div className="space-y-1 border-t border-slate-200 p-4 text-right text-sm">
-              <div>Items {money(d.itemsMinor)}</div><div>Shipping {money(d.shippingMinor)}</div>{d.discountMinor > 0 && <div>Discount -{money(d.discountMinor)}</div>}
-              <div className="text-base font-semibold">Total {money(d.totalMinor)}</div>
-              {d.commissionMinor > 0 && <div className="text-sm font-normal text-slate-500">Commission {money(d.commissionMinor)}{d.settlement ? ` · payout ${d.settlement.code}` : ''}</div>}
+              <div>Items {money(d.itemsMinor, d.currency)}</div><div>Shipping {money(d.shippingMinor, d.currency)}</div>{d.discountMinor > 0 && <div>Discount -{money(d.discountMinor, d.currency)}</div>}
+              <div className="text-base font-semibold">Total {money(d.totalMinor, d.currency)}</div>
+              {d.commissionMinor > 0 && <div className="text-sm font-normal text-slate-500">Commission {money(d.commissionMinor, d.currency)}{d.settlement ? ` · payout ${d.settlement.code}` : ''}</div>}
               {(d.courier || d.trackingNo) && <div className="text-sm font-normal text-slate-500">Courier {d.courier || '-'}{d.trackingNo ? ` · tracking ${d.trackingNo}` : ''}</div>}
             </div>
           </Card>
           {d.returns.length > 0 && <Card title="Returns"><ul className="space-y-1 text-sm">{d.returns.map((r: any) => <li key={r.id}><span className="font-mono">{r.code}</span>, {r.qty} unit(s), {r.status.toLowerCase().replace('_', ' ')}</li>)}</ul><Link className="mt-3 inline-block text-sm text-brand hover:underline" href="/admin/returns">Open returns</Link></Card>}
         </div>
         <div className="space-y-4">
+          <Card title="Seller" actions={can('sellers.view') ? <Link className="text-sm text-brand hover:underline" href={`/admin/sellers/${d.seller.id}`}>Open seller</Link> : undefined}>
+            <div className="space-y-1 text-sm">
+              <div className="font-medium">{d.seller.name}{d.seller.status !== 'APPROVED' && <> <span className="text-xs font-normal text-amber-700">({d.seller.status.toLowerCase()})</span></>}</div>
+              {d.seller.profile?.legalName && <div className="text-slate-600">{d.seller.profile.legalName}</div>}
+              {(d.seller.profile?.contactFirstName || d.seller.profile?.contactLastName) && <div>{[d.seller.profile.contactFirstName, d.seller.profile.contactLastName].filter(Boolean).join(' ')}</div>}
+              {d.seller.profile?.contactEmail && <div><a className="text-brand hover:underline" href={`mailto:${d.seller.profile.contactEmail}`}>{d.seller.profile.contactEmail}</a></div>}
+              {d.seller.profile?.contactPhone && <div>{d.seller.profile.contactPhone}</div>}
+              {(d.seller.profile?.city || d.seller.profile?.state) && <div className="text-slate-500">{[d.seller.profile.city, d.seller.profile.state, d.seller.profile.country].filter(Boolean).join(', ')}</div>}
+              <div className="text-xs text-slate-400">Shipped from {d.warehouse.name}</div>
+            </div>
+          </Card>
           <Card title="Customer"><div className="text-sm"><div className="font-medium">{d.customerName}</div><div>{d.customerPhone}</div><div className="mt-2 whitespace-pre-line text-slate-600">{d.address}</div>{d.note && <div className="mt-2 text-slate-500">Note: {d.note}</div>}</div></Card>
           {d.paymentMethod && <Card title="Payment"><div className="space-y-1 text-sm">
             <div className="font-medium">{d.paymentMethod === 'COD' ? 'Cash on delivery' : 'Bank transfer'}</div>

@@ -32,9 +32,11 @@ import { AffiliatesModule } from './affiliates/affiliates.module';
 import { StorefrontModule } from './storefront/storefront.module';
 import { WebsiteModule } from './website/website.module';
 import { AuditModule } from './audit/audit.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { ThrottleGuard } from './common/throttle';
 import { CommonModule } from './common/common.module';
+import { ActingAsGuard } from './common/acting-as.guard';
 
 @Module({
   imports: [
@@ -61,12 +63,14 @@ import { CommonModule } from './common/common.module';
     TranslationsModule,
     AccountingModule,
     DiscrepanciesModule,
-    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule, WebsiteModule, AuditModule,
+    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule, WebsiteModule, AuditModule, NotificationsModule,
   ],
   providers: [
     // Order matters: authenticate first, then check roles, then check permissions, then count the request.
     // Counting last means the limit is keyed on the person once we know who they are, not only their address.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // An administrator working inside a seller's portal becomes that seller for the request, before roles are checked.
+    { provide: APP_GUARD, useClass: ActingAsGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: ThrottleGuard },

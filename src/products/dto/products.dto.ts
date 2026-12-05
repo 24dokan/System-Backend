@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
 import { ProductStatus } from '@prisma/client';
 
@@ -31,7 +31,16 @@ export class GenerateSkusDto {
   @IsOptional() @IsString() @MaxLength(40) codePrefix?: string;
 }
 
+/** A variation the seller names themselves ("Starter kit", "Family pack"), for a product that has no options. */
+export class AddSkuDto {
+  @IsString() @MinLength(2) @MaxLength(80) name: string;
+  @IsInt() @Min(0) priceMinor: number;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(80) code?: string;
+}
+
 export class UpdateSkuDto {
+  /** A name for this variation, for example "Starter kit". An empty string goes back to the option values ("M / Red"). */
+  @IsOptional() @IsString() @MaxLength(80) name?: string;
   @IsOptional() @IsInt() @Min(0) priceMinor?: number;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(80) code?: string;
   @IsOptional() isActive?: boolean;
@@ -58,4 +67,5 @@ export class ListProductsQuery {
   @IsOptional() @IsString() @MaxLength(100) search?: string; // product name, variation code or (admin) store name
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
+  @IsOptional() @Matches(/^[A-Za-z][A-Za-z0-9]{0,30}:(asc|desc)$/) sort?: string;
 }

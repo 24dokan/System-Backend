@@ -4,13 +4,15 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import { Card, Empty, PageHeader, Spinner, StatusBadge, useLoad } from '@/components/ui';
+import { Table, useSort } from '@/components/inventory';
 
 const STATUSES = ['', 'DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'PENDING_REVISION'];
 
 export default function Products() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const { data, loading } = useLoad(() => api(`/api/products?page=${page}&pageSize=15${status ? `&status=${status}` : ''}`), [status, page]);
+  const { sort, toggle } = useSort();
+  const { data, loading } = useLoad(() => api(`/api/products?page=${page}&pageSize=15${status ? `&status=${status}` : ''}${sort ? `&sort=${sort}` : ''}`), [status, page, sort]);
 
   return (
     <>
@@ -22,17 +24,14 @@ export default function Products() {
       </div>
       <Card className="!p-0">
         {loading || !data ? <Spinner /> : data.items.length === 0 ? <Empty>No products yet. <Link className="text-brand" href="/seller/products/new">Add your first product</Link></Empty> : (
-          <table className="tbl">
-            <thead><tr><th>Product</th><th>Category</th><th>Variations</th><th>Status</th><th>Updated</th></tr></thead>
-            <tbody>
+          <Table sort={sort} onSort={(f) => { toggle(f); setPage(1); }} head={[{ label: 'Product', sort: 'name' }, { label: 'Category', sort: 'category' }, { label: 'Variations', sort: 'variations' }, { label: 'Status', sort: 'status' }, { label: 'Created', sort: 'created' }]}>
               {data.items.map((p: any) => (
                 <tr key={p.id}>
-                  <td><Link className="font-medium text-brand hover:underline" href={`/seller/products/${p.id}`}>{p.name}</Link></td>
-                  <td>{p.category?.name}</td><td>{p._count.skus}</td><td><StatusBadge status={p.status} /></td><td className="text-slate-500">{date(p.updatedAt)}</td>
+                  <td className="px-4 py-3"><Link className="font-medium text-brand hover:underline" href={`/seller/products/${p.id}`}>{p.name}</Link></td>
+                  <td className="px-4 py-3">{p.category?.name}</td><td className="px-4 py-3">{p._count.skus}</td><td className="px-4 py-3"><StatusBadge status={p.status} /></td><td className="px-4 py-3 text-slate-500">{date(p.createdAt)}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+          </Table>
         )}
       </Card>
       {data && data.total > data.pageSize && (

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApprovalAction, Prisma } from '@prisma/client';
 import { AuthUser } from '../common/current-user.decorator';
+import { NotificationsService } from '../notifications/notifications.service';
 import { OptionsService } from '../options/options.service';
 import { LimitsService } from '../packages/limits.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -20,7 +21,7 @@ const REVIEW_DETAIL = {
 
 @Injectable()
 export class ApprovalService {
-  constructor(private prisma: PrismaService, private limits: LimitsService, private optionLibrary: OptionsService) {}
+  constructor(private prisma: PrismaService, private limits: LimitsService, private optionLibrary: OptionsService, private notifications: NotificationsService) {}
 
   private async getVisible(user: AuthUser, id: string) {
     const p = await this.prisma.product.findUnique({ where: { id }, include: { skus: true } });
@@ -119,6 +120,7 @@ export class ApprovalService {
     if (!p) throw new NotFoundException('Product not found');
     // receivable: only approved products can be received into stock (used by inventory, area 1D).
     await this.prisma.$transaction((tx) => this.transition(tx, productId, 'APPROVE', 'APPROVE', admin.id, p.status, { receivable: true }));
+    await this.notifications.notify(p.sellerId, { kind: 'PRODUCT_APPROVED', title: `"${p.name}" was approved`, body: 'It can now be sold and received into stock.', link: `/seller/products/${p.id}` });
     return this.prisma.product.findUnique({ where: { id: productId } });
   }
 
@@ -126,6 +128,7 @@ export class ApprovalService {
     const p = await this.prisma.product.findUnique({ where: { id: productId } });
     if (!p) throw new NotFoundException('Product not found');
     await this.prisma.$transaction((tx) => this.transition(tx, productId, 'REJECT', 'REJECT', admin.id, p.status, {}, reason));
+    await this.notifications.notify(p.sellerId, { kind: 'PRODUCT_REJECTED', title: `"${p.name}" was not approved`, body: reason, link: `/seller/products/${p.id}` });
     return this.prisma.product.findUnique({ where: { id: productId } });
   }
 
@@ -146,9 +149,10 @@ export class ApprovalService {
         ...(c.categoryId ? { categoryId: c.categoryId } : {}),
       });
       for (const s of c.skus ?? []) {
-        await tx.sku.updateMany({ where: { id: s.skuId, productId: rev.productId }, data: { priceMinor: s.priceMinor, isActive: s.isActive } });
+        await tx.sku.updateMany({ where: { id: s.skuId, productId: rev.productId }, data: { priceMinor: s.priceMinor, isActive: s.isActive, ...(s.name !== undefined ? { name: s.name.trim() || null } : {}) } });
       }
     });
+    await this.notifications.notify(rev.product.sellerId, { kind: 'EDIT_APPROVED', title: `Your changes to "${rev.product.name}" are live`, link: `/seller/products/${rev.productId}` });
     return this.prisma.product.findUnique({ where: { id: rev.productId } });
   }
 
@@ -163,6 +167,7 @@ export class ApprovalService {
       // The live product goes back to APPROVED, unchanged.
       await this.transition(tx, rev.productId, 'REVISION_REJECT', 'REVISION_REJECT', admin.id, rev.product.status, {}, reason);
     });
+    await this.notifications.notify(rev.product.sellerId, { kind: 'EDIT_REJECTED', title: `Your changes to "${rev.product.name}" were not approved`, body: reason, link: `/seller/products/${rev.productId}` });
     return this.prisma.product.findUnique({ where: { id: rev.productId } });
   }
 }

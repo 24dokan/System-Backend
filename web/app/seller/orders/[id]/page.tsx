@@ -18,11 +18,11 @@ export default function MyOrder() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2"><Card title="Items">
           <Table head={['SKU', 'Product', 'Qty', 'Price']}>
-            {d.items.map((i: any) => <tr key={i.id}><td className="px-4 py-3 font-mono">{i.skuCode}</td><td className="px-4 py-3">{i.productName}<div className="text-xs text-slate-500">{i.variationLabel}</div></td><td className="px-4 py-3">{i.qty}</td><td className="px-4 py-3">{money(i.unitPriceMinor)}</td></tr>)}
+            {d.items.map((i: any) => <tr key={i.id}><td className="px-4 py-3 font-mono">{i.skuCode}</td><td className="px-4 py-3">{i.productName}<div className="text-xs text-slate-500">{i.variationLabel}</div></td><td className="px-4 py-3">{i.qty}</td><td className="px-4 py-3">{money(i.unitPriceMinor, d.currency)}</td></tr>)}
           </Table>
           <div className="space-y-1 border-t border-slate-200 p-4 text-right text-sm">
-            <div className="text-base font-semibold">Total {money(d.totalMinor)}</div>
-            {d.commissionMinor > 0 && <div className="text-slate-500">Commission {money(d.commissionMinor)}{d.settlement ? ` · payout ${d.settlement.code}` : ''}</div>}
+            <div className="text-base font-semibold">Total {money(d.totalMinor, d.currency)}</div>
+            {d.commissionMinor > 0 && <div className="text-slate-500">Commission {money(d.commissionMinor, d.currency)}{d.settlement ? ` · payout ${d.settlement.code}` : ''}</div>}
             {(d.courier || d.trackingNo) && <div className="text-slate-500">Courier {d.courier || '-'}{d.trackingNo ? ` · tracking ${d.trackingNo}` : ''}</div>}
           </div>
         </Card></div>

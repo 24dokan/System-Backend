@@ -1,3 +1,4 @@
+import { orderFor } from '../common/sorting';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { paging } from '../common/paging';
@@ -20,7 +21,7 @@ export class CustomersService {
       ...(s ? { OR: [{ name: { contains: s, mode: 'insensitive' as const } }, { email: { contains: s, mode: 'insensitive' as const } }, { phone: { contains: s } }] } : {}),
     };
     const [rows, total, optIn] = await Promise.all([
-      this.prisma.customer.findMany({ where, orderBy: { createdAt: 'desc' }, take: limit, skip: offset, include: { group: { select: { id: true, name: true } } } }),
+      this.prisma.customer.findMany({ where, orderBy: orderFor(q.sort, { name: (d) => ({ name: d }), group: (d) => ({ group: { name: d } }), city: (d) => ({ city: d }), joined: (d) => ({ createdAt: d }), status: (d) => ({ isActive: d }) }, [{ createdAt: 'desc' }, { id: 'asc' }]), take: limit, skip: offset, include: { group: { select: { id: true, name: true } } } }),
       this.prisma.customer.count({ where }),
       this.prisma.customer.count({ where: { marketingOptIn: true } }),
     ]);

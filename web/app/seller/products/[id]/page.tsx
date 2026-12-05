@@ -143,6 +143,7 @@ function Skus({ p, editable, onSaved }: any) {
   const { busy, run } = useAction();
   const [price, setPrice] = useState('');
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [names, setNames] = useState<Record<string, string>>({});
   const label = new Map<string, string>(p.options.flatMap((o: any) => o.values.map((v: any) => [v.id, v.value] as [string, string])));
   const combos = p.options.reduce((n: number, o: any) => n * o.values.length, 1);
 
@@ -151,11 +152,26 @@ function Skus({ p, editable, onSaved }: any) {
     if (minor === null || minor <= 0) return run(async () => { throw new Error('Enter a price above zero, e.g. 59.90'); });
     if (await run(() => api(`/api/products/${p.id}/skus/generate`, { body: { priceMinor: minor } }), 'Variations generated')) onSaved();
   };
-  const savePrice = async (sku: any) => {
-    const minor = toMinor(edits[sku.id]);
-    if (minor === null || minor <= 0) return run(async () => { throw new Error('Enter a valid price'); });
-    if (await run(() => api(`/api/products/${p.id}/skus/${sku.id}`, { method: 'PATCH', body: { priceMinor: minor } }), 'Price saved')) {
-      setEdits(({ [sku.id]: _, ...rest }) => rest); onSaved();
+  const [newName, setNewName] = useState('');
+  const [newPrice, setNewPrice] = useState('');
+  const addNamed = async () => {
+    const minor = toMinor(newPrice);
+    if (newName.trim().length < 2) return run(async () => { throw new Error('Give the variation a name'); });
+    if (minor === null || minor <= 0) return run(async () => { throw new Error('Enter a price above zero, e.g. 59.90'); });
+    if (await run(() => api(`/api/products/${p.id}/skus`, { body: { name: newName.trim(), priceMinor: minor } }), 'Variation added')) { setNewName(''); setNewPrice(''); onSaved(); }
+  };
+  /** Saves the price and/or the name typed for one variation. */
+  const saveSku = async (sku: any) => {
+    const body: Record<string, unknown> = {};
+    if (edits[sku.id] !== undefined && edits[sku.id] !== fromMinor(sku.priceMinor)) {
+      const minor = toMinor(edits[sku.id]);
+      if (minor === null || minor <= 0) return run(async () => { throw new Error('Enter a valid price'); });
+      body.priceMinor = minor;
+    }
+    if (names[sku.id] !== undefined && names[sku.id].trim() !== (sku.name ?? '')) body.name = names[sku.id].trim();
+    if (!Object.keys(body).length) return;
+    if (await run(() => api(`/api/products/${p.id}/skus/${sku.id}`, { method: 'PATCH', body }), 'Variation saved')) {
+      setEdits(({ [sku.id]: _, ...rest }) => rest); setNames(({ [sku.id]: _, ...rest }) => rest); onSaved();
     }
   };
 
@@ -168,20 +184,31 @@ function Skus({ p, editable, onSaved }: any) {
           <span className="pb-2 text-xs text-slate-500">Creates one SKU per combination. Existing ones are kept.</span>
         </div>
       )}
-      {!p.skus.length ? <Empty>No variations yet. Set your options, then generate them.</Empty> : (
+      {editable && !p.options.length && (
+        <div className="mb-4 flex flex-wrap items-end gap-3 rounded-md bg-slate-50 p-4">
+          <div className="w-64"><Field label="Name a variation"><input className="input" maxLength={80} placeholder="e.g. Starter kit, Family pack" value={newName} onChange={(e) => setNewName(e.target.value)} /></Field></div>
+          <div className="w-40"><Field label="Price (RM)"><input className="input" inputMode="decimal" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="59.90" /></Field></div>
+          <button className="btn-secondary" disabled={busy} onClick={addNamed}>Add variation</button>
+          <span className="pb-2 text-xs text-slate-500">For products without options such as Size or Colour. Add as many named variations as you need.</span>
+        </div>
+      )}
+      {!p.skus.length ? <Empty>No variations yet. Set your options and generate them, or name your own variations above.</Empty> : (
         <table className="tbl">
-          <thead><tr><th>SKU</th><th>Variation</th><th className="w-48">Price (RM)</th><th></th></tr></thead>
+          <thead><tr><th>SKU</th><th>Variation</th><th className="w-64">Name</th><th className="w-48">Price (RM)</th><th></th></tr></thead>
           <tbody>
             {p.skus.map((s: any) => {
               const v = s.values.map((x: any) => label.get(x.optionValueId)).filter(Boolean).join(' / ') || 'Default';
-              const dirty = edits[s.id] !== undefined && edits[s.id] !== fromMinor(s.priceMinor);
+              const dirty = (edits[s.id] !== undefined && edits[s.id] !== fromMinor(s.priceMinor)) || (names[s.id] !== undefined && names[s.id].trim() !== (s.name ?? ''));
               return (
                 <tr key={s.id}>
-                  <td className="font-mono text-xs">{s.code}</td><td>{v}</td>
+                  <td className="font-mono text-xs">{s.code}</td><td className={s.name ? 'text-slate-500' : ''}>{v}</td>
+                  <td>{editable
+                    ? <input className="input" maxLength={80} placeholder={`Name this variation (shown as "${v}")`} value={names[s.id] ?? s.name ?? ''} onChange={(e) => setNames({ ...names, [s.id]: e.target.value })} />
+                    : (s.name || <span className="text-slate-400">-</span>)}</td>
                   <td>{editable
                     ? <input className="input" inputMode="decimal" value={edits[s.id] ?? fromMinor(s.priceMinor)} onChange={(e) => setEdits({ ...edits, [s.id]: e.target.value })} />
                     : money(s.priceMinor)}</td>
-                  <td>{dirty && <button className="btn-primary btn-sm" disabled={busy} onClick={() => savePrice(s)}>Save</button>}</td>
+                  <td>{dirty && <button className="btn-primary btn-sm" disabled={busy} onClick={() => saveSku(s)}>Save</button>}</td>
                 </tr>
               );
             })}
@@ -197,13 +224,18 @@ function Revision({ p, onClose, onDone }: any) {
   const [name, setName] = useState(p.name);
   const [description, setDescription] = useState(p.description ?? '');
   const [prices, setPrices] = useState<Record<string, string>>(Object.fromEntries(p.skus.map((s: any) => [s.id, fromMinor(s.priceMinor)])));
+  const [skuNames, setSkuNames] = useState<Record<string, string>>(Object.fromEntries(p.skus.map((s: any) => [s.id, s.name ?? ''])));
 
   const send = async () => {
     const body: any = {};
     if (name !== p.name) body.name = name;
     if (description !== (p.description ?? '')) body.description = description;
-    const skus = p.skus.filter((s: any) => prices[s.id] !== fromMinor(s.priceMinor)).map((s: any) => ({ skuId: s.id, priceMinor: toMinor(prices[s.id]) }));
-    if (skus.some((s: any) => s.priceMinor === null)) return run(async () => { throw new Error('One of the prices is not valid'); });
+    const skus = p.skus.filter((s: any) => prices[s.id] !== fromMinor(s.priceMinor) || skuNames[s.id].trim() !== (s.name ?? '')).map((s: any) => ({
+      skuId: s.id,
+      ...(prices[s.id] !== fromMinor(s.priceMinor) ? { priceMinor: toMinor(prices[s.id]) } : {}),
+      ...(skuNames[s.id].trim() !== (s.name ?? '') ? { name: skuNames[s.id].trim() } : {}),
+    }));
+    if (skus.some((s: any) => 'priceMinor' in s && s.priceMinor === null)) return run(async () => { throw new Error('One of the prices is not valid'); });
     if (skus.length) body.skus = skus;
     if (!Object.keys(body).length) return run(async () => { throw new Error('You have not changed anything'); });
     if (await run(() => api(`/api/products/${p.id}/revisions`, { body }), 'Change sent for review')) onDone();
@@ -215,10 +247,11 @@ function Revision({ p, onClose, onDone }: any) {
         <Field label="Name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Description"><textarea className="input min-h-24" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         <div>
-          <div className="mb-1 text-sm font-medium">Prices (RM)</div>
+          <div className="mb-1 text-sm font-medium">Variation names and prices (RM)</div>
           {p.skus.map((s: any) => (
-            <div key={s.id} className="mb-2 flex items-center gap-3"><span className="w-56 truncate font-mono text-xs">{s.code}</span>
-              <input className="input max-w-40" inputMode="decimal" value={prices[s.id]} onChange={(e) => setPrices({ ...prices, [s.id]: e.target.value })} /></div>
+            <div key={s.id} className="mb-2 flex flex-wrap items-center gap-3"><span className="w-40 truncate font-mono text-xs">{s.code}</span>
+              <input className="input max-w-xs flex-1" maxLength={80} aria-label={`Name for ${s.code}`} placeholder="Name (optional)" value={skuNames[s.id]} onChange={(e) => setSkuNames({ ...skuNames, [s.id]: e.target.value })} />
+              <input className="input max-w-32" inputMode="decimal" aria-label={`Price for ${s.code}`} value={prices[s.id]} onChange={(e) => setPrices({ ...prices, [s.id]: e.target.value })} /></div>
           ))}
         </div>
       </div>

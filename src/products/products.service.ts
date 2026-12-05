@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../common/current-user.decorator';
+import { orderFor } from '../common/sorting';
 import { slugify } from '../common/slugify';
 import { OptionsService } from '../options/options.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  CreateProductDto, GenerateSkusDto, ListProductsQuery, SetOptionsDto, SetProductFeaturesDto, SetProductMediaDto, UpdateProductDto, UpdateSkuDto,
+  AddSkuDto, CreateProductDto, GenerateSkusDto, ListProductsQuery, SetOptionsDto, SetProductFeaturesDto, SetProductMediaDto, UpdateProductDto, UpdateSkuDto,
 } from './dto/products.dto';
 import { MAX_COMBINATIONS, cartesian, comboKey } from './sku-combinations';
 
@@ -20,6 +21,16 @@ const FULL = {
 
 /** Statuses in which the seller may edit the product directly. */
 const DIRECTLY_EDITABLE = ['DRAFT', 'REJECTED'];
+
+/** Columns the product list can be sorted by. */
+const PRODUCT_SORTS = {
+  name: (d: 'asc' | 'desc') => ({ name: d }),
+  status: (d: 'asc' | 'desc') => ({ status: d }),
+  seller: (d: 'asc' | 'desc') => ({ seller: { name: d } }),
+  category: (d: 'asc' | 'desc') => ({ category: { name: d } }),
+  variations: (d: 'asc' | 'desc') => ({ skus: { _count: d } }),
+  created: (d: 'asc' | 'desc') => ({ createdAt: d }),
+};
 
 @Injectable()
 export class ProductsService {
@@ -85,7 +96,7 @@ export class ProductsService {
     };
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({
-        where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize,
+        where, orderBy: orderFor(q.sort, PRODUCT_SORTS, [{ createdAt: 'desc' }, { id: 'asc' }]), skip: (page - 1) * pageSize, take: pageSize,
         include: {
           category: true, seller: { select: { id: true, name: true } }, _count: { select: { skus: true } },
           skus: { select: { id: true, priceMinor: true } },
@@ -253,6 +264,18 @@ export class ProductsService {
     return this.getVisible(user, id);
   }
 
+  /** Adds one variation with a name chosen by the seller. Only for products without options, where there is nothing else to tell variations apart. */
+  async addSku(user: AuthUser, id: string, dto: AddSkuDto) {
+    const product = await this.getEditable(user, id);
+    if (product.options.length) throw new BadRequestException('This product uses options. Generate its variations and name them in the table instead.');
+    if (product.skus.length >= MAX_COMBINATIONS) throw new BadRequestException(`The maximum per product is ${MAX_COMBINATIONS} variations.`);
+    const base = (dto.code?.trim() || `${slugify(product.name).slice(0, 30)}-${slugify(dto.name)}`).toUpperCase();
+    let code = base;
+    for (let i = 2; await this.prisma.sku.findUnique({ where: { code } }); i++) code = `${base}-${i}`;
+    await this.prisma.sku.create({ data: { productId: id, code, name: dto.name.trim(), priceMinor: dto.priceMinor } });
+    return this.getVisible(user, id);
+  }
+
   async updateSku(user: AuthUser, id: string, skuId: string, dto: UpdateSkuDto) {
     await this.getEditable(user, id);
     const sku = await this.prisma.sku.findFirst({ where: { id: skuId, productId: id } });
@@ -260,7 +283,8 @@ export class ProductsService {
     if (dto.code && dto.code !== sku.code && (await this.prisma.sku.findUnique({ where: { code: dto.code } }))) {
       throw new ConflictException('SKU code already in use');
     }
-    return this.prisma.sku.update({ where: { id: skuId }, data: dto });
+    const { name, ...rest } = dto;
+    return this.prisma.sku.update({ where: { id: skuId }, data: { ...rest, ...(name !== undefined ? { name: name.trim() || null } : {}) } });
   }
 
   async deleteProduct(user: AuthUser, id: string) {

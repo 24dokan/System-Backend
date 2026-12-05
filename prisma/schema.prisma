@@ -35,6 +35,8 @@ model User {
   twoFactorEnabled Boolean @default(false)
   /// Raised to sign every refresh token out: on logout, on a password change, and when two-step login changes.
   tokenVersion Int      @default(0)
+  /// The currency this person's new orders start in. Empty means the system's base currency.
+  defaultCurrency String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -76,6 +78,7 @@ model Seller {
   shareImageMediaId String?
   bannerMediaId String? // wide picture at the top of the public store page
   about String? // a few lines about the store, shown on the public store page
+  defaultCurrency String? // the currency this seller's new orders start in; empty means the base currency
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -88,6 +91,7 @@ model Seller {
   products      Product[]
   subscriptions Subscription[]
   adBookings AdBooking[]
+  notifications Notification[]
 }
 
 /// Company and store details a seller fills in after their account is approved.
@@ -357,6 +361,8 @@ model Sku {
   id         String   @id @default(uuid())
   productId  String
   code       String   @unique
+  /// A name the seller chose for this variation ("Starter kit"). Empty means it is named after its option values ("M / Red").
+  name       String?
   priceMinor Int
   isActive   Boolean  @default(true)
   lowStockLevel Int     @default(10) // alert when sellable stock falls to this number
@@ -788,6 +794,7 @@ model Settlement {
   code            String           @unique // S-0001
   sellerId        String
   status          SettlementStatus @default(PENDING)
+  currency        String           @default("MYR") // every order in one payout is in this currency
   orderCount      Int
   grossMinor      Int
   commissionMinor Int
@@ -1270,4 +1277,34 @@ model SiteWidget {
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now())
+}
+
+// ---------- currencies ----------
+
+/// The currencies an order can be placed in. Admin adds and switches them on or off; the rate to the base currency is in ExchangeRate.
+model Currency {
+  code      String   @id // for example SGD
+  name      String
+  symbol    String
+  decimals  Int      @default(2)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ---------- seller notifications ----------
+
+/// Something that happened to a seller's store that they should hear about: an admin approved a product, a customer ordered, and so on.
+model Notification {
+  id        String    @id @default(uuid())
+  sellerId  String
+  kind      String // PRODUCT_APPROVED, ORDER_PLACED, PAYOUT_PAID, ...
+  title     String
+  body      String?
+  link      String? // a path inside the seller portal
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, readAt, createdAt])
 }

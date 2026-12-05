@@ -287,3 +287,13 @@ A review in December 2026 found a set of weaknesses; this is what was put in pla
 **Secrets.** The app checks `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` at startup: they must be set, at least 32 characters, different from each other and not the example values. In production a problem stops the server; elsewhere it prints a warning. The API reference at `/docs` is off in production unless `ENABLE_API_DOCS=true`. `npm run seed:demo` refuses to run with `NODE_ENV=production` unless `ALLOW_DEMO_SEED=true`, because it creates 25 accounts sharing one published password.
 
 **Known limits.** Rate limits and the sign-out list are per server and in memory; a shared store such as Redis would be needed for a hard guarantee across several servers. Registration still says when an email is already in use, which is a deliberate trade for a usable message, held back by the rate limit on that route.
+
+## Payouts, currencies, notifications and working as a seller
+
+- **Payout stages** (`src/accounting/payout.rules.ts`): an order becomes payable 21 days after shipping. Stages: Holding, Coming soon (7 days or less), Due (through a 3 day grace), Late, In payout (settlement pending), Paid. Colours: gray, blue, amber, red, purple, green. Admin sees payouts by stage or by vendor (a vendor opens to their own stages) and can pay chosen orders or everything shipped / everything due. One settlement is made per vendor and currency.
+- **Currencies**: admin manages the list (`/admin/currencies`); each order and settlement stores its `currency`. Sellers/admin pick a default currency; accounting views filter by currency (default MYR).
+- **Notifications**: `NotificationsService.notify(sellerId, {kind, title, body, link})` never throws. Sellers read them at `/seller/notifications`.
+- **Working as a seller**: an admin with `sellers.act_as` sends `X-Acting-Seller` (only on `/seller*` pages); `ActingAsGuard` then treats the request as that seller and keeps `actingAdminId` for the audit log.
+- **Sorting**: `?sort=field:asc|desc`; server `orderFor` / `sortRows`, web `useSort()` with sortable `Table` heads. Click cycles high-low, low-high, normal.
+- **Named variations**: products can name each variation instead of only splitting by price.
+- **Seller sign-up**: 4 steps (Individual, Store company, Store, E-invoicing) plus package, mapped onto profile fields.

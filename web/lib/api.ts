@@ -1,4 +1,5 @@
 // Thin fetch wrapper: attaches the token, refreshes it once on 401, and turns errors into readable messages.
+import { getActing } from './acting';
 
 /**
  * Not a token: just a note that this browser may hold a sign-in cookie, so the app knows whether
@@ -67,6 +68,11 @@ export async function logout(): Promise<void> {
 async function send(path: string, opts: { method?: string; body?: unknown; form?: FormData }, token?: string) {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  // On the seller screens an administrator may be working as a seller. The sign-in routes never carry this.
+  if (typeof window !== 'undefined' && !path.startsWith('/api/auth/') && window.location.pathname.startsWith('/seller')) {
+    const acting = getActing();
+    if (acting) headers['X-Acting-Seller'] = acting.id;
+  }
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.body); }

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Roles, AdminPermission } from '../common/roles.decorator';
 import {
-  CreateProductDto, GenerateSkusDto, ListProductsQuery, SetOptionsDto, SetProductFeaturesDto, SetProductMediaDto, UpdateProductDto, UpdateSkuDto,
+  AddSkuDto, CreateProductDto, GenerateSkusDto, ListProductsQuery, SetOptionsDto, SetProductFeaturesDto, SetProductMediaDto, UpdateProductDto, UpdateSkuDto,
 } from './dto/products.dto';
 import { ProductsService } from './products.service';
 
@@ -36,6 +36,9 @@ export class ProductsController {
   generate(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: GenerateSkusDto) {
     return this.products.generateSkus(u, id, dto);
   }
+
+  @Roles('SELLER') @Post(':id/skus')
+  addSku(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AddSkuDto) { return this.products.addSku(u, id, dto); }
 
   @Roles('SELLER') @Patch(':id/skus/:skuId')
   updateSku(

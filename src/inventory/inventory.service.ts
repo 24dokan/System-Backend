@@ -90,7 +90,7 @@ export class InventoryService {
     });
     return skus.map((s) => ({
       id: s.id, code: s.code, product: s.product.name, sellerId: s.product.sellerId, coverMediaId: s.product.media[0]?.mediaId ?? null, priceMinor: s.priceMinor,
-      variation: s.values.sort((a, b) => a.optionValue.option.position - b.optionValue.option.position).map((v) => v.optionValue.value).join(' / '),
+      variation: s.name?.trim() || s.values.sort((a, b) => a.optionValue.option.position - b.optionValue.option.position).map((v) => v.optionValue.value).join(' / '),
       available: s.stockLevels.reduce((n, l) => n + l.onHand - l.reserved, 0),
     }));
   }

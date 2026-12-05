@@ -17,6 +17,8 @@ export class CreateOrderDto {
   @IsOptional() @IsString() @MaxLength(60) externalRef?: string;
   @IsUUID() sellerId: string;
   @IsUUID() warehouseId: string;
+  /** Three-letter code. Left out = the person's own default currency, else the base currency. */
+  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
   @IsString() @MinLength(1) @MaxLength(120) customerName: string;
   @IsOptional() @IsString() @MaxLength(40) customerPhone?: string;
   @IsString() @MinLength(5) @MaxLength(500) address: string;
@@ -30,6 +32,7 @@ export class OrderQuery extends PageQuery {
   @IsOptional() @IsIn(STATUSES) status?: string;
   @IsOptional() @IsIn(SOURCES) source?: string;
   @IsOptional() @IsUUID() sellerId?: string;
+  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
   @IsOptional() @IsString() from?: string;
   @IsOptional() @IsString() to?: string;
 }

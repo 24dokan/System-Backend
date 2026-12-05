@@ -3,9 +3,9 @@
  * Public seller sign-up. Reached from the Become a seller page by picking a package, so the chosen
  * package arrives as ?package=<id>.
  *
- * Three steps: the account details, how the seller will pay, and then what happens next with the
- * bank details. The account is only created when the last step is submitted, because the bank
- * details come from an endpoint that needs a seller login to read.
+ * Four steps of details (individual, company and bank, store, e-invoicing), then how the seller will pay,
+ * then what happens next with the bank details. The account is only created when the payment step is
+ * submitted, because the bank details come from an endpoint that needs a seller login to read.
  */
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -14,6 +14,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { useAction } from '@/components/ui';
+import { PROFILE_OPTIONS } from '@/lib/profile-options';
 
 type Pkg = {
   id: string; name: string; tagline: string | null; priceMinor: number | null; currency: string;
@@ -36,33 +37,49 @@ function Register() {
   const { busy, run } = useAction();
 
   const [packages, setPackages] = useState<Pkg[] | null>(null);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  /** 1 to 4 are the details, 5 is how to pay, 6 is the finished screen. */
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [method, setMethod] = useState<'BANK' | 'ONLINE'>('BANK');
   const [bank, setBank] = useState<Bank>(null);
   const [problem, setProblem] = useState('');
   /** True when the account was made but asking for the package did not go through. */
   const [planFailed, setPlanFailed] = useState(false);
 
-  const [form, setForm] = useState({ brandName: '', contactFirstName: '', contactLastName: '', email: '', contactPhone: '', password: '' });
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  // Everything the four steps ask. Names match the seller profile fields on the server.
+  const [f, setF] = useState<Record<string, any>>({ country: 'Malaysia' });
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const yes = (k: string, v: boolean) => setF({ ...f, [k]: v });
 
   useEffect(() => { api<Pkg[]>('/api/store/packages').then(setPackages).catch(() => setPackages([])); }, []);
 
   const chosen = packages?.find((p) => p.id === packageId) ?? null;
-  const step1Ready = form.brandName.trim().length >= 2 && form.email.includes('@') && form.password.length >= 10;
+  const filled = (...keys: string[]) => keys.every((k) => (typeof f[k] === 'boolean' ? true : typeof f[k] === 'string' && f[k].trim() !== ''));
+  const ready: Record<number, boolean> = {
+    1: filled('brandName', 'contactFirstName', 'contactLastName', 'idNumber', 'email', 'contactPhone') && String(f.email).includes('@') && String(f.password ?? '').length >= 10,
+    2: filled('legalName', 'companyAddress', 'country', 'city', 'postcode', 'womanOwned', 'malaysianOwned', 'bankName', 'bankAccountName', 'bankAccountNumber'),
+    3: filled('stockedInMalaysia', 'cartSystem'),
+    4: filled('tinNumber', 'einvoiceContactName', 'einvoiceEmail') && String(f.einvoiceEmail).includes('@'),
+  };
 
-  /** Creates the account, asks for the chosen package, then reads the bank details to show. */
+  /** Creates the account with everything typed, asks for the chosen package, then reads the bank details to show. */
   const submit = () =>
     run(async () => {
       setProblem('');
+      const { brandName, email, password, contactFirstName, contactLastName, contactPhone, ...rest } = f;
+      // Blank answers are left out, and a website typed without http(s) gets it added, so the server does not reject them.
+      const profile: Record<string, unknown> = Object.fromEntries(
+        Object.entries(rest).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]).filter(([, v]) => v !== ''),
+      );
+      if (typeof profile.storeUrl === 'string' && !/^https?:\/\//i.test(profile.storeUrl)) profile.storeUrl = `https://${profile.storeUrl}`;
       try {
-        await registerSeller(form.brandName.trim(), form.email.trim(), form.password, {
-          contactFirstName: form.contactFirstName.trim() || undefined,
-          contactLastName: form.contactLastName.trim() || undefined,
-          contactPhone: form.contactPhone.trim() || undefined,
+        await registerSeller(brandName.trim(), email.trim(), password, {
+          contactFirstName: contactFirstName.trim(), contactLastName: contactLastName.trim(), contactPhone: contactPhone.trim(),
+          profile: { ...profile, contactEmail: email.trim() },
         });
       } catch (e: any) {
         setProblem(e.message || 'We could not create the account');
+        // Mistakes in the account itself (an email already in use, an easy password) are fixed on the first step.
+        if (/email|password|registered/i.test(e.message || '')) setStep(1);
         throw e;
       }
       // Now signed in as a seller, so these two need no extra sign-in step.
@@ -70,48 +87,127 @@ function Register() {
         await api('/api/subscriptions', { body: { packageId: chosen.id } }).catch(() => setPlanFailed(true));
       }
       setBank(await api<Bank>('/api/payment-instruction').catch(() => null));
-      setStep(3);
+      setStep(6);
     });
 
-  if (step === 3) return <Done chosen={chosen} bank={bank} method={method} planFailed={planFailed} />;
+  if (step === 6) return <Done chosen={chosen} bank={bank} method={method} planFailed={planFailed} />;
+
+  const next = (to: 2 | 3 | 4 | 5) => () => { setProblem(''); setStep(to); window.scrollTo({ top: 0 }); };
+  const back = (to: 1 | 2 | 3 | 4) => () => { setStep(to); window.scrollTo({ top: 0 }); };
+  const T = (k: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input className="input" value={f[k] ?? ''} onChange={set(k)} {...props} />;
+  const P = (k: string, options: string[]) => (
+    <select className="input" value={f[k] ?? ''} onChange={set(k)}><option value="">Choose…</option>{options.map((o) => <option key={o}>{o}</option>)}</select>
+  );
+  const YN = (k: string) => (
+    <div className="flex gap-5 py-2 text-sm">
+      {([[true, 'Yes'], [false, 'No']] as const).map(([v, label]) => (
+        <label key={label} className="flex items-center gap-2"><input type="radio" name={k} checked={f[k] === v} onChange={() => yes(k, v)} /> {label}</label>
+      ))}
+    </div>
+  );
+  const nav = (backTo: 1 | 2 | 3 | 4 | null, nextTo: 2 | 3 | 4 | 5, ok: boolean, label = 'Next') => (
+    <div className="mt-6 flex gap-2">
+      {backTo && <button className="btn-secondary" onClick={back(backTo)}>Back</button>}
+      <button className="btn-primary" disabled={!ok} onClick={next(nextTo)}>{label}</button>
+    </div>
+  );
+  const err = problem && <p className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{problem}</p>;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-10 md:px-8">
       <Link href="/become-a-seller" className="text-sm text-brand hover:underline">&larr; Back to packages</Link>
-      <h1 className="mt-3 text-2xl font-bold text-slate-900 md:text-3xl">Open your seller account</h1>
+      <h1 className="mt-3 text-2xl font-bold text-slate-900 md:text-3xl">
+        {chosen ? <>You are applying for the {chosen.name} plan</> : 'Open your seller account'}
+      </h1>
       <Steps step={step} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="card p-6">
-          {step === 1 ? (
+          {step === 1 && (
             <>
-              <h2 className="font-semibold text-slate-900">Your details</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Enough to open the account. You add your company, bank and e-invoicing details afterwards, before we approve the account.
-              </p>
-              {problem && <p className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{problem}</p>}
+              <h2 className="text-lg font-semibold text-slate-900">Individual information</h2>
+              <p className="mt-1 text-sm text-slate-600">Who is opening the account. Fields marked * are needed.</p>
+              {err}
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <L label="Store name" hint="What shoppers will see" full>
-                  <input className="input" value={form.brandName} onChange={set('brandName')} placeholder="Nur Beauty" />
-                </L>
-                <L label="First name"><input className="input" value={form.contactFirstName} onChange={set('contactFirstName')} /></L>
-                <L label="Last name"><input className="input" value={form.contactLastName} onChange={set('contactLastName')} /></L>
-                <L label="Email" hint="You sign in with this">
-                  <input className="input" type="email" autoComplete="username" value={form.email} onChange={set('email')} />
-                </L>
-                <L label="Phone"><input className="input" value={form.contactPhone} onChange={set('contactPhone')} placeholder="012-345 6789" /></L>
-                <L label="Password" hint="At least 10 characters" full>
-                  <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
-                </L>
+                <L label="Store name *" hint="What shoppers will see" full>{T('brandName', { placeholder: 'Nur Beauty' })}</L>
+                <L label="Store owner first name *">{T('contactFirstName')}</L>
+                <L label="Store owner last name *">{T('contactLastName')}</L>
+                <L label="I.C. / Passport no. *" full>{T('idNumber')}</L>
+                <L label="Email *" hint="You sign in with this">{T('email', { type: 'email', autoComplete: 'username' })}</L>
+                <L label="Phone *">{T('contactPhone', { placeholder: '012-345 6789' })}</L>
+                <L label="Password *" hint="At least 10 characters" full>{T('password', { type: 'password', autoComplete: 'new-password' })}</L>
               </div>
-              <button className="btn-primary mt-6" disabled={!step1Ready} onClick={() => setStep(2)}>Continue to payment</button>
+              {nav(null, 2, ready[1])}
             </>
-          ) : (
-            <>
-              <h2 className="font-semibold text-slate-900">How you will pay</h2>
-              <p className="mt-1 text-sm text-slate-600">Nothing is charged now. We show you the details after your account is approved.</p>
-              {problem && <p className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{problem}</p>}
+          )}
 
+          {step === 2 && (
+            <>
+              <h2 className="text-lg font-semibold text-slate-900">Store company information</h2>
+              <p className="mt-1 text-sm text-slate-600">The company behind the store, and the bank account we pay your sales into.</p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <L label="Company legal name *">{T('legalName')}</L>
+                <L label="SST registration no.">{T('sstNumber')}</L>
+                <L label="Type of seller">{P('sellerType', PROFILE_OPTIONS.sellerTypes)}</L><div />
+                <L label="Company address *" full><textarea className="input min-h-[72px]" value={f.companyAddress ?? ''} onChange={set('companyAddress')} /></L>
+                <L label="Country *">{P('country', PROFILE_OPTIONS.countries)}</L>
+                <L label="State / province">{f.country === 'Malaysia' ? P('state', PROFILE_OPTIONS.states) : T('state')}</L>
+                <L label="City *">{T('city')}</L>
+                <L label="Postcode *">{T('postcode')}</L>
+                <L label="Woman-owned business? *" hint="Counts as woman-owned if women hold more than 60% of shares">{YN('womanOwned')}</L>
+                <L label="Malaysian-owned business? *">{YN('malaysianOwned')}</L>
+              </div>
+              <h3 className="mt-7 border-t border-slate-200 pt-5 font-semibold text-slate-900">Bank account</h3>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <L label="Bank name *">{T('bankName')}</L>
+                <L label="Account owner name *">{T('bankAccountName')}</L>
+                <L label="Account number *">{T('bankAccountNumber')}</L>
+                <L label="Bank address"><textarea className="input min-h-[42px]" value={f.bankAddress ?? ''} onChange={set('bankAddress')} /></L>
+              </div>
+              {nav(1, 3, ready[2])}
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <h2 className="text-lg font-semibold text-slate-900">Store information</h2>
+              <p className="mt-1 text-sm text-slate-600">About your shop today, and who we contact for technical matters.</p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <L label="Store website">{T('storeUrl', { placeholder: 'https://' })}</L>
+                <L label="Main product category">{T('productCategory')}</L>
+                <L label="How many products does your store have?">{P('productCountRange', PROFILE_OPTIONS.productCounts)}</L>
+                <L label="Online shopping system you use now *">{P('cartSystem', PROFILE_OPTIONS.cartSystems)}</L>
+                <L label="Are your products stored in Malaysia? *" full>{YN('stockedInMalaysia')}</L>
+              </div>
+              <h3 className="mt-7 border-t border-slate-200 pt-5 font-semibold text-slate-900">Technical contact</h3>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <L label="Title">{P('techContactTitle', PROFILE_OPTIONS.titles)}</L>
+                <L label="Name">{T('techContactName')}</L>
+                <L label="Email">{T('techContactEmail', { type: 'email' })}</L>
+                <L label="Mobile">{T('techContactMobile')}</L>
+              </div>
+              {nav(2, 4, ready[3])}
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <h2 className="text-lg font-semibold text-slate-900">E-invoicing information</h2>
+              <p className="mt-1 text-sm text-slate-600">Used to send you e-invoices for the commission we charge.</p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <L label="Company TIN number *" full>{T('tinNumber')}</L>
+                <L label="E-invoice contact person *">{T('einvoiceContactName')}</L>
+                <L label="E-invoice email *">{T('einvoiceEmail', { type: 'email' })}</L>
+              </div>
+              {nav(3, 5, ready[4], 'Next: payment')}
+            </>
+          )}
+
+          {step === 5 && (
+            <>
+              <h2 className="text-lg font-semibold text-slate-900">How you will pay</h2>
+              <p className="mt-1 text-sm text-slate-600">Nothing is charged now. We show you the details after your account is approved.</p>
+              {err}
               <div className="mt-5 space-y-3">
                 <button
                   type="button" onClick={() => setMethod('BANK')}
@@ -141,7 +237,7 @@ function Register() {
               </div>
 
               <div className="mt-6 flex gap-2">
-                <button className="btn-secondary" onClick={() => setStep(1)} disabled={busy}>Back</button>
+                <button className="btn-secondary" onClick={back(4)} disabled={busy}>Back</button>
                 <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? 'Creating your account…' : 'Create my account'}</button>
               </div>
             </>
@@ -154,15 +250,21 @@ function Register() {
   );
 }
 
-function Steps({ step }: { step: 1 | 2 | 3 }) {
-  const names = ['Your details', 'Payment', 'Done'];
+/** The numbered circles from the design: four steps of details, then payment. */
+function Steps({ step }: { step: number }) {
+  const names = ['Individual Information', 'Store Company Information', 'Store Information', 'E-invoicing Information', 'Payment'];
   return (
-    <ol className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-      {names.map((n, i) => (
-        <li key={n} className={i + 1 === step ? 'font-medium text-brand' : i + 1 < step ? 'text-slate-500' : 'text-slate-400'}>
-          {i + 1}. {n}
-        </li>
-      ))}
+    <ol className="mt-6 flex items-start">
+      {names.map((n, i) => {
+        const done = i + 1 < step, current = i + 1 === step;
+        return (
+          <li key={n} className="relative flex flex-1 flex-col items-center text-center">
+            {i > 0 && <span aria-hidden className={`absolute right-1/2 top-5 h-px w-full ${done || current ? 'bg-brand' : 'bg-slate-300'}`} />}
+            <span className={`relative z-10 grid h-10 w-10 place-items-center rounded-full border text-lg ${current ? 'border-brand bg-brand text-white' : done ? 'border-brand bg-white text-brand' : 'border-slate-300 bg-white text-slate-600'}`}>{done ? '✓' : i + 1}</span>
+            <span className={`mt-2 px-1 text-xs sm:text-sm ${current ? 'font-medium text-brand' : done ? 'text-slate-600' : 'text-slate-500'}`}>{n}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -224,7 +326,7 @@ function Done({ chosen, bank, method, planFailed }: { chosen: Pkg | null; bank: 
 
         <h2 className="mt-6 font-semibold text-slate-900">What happens next</h2>
         <ol className="mt-2 space-y-2 text-sm text-slate-700">
-          <li><strong>1.</strong> Fill in your company, bank and e-invoicing details on your profile. We need these before we can approve the account.</li>
+          <li><strong>1.</strong> We check the details you gave us. You can change them any time on your store profile.</li>
           <li><strong>2.</strong> We review your details. You can add products while you wait.</li>
           <li><strong>3.</strong> Once approved, transfer the amount below. We switch your package on when the payment arrives, and your store goes live.</li>
         </ol>
@@ -251,7 +353,7 @@ function Done({ chosen, bank, method, planFailed }: { chosen: Pkg | null; bank: 
         )}
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <Link href="/seller/profile" className="btn-primary">Fill in my business details</Link>
+          <Link href="/seller/profile" className="btn-primary">Check my business details</Link>
           <Link href="/seller/plan" className="btn-secondary">Package &amp; payment</Link>
         </div>
       </div>

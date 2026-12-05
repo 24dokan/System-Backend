@@ -11,6 +11,8 @@ class SkuChangeDto {
   @IsUUID() skuId: string;
   @IsOptional() @IsInt() @Min(0) priceMinor?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** A new name for the variation. An empty string goes back to the option values. */
+  @IsOptional() @IsString() @MaxLength(80) name?: string;
 }
 
 /** What a seller may change on an approved product. Options and SKU structure are not revisable (stock depends on them). */

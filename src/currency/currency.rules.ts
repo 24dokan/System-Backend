@@ -1,5 +1,5 @@
 export const BASE_CURRENCY = 'MYR';
-/** Currencies the system knows about. Only MYR is used for now. */
+/** The starting list, copied into the database by the migration. From then on admin manages the list in the back office. */
 export const CURRENCIES = [
   { code: 'MYR', name: 'Malaysian ringgit', symbol: 'RM', decimals: 2 },
   { code: 'SGD', name: 'Singapore dollar', symbol: 'S$', decimals: 2 },
@@ -18,4 +18,12 @@ export function toBase(amountMinor: number, rateToBase: number): number {
 export function fromBase(amountMinor: number, rateToBase: number): number {
   if (!(rateToBase > 0)) throw new Error('Exchange rate must be above zero');
   return Math.round(amountMinor / rateToBase);
+}
+
+/** Converts between any two currencies through the base currency. `rates` is the value of 1 unit of each currency in base. */
+export function convertMinor(amountMinor: number, from: string, to: string, rates: Record<string, number>): number {
+  if (from === to) return amountMinor;
+  const a = rates[from], b = rates[to];
+  if (!(a > 0) || !(b > 0)) throw new Error(`No exchange rate for ${!(a > 0) ? from : to}`);
+  return Math.round((amountMinor * a) / b);
 }

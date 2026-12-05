@@ -54,7 +54,7 @@ export class PricingService {
       const p = priceNow(s.priceMinor, s.id, promos.get(s.productId) ?? []);
       const available = live ? stock.get(s.id) ?? 0 : 0;
       out.push({
-        skuId: s.id, code: s.code, productId: s.productId, productName: s.product.name, slug: s.product.seoSlug, variation: variationLabel(s.values),
+        skuId: s.id, code: s.code, productId: s.productId, productName: s.product.name, slug: s.product.seoSlug, variation: s.name?.trim() || variationLabel(s.values),
         sellerId: s.product.seller.id, sellerName: s.product.seller.name, mediaId: s.product.media[0]?.mediaId ?? null,
         unitPriceMinor: p.priceMinor, compareAtMinor: p.compareAtMinor, qty, lineMinor: p.priceMinor * qty, available,
         problem: !live ? 'UNAVAILABLE' : available <= 0 ? 'OUT_OF_STOCK' : qty > available ? 'NOT_ENOUGH' : null,

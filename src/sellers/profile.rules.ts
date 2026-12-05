@@ -38,3 +38,24 @@ export const PROFILE_OPTIONS = {
     'Selangor', 'Terengganu', 'Wilayah Persekutuan Kuala Lumpur', 'Wilayah Persekutuan Labuan', 'Wilayah Persekutuan Putrajaya',
   ],
 };
+
+/**
+ * Tidies profile details typed on a form: text is trimmed, blank text becomes "not filled in", and anything that
+ * is not a profile field is dropped. Used by the sign-up form and the profile page.
+ */
+export function cleanProfile(input: Record<string, unknown> | null | undefined): Record<string, string | boolean | null> {
+  const out: Record<string, string | boolean | null> = {};
+  const allowed = new Set<string>([...REQUIRED_FIELDS.map(([k]) => k as string), ...OPTIONAL_FIELDS]);
+  for (const [k, v] of Object.entries(input ?? {})) {
+    if (!allowed.has(k)) continue;
+    if (typeof v === 'string') out[k] = v.trim() === '' ? null : v.trim();
+    else if (typeof v === 'boolean' || v === null) out[k] = v;
+  }
+  return out;
+}
+
+/** Profile fields that are asked for but not required before a seller can submit products. */
+export const OPTIONAL_FIELDS = [
+  'sstNumber', 'sellerType', 'state', 'bankAddress', 'storeUrl', 'productCategory', 'productCountRange',
+  'techContactTitle', 'techContactName', 'techContactEmail', 'techContactMobile',
+] as const;

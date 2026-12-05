@@ -137,7 +137,7 @@ export class CatalogService {
     const skus = p.skus.map((s) => {
       const price = priceNow(s.priceMinor, s.id, promos.get(p.id) ?? []);
       const available = stock.get(s.id) ?? 0;
-      return { id: s.id, code: s.code, label: variationLabel(s.values), optionValueIds: s.values.map((v) => v.optionValueId), priceMinor: price.priceMinor, compareAtMinor: price.compareAtMinor, available: Math.min(available, MAX_LINE_QTY), stock: stockLabel(available) };
+      return { id: s.id, code: s.code, label: s.name?.trim() || variationLabel(s.values), optionValueIds: s.values.map((v) => v.optionValueId), priceMinor: price.priceMinor, compareAtMinor: price.compareAtMinor, available: Math.min(available, MAX_LINE_QTY), stock: stockLabel(available) };
     });
     const related = await this.prisma.product.findMany({ where: { AND: [{ ...LIVE, skus: { some: { isActive: true } } }, { categoryId: p.categoryId, id: { not: p.id } }] }, include: this.cardInclude, orderBy: { createdAt: 'desc' }, take: 8 });
     return {

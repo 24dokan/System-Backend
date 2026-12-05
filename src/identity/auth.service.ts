@@ -1,3 +1,4 @@
+import { cleanProfile, missingFields } from '../sellers/profile.rules';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -68,15 +69,15 @@ export class AuthService {
     const user = await this.prisma.$transaction(async (tx) => {
       const seller = await tx.seller.create({ data: { name: dto.brandName, slug } });
       // What the sign-up form collected, so the seller does not type it again on the profile screen.
-      await tx.sellerProfile.create({
-        data: {
-          sellerId: seller.id,
-          contactFirstName: dto.contactFirstName ?? null,
-          contactLastName: dto.contactLastName ?? null,
-          contactEmail: email,
-          contactPhone: dto.contactPhone ?? null,
-        },
-      });
+      const extra = cleanProfile(dto.profile);
+      const data = {
+        ...extra,
+        contactFirstName: dto.contactFirstName ?? extra.contactFirstName ?? null,
+        contactLastName: dto.contactLastName ?? extra.contactLastName ?? null,
+        contactEmail: extra.contactEmail ?? email,
+        contactPhone: dto.contactPhone ?? extra.contactPhone ?? null,
+      };
+      await tx.sellerProfile.create({ data: { ...data, sellerId: seller.id, completedAt: missingFields(data).length === 0 ? new Date() : null } });
       return tx.user.create({ data: { email, passwordHash, role: 'SELLER', sellerId: seller.id, name: fullName || null } });
     });
     return this.issueTokens(user);

@@ -1,4 +1,6 @@
-import { IsEmail, IsOptional, IsString, Length, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsEmail, IsOptional, IsString, Length, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { UpdateProfileDto } from '../../sellers/dto/profile.dto';
 import { IsStrongPassword } from '../../common/validators';
 
 export class RegisterSellerDto {
@@ -12,6 +14,11 @@ export class RegisterSellerDto {
   @IsOptional() @IsString() @MaxLength(60) contactFirstName?: string;
   @IsOptional() @IsString() @MaxLength(60) contactLastName?: string;
   @IsOptional() @IsString() @MaxLength(40) contactPhone?: string;
+  /**
+   * Everything else the four-step sign-up form asks: company, bank, store and e-invoicing details.
+   * Every field is optional, so a seller who skips a step can still finish it later on the profile page.
+   */
+  @IsOptional() @ValidateNested() @Type(() => UpdateProfileDto) profile?: UpdateProfileDto;
 }
 
 export class LoginDto {

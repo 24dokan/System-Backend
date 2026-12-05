@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
+import { Acting, getActing, setActing } from '@/lib/acting';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from './ui';
 
@@ -10,7 +12,7 @@ type Group = { title?: string; items: Item[] };
 
 const SELLER_NAV: Group[] = [
   { items: [{ href: '/seller', label: 'Dashboard' }] },
-  { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/security', label: 'Your sign-in' }, { href: '/seller/team', label: 'Team logins' }] },
+  { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/security', label: 'Your sign-in' }, { href: '/seller/team', label: 'Team logins' }, { href: '/seller/notifications', label: 'Notifications' }] },
   { title: 'Products', items: [{ href: '/seller/products', label: 'My products' }, { href: '/seller/promotions', label: 'Promotions' }, { href: '/seller/import', label: 'Import / export' }] },
   { title: 'Orders & stock', items: [{ href: '/seller/orders', label: 'My orders' }, { href: '/seller/stock', label: 'My stock' }] },
   { title: 'Money', items: [{ href: '/seller/earnings', label: 'Earnings & payouts' }, { href: '/seller/commission', label: 'Commission per order' }, { href: '/seller/reports', label: 'Sales report' }] },
@@ -49,11 +51,11 @@ const ADMIN_NAV: Group[] = [
     { href: '/admin/warehouses', label: 'Warehouses', perm: 'warehouses.manage' },
   ] },
   { title: 'Accounting', items: [
-    { href: '/admin/accounting', label: 'Seller balances', perm: 'accounting.view' }, { href: '/admin/settlements', label: 'Payouts', perm: 'accounting.view' },
+    { href: '/admin/accounting', label: 'Payouts due (by stage or vendor)', perm: 'accounting.view' }, { href: '/admin/settlements', label: 'Payout records', perm: 'accounting.view' },
     { href: '/admin/completed-payments', label: 'Completed payments', perm: 'accounting.view' }, { href: '/admin/commission', label: 'Commission per order', perm: 'accounting.view' },
   ] },
   { title: 'Reports', items: [{ href: '/admin/reports', label: 'Sales reports', perm: 'reports.view' }, { href: '/admin/discrepancies', label: 'Discrepancies', perm: 'reports.view' }] },
-  { title: 'Settings', items: [{ href: '/admin/packages', label: 'Packages', perm: 'packages.manage' }, { href: '/admin/bank', label: 'Bank details', perm: 'bank.manage' }] },
+  { title: 'Settings', items: [{ href: '/admin/packages', label: 'Packages', perm: 'packages.manage' }, { href: '/admin/bank', label: 'Bank details', perm: 'bank.manage' }, { href: '/admin/currencies', label: 'Currencies', perm: 'currency.manage' }] },
   { title: 'Staff', items: [
     { href: '/admin/staff', label: 'Staff', perm: 'staff.manage' }, { href: '/admin/roles', label: 'Roles & permissions', perm: 'roles.manage' },
     { href: '/admin/audit', label: 'Audit log', perm: 'audit.view' }, { href: '/admin/security', label: 'Your sign-in' },
@@ -65,14 +67,19 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
   const { user, loading, logout, can } = useAuth();
   const router = useRouter();
   const path = usePathname();
+  // An administrator may open the seller portal to work as a seller. The choice is kept for this tab only.
+  const [acting, setActingState] = useState<Acting | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setActingState(getActing()); setReady(true); }, [path]);
+  const asSeller = role === 'SELLER' && user?.role === 'ADMIN' && !!acting;
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !ready) return;
     if (!user) router.replace('/login');
-    else if (user.role !== role) router.replace(user.role === 'ADMIN' ? '/admin' : user.role === 'SELLER' ? '/seller' : '/');
-  }, [user, loading, role, router]);
+    else if (user.role !== role && !asSeller) router.replace(user.role === 'ADMIN' ? '/admin' : user.role === 'SELLER' ? '/seller' : '/');
+  }, [user, loading, ready, role, router, asSeller]);
 
-  if (loading || !user || user.role !== role) return <Spinner />;
+  if (loading || !ready || !user || (user.role !== role && !asSeller)) return <Spinner />;
   const allNav = role === 'ADMIN' ? ADMIN_NAV : SELLER_NAV;
   // Staff only see the screens their role allows. Empty groups disappear.
   const nav = allNav.map((g) => ({ ...g, items: g.items.filter((it) => !it.perm || can(it.perm)) })).filter((g) => g.items.length);
@@ -83,6 +90,12 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
 
   return (
     <div className="min-h-screen">
+      {asSeller && (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden md:px-8">
+          <span>You are working inside <b>{acting!.name}</b>&apos;s seller account. Everything you do here is done for them, and is recorded under your name.</span>
+          <button className="rounded border border-amber-700 px-3 py-1 font-medium hover:bg-amber-200" onClick={() => { setActing(null); setActingState(null); router.push('/admin/sellers'); }}>Back to the back office</button>
+        </div>
+      )}
       <TopBar role={role} user={user} onLogout={logout} nav={nav} active={active} />
       <main className="w-full p-4 md:px-8 md:py-5">{children}</main>
     </div>
@@ -114,6 +127,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
           <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
         </Link>
         <div className="flex items-center gap-3 text-sm">
+          {role === 'SELLER' && <Bell />}
           <span className="hidden sm:inline">{user.name || user.email}{role === 'ADMIN' ? ` · ${user.superAdmin ? 'Super admin' : user.staffRole}` : ''}</span>
           <button className="rounded border border-white/60 px-3 py-1 text-white hover:bg-white/10" onClick={onLogout}>Log out</button>
         </div>
@@ -147,5 +161,25 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
         </form>
       </nav></div>
     </header>
+  );
+}
+
+/** The bell in the seller portal: how many things happened to the store that the seller has not read yet. */
+function Bell() {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = () => api<{ unread: number }>('/api/notifications/unread-count').then((r) => alive && setUnread(r.unread)).catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    const onRead = () => load();
+    window.addEventListener('notifications-changed', onRead);
+    return () => { alive = false; clearInterval(t); window.removeEventListener('notifications-changed', onRead); };
+  }, []);
+  return (
+    <Link href="/seller/notifications" aria-label={unread ? `${unread} unread notifications` : 'Notifications'} title="Notifications" className="relative grid h-8 w-8 place-items-center rounded text-white hover:bg-white/10">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>
+      {unread > 0 && <span className="absolute -right-1 -top-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-white px-1 text-[11px] font-bold text-brand">{unread > 99 ? '99+' : unread}</span>}
+    </Link>
   );
 }

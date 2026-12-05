@@ -8,21 +8,40 @@ import { toCsv } from '../import-export/csv.util';
 import { StockService } from '../inventory/stock.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { commissionOf } from '../accounting/commission.rules';
+import { orderFor } from '../common/sorting';
+import { CurrencyService } from '../currency/currency.service';
+import { BASE_CURRENCY, convertMinor } from '../currency/currency.rules';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateOrderDto, OrderQuery } from './dto/orders.dto';
 import { MAX_ORDER_ROWS, ORDER_COLUMNS, ORDER_REQUIRED, ParsedOrder, buildOrders } from './order.import';
 
-const variationOf = (values: { optionValue: { value: string; option: { position: number } } }[]) =>
-  [...values].sort((a, b) => a.optionValue.option.position - b.optionValue.option.position).map((v) => v.optionValue.value).join(' / ');
+const variationName = (sku: { name?: string | null; values: { optionValue: { value: string; option: { position: number } } }[] }) =>
+  sku.name?.trim() || [...sku.values].sort((a, b) => a.optionValue.option.position - b.optionValue.option.position).map((v) => v.optionValue.value).join(' / ');
+
+/** Columns an order list can be sorted by. */
+const ORDER_SORTS = {
+  number: (d: 'asc' | 'desc') => ({ number: d }),
+  status: (d: 'asc' | 'desc') => ({ status: d }),
+  date: (d: 'asc' | 'desc') => ({ placedAt: d }),
+  customer: (d: 'asc' | 'desc') => ({ customerName: d }),
+  seller: (d: 'asc' | 'desc') => ({ seller: { name: d } }),
+  shipping: (d: 'asc' | 'desc') => ({ shippingMinor: d }),
+  total: (d: 'asc' | 'desc') => ({ totalMinor: d }),
+  currency: (d: 'asc' | 'desc') => ({ currency: d }),
+};
 
 @Injectable()
 export class OrdersService {
-  constructor(private prisma: PrismaService, private stock: StockService) {}
+  constructor(private prisma: PrismaService, private stock: StockService, private currencies: CurrencyService, private notifications: NotificationsService) {}
 
   // ---------- create ----------
 
   /** Creates one order and sets its stock aside, all in one transaction. */
   async create(user: AuthUser, dto: CreateOrderDto) {
     const id = await this.prisma.$transaction((tx) => this.createIn(tx, user, dto));
+    const made = await this.prisma.order.findUniqueOrThrow({ where: { id }, select: { sellerId: true, number: true, currency: true, totalMinor: true } });
+    // Told only when someone other than the seller made the order (an admin, for example).
+    if (user.sellerId !== made.sellerId) await this.notifications.notify(made.sellerId, { kind: 'ORDER_PLACED', title: `New order #${made.number}`, body: `Total ${(made.totalMinor / 100).toFixed(2)} ${made.currency}`, link: `/seller/orders/${id}` });
     return this.get(user, id);
   }
 
@@ -31,6 +50,11 @@ export class OrdersService {
     const [seller, warehouse] = await Promise.all([tx.seller.findUnique({ where: { id: dto.sellerId } }), tx.warehouse.findUnique({ where: { id: dto.warehouseId } })]);
     if (!seller || seller.status !== 'APPROVED') throw new BadRequestException('Choose an approved seller');
     if (!warehouse?.isActive) throw new BadRequestException('Warehouse not found or switched off');
+    // Which currency this order is in: the one asked for, else the person's own default. Shoppers pay in the base currency.
+    const active = await this.currencies.active();
+    const currency = dto.currency ?? (user.role === 'CUSTOMER' ? BASE_CURRENCY : (await this.currencies.defaultFor({ ...user, sellerId: dto.sellerId })));
+    if (!active.some((c) => c.code === currency)) throw new BadRequestException(`${currency} is not switched on. Choose another currency.`);
+    const rates = await this.currencies.rates();
     const ref = dto.externalRef?.trim() || null;
     if (ref && (await tx.order.findFirst({ where: { source: dto.source, externalRef: ref }, select: { number: true } }))) {
       throw new ConflictException(`An order with reference ${ref} from ${dto.source} already exists`);
@@ -39,7 +63,7 @@ export class OrdersService {
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Each variation can appear only once. Raise the quantity instead.');
     const skus = await tx.sku.findMany({
       where: { id: { in: ids } },
-      include: { product: { select: { name: true, sellerId: true, status: true, category: { select: { commissionPercent: true } } } }, values: { include: { optionValue: { include: { option: true } } } } },
+      include: { product: { select: { name: true, sellerId: true, status: true, currency: true, category: { select: { commissionPercent: true } } } }, values: { include: { optionValue: { include: { option: true } } } } },
     });
     if (skus.length !== ids.length) throw new BadRequestException('A variation in this order no longer exists');
     for (const s of skus) {
@@ -48,7 +72,8 @@ export class OrdersService {
     }
     const lines = dto.items.map((i) => {
       const s = skus.find((x) => x.id === i.skuId)!;
-      const unitPriceMinor = i.unitPriceMinor ?? s.priceMinor;
+      // A price typed on the order is in the order's currency. Otherwise the variation's price is converted into it.
+      const unitPriceMinor = i.unitPriceMinor ?? (s.product.currency === currency ? s.priceMinor : convertMinor(s.priceMinor, s.product.currency, currency, rates));
       // The category's commission rate is fixed on the order now, so later rate changes do not touch past orders.
       const percent = Number(s.product.category.commissionPercent);
       return { sku: s, qty: i.qty, unitPriceMinor, percent, commissionMinor: commissionOf(unitPriceMinor, i.qty, percent) };
@@ -60,7 +85,7 @@ export class OrdersService {
     const number = await nextNumber(tx, 'order', 10000);
     const order = await tx.order.create({
       data: {
-        number, source: dto.source, externalRef: ref, sellerId: dto.sellerId, warehouseId: dto.warehouseId,
+        number, source: dto.source, externalRef: ref, sellerId: dto.sellerId, warehouseId: dto.warehouseId, currency,
         customerName: dto.customerName.trim(), customerPhone: dto.customerPhone?.trim() || null, address: dto.address.trim(),
         itemsMinor, shippingMinor, discountMinor, totalMinor: itemsMinor + shippingMinor - discountMinor, commissionMinor: lines.reduce((n, l) => n + l.commissionMinor, 0), note: dto.note, createdById: user.id,
         customerId: extra.customerId, paymentMethod: extra.paymentMethod,
@@ -69,7 +94,7 @@ export class OrdersService {
     });
     for (const l of lines) {
       const item = await tx.orderItem.create({
-        data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.product.name, variationLabel: variationOf(l.sku.values), skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.unitPriceMinor, commissionPercent: l.percent },
+        data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.product.name, variationLabel: variationName(l.sku), skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.unitPriceMinor, commissionPercent: l.percent },
       });
       await this.stock.reserve(tx, { orderItemId: item.id, skuId: l.sku.id, warehouseId: dto.warehouseId, qty: l.qty, label: l.sku.code }, { userId: user.id, refLabel: `#${number}` });
     }
@@ -149,6 +174,7 @@ export class OrdersService {
       ...this.scope(user),
       ...(q.status ? { status: q.status as never } : {}), ...(q.source ? { source: q.source as never } : {}),
       ...(q.sellerId && user.role !== 'SELLER' ? { sellerId: q.sellerId } : {}),
+      ...(q.currency ? { currency: q.currency } : {}),
       ...(q.from || q.to ? { placedAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(q.to) } : {}) } } : {}),
       ...(s ? { OR: [
         ...(num !== null ? [{ number: num }] : []),
@@ -159,7 +185,8 @@ export class OrdersService {
     };
     const [rows, total, counts] = await Promise.all([
       this.prisma.order.findMany({
-        where, orderBy: { createdAt: 'desc' }, take: limit, skip: offset,
+        where, take: limit, skip: offset,
+        orderBy: orderFor(q.sort, ORDER_SORTS, [{ createdAt: 'desc' }, { id: 'asc' }]),
         include: { seller: { select: { name: true } }, warehouse: { select: { name: true } }, items: { select: { qty: true } } },
       }),
       this.prisma.order.count({ where }),
@@ -176,7 +203,7 @@ export class OrdersService {
     const o = await this.prisma.order.findFirst({
       where: { id, ...this.scope(user) },
       include: {
-        seller: { select: { id: true, name: true } }, warehouse: { select: { id: true, name: true } }, customer: { select: { id: true, name: true, email: true } },
+        seller: { select: { id: true, name: true, slug: true, status: true, profile: { select: { contactFirstName: true, contactLastName: true, contactEmail: true, contactPhone: true, legalName: true, city: true, state: true, country: true } } } }, warehouse: { select: { id: true, name: true } }, customer: { select: { id: true, name: true, email: true } },
         items: { include: { allocations: { include: { stockLevel: { select: { location: true } } } } }, orderBy: { skuCode: 'asc' } },
         events: { orderBy: { createdAt: 'asc' } }, returns: true, settlement: { select: { id: true, code: true, status: true } },
       },

@@ -1,9 +1,10 @@
 'use client';
+import { setActing } from './acting';
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
 import { api, logout as endSession, mightBeSignedIn, setTokens } from './api';
 
 /** The person signing up, collected by the public seller form so they do not type it again later. */
-export type SellerContact = { contactFirstName?: string; contactLastName?: string; contactPhone?: string };
+export type SellerContact = { contactFirstName?: string; contactLastName?: string; contactPhone?: string; /** Company, bank, store and e-invoicing details from the longer sign-up form. */ profile?: Record<string, unknown> };
 
 export type User = {
   id: string; role: 'ADMIN' | 'SELLER' | 'WAREHOUSE_STAFF'; sellerId: string | null;
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       finish(await api('/api/auth/register-seller', { body: { brandName, email, password, ...(contact ?? {}) } })),
     logout: () => {
       // Ends every session of this person on the server, not only this browser.
+      setActing(null);
       endSession().finally(() => { setUser(null); window.location.href = '/login'; });
     },
   };

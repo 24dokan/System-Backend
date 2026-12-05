@@ -4,16 +4,25 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import { Badge, Empty, Field, Modal, PageHeader, Spinner, StatusBadge, useAction, useLoad } from '@/components/ui';
-import { ListLayout, PanelField } from '@/components/inventory';
+import { ListLayout, PanelField, Table, useSort } from '@/components/inventory';
+import { startWorkingAs } from '@/components/WorkAs';
+import { useAuth } from '@/lib/auth';
+import { useRouter } from 'next/navigation';
 
 export default function Sellers() {
+  const router = useRouter();
+  const { can } = useAuth();
+  const { sort, toggle } = useSort();
   const [status, setStatus] = useState('');
   const { data, loading, reload } = useLoad(() => api(`/api/sellers${status ? `?status=${status}` : ''}`), [status]);
   const { busy, run } = useAction();
   const [search, setSearch] = useState('');
   const [declining, setDeclining] = useState<any | null>(null);
   const approve = async (id: string) => { if (await run(() => api(`/api/sellers/${id}/approve`, { method: 'POST' }), 'Seller approved')) reload(); };
-  const shown = (data ?? []).filter((s: any) => !search.trim() || `${s.name} ${s.slug}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const [field, dir] = sort.split(':');
+  const key = (s: any) => (field === 'name' ? s.name.toLowerCase() : field === 'status' ? s.status : field === 'profile' ? (s.profile?.completedAt ? 1 : 0) : s.createdAt);
+  const shown = (data ?? []).filter((s: any) => !search.trim() || `${s.name} ${s.slug}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a: any, b: any) => (field ? (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * (dir === 'asc' ? 1 : -1) : 0));
   return (
     <>
       <PageHeader title="Sellers" subtitle="A brand and a seller are the same thing" />
@@ -24,24 +33,22 @@ export default function Sellers() {
       </>}>
         <div className="-mx-5 -mb-5">
         {loading || !data ? <Spinner /> : !shown.length ? <Empty>No sellers.</Empty> : (
-          <table className="tbl">
-            <thead><tr><th>Brand</th><th>Status</th><th>Profile</th><th>Registered</th><th></th></tr></thead>
-            <tbody>
+          <Table sort={sort} onSort={toggle} head={[{ label: 'Brand', sort: 'name' }, { label: 'Status', sort: 'status' }, { label: 'Profile', sort: 'profile' }, { label: 'Registered', sort: 'created' }, '']}>
               {shown.map((s: any) => (
                 <tr key={s.id}>
-                  <td><div className="font-medium">{s.name}</div><div className="text-xs text-slate-400">{s.slug}</div></td>
-                  <td><StatusBadge status={s.status} /></td>
-                  <td>{s.profile?.completedAt ? <Badge tone="green">Complete</Badge> : <Badge>{s.status === 'APPROVED' ? 'Incomplete' : 'Not started'}</Badge>}</td>
-                  <td className="text-slate-500">{date(s.createdAt)}</td>
-                  <td className="text-right">
+                  <td className="px-4 py-3"><div className="font-medium">{s.name}</div><div className="text-xs text-slate-400">{s.slug}</div></td>
+                  <td className="px-4 py-3"><StatusBadge status={s.status} /></td>
+                  <td className="px-4 py-3">{s.profile?.completedAt ? <Badge tone="green">Complete</Badge> : <Badge>{s.status === 'APPROVED' ? 'Incomplete' : 'Not started'}</Badge>}</td>
+                  <td className="px-4 py-3 text-slate-500">{date(s.createdAt)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
                     <Link className="btn-secondary btn-sm mr-2" href={`/admin/sellers/${s.id}`}>Profile</Link>
+                    {s.status === 'APPROVED' && can('sellers.act_as') && <button className="btn-secondary btn-sm mr-2" title="Open their seller portal and work as them" onClick={() => startWorkingAs(router, s)}>Work as seller</button>}
                     {s.status !== 'APPROVED' && <button className="btn-primary btn-sm mr-2" disabled={busy} onClick={() => approve(s.id)}>Approve</button>}
                     {s.status !== 'SUSPENDED' && <button className="btn-secondary btn-sm" disabled={busy} onClick={() => setDeclining(s)}>{s.status === 'PENDING' ? 'Decline' : 'Suspend'}</button>}
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+          </Table>
         )}
       </div>
       </ListLayout>

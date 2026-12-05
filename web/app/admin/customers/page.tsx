@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Badge, Field, Modal, PageHeader, useAction, useLoad } from '@/components/ui';
-import { ListLayout, PagerBar, PanelField, Table, qs, useDebounced, useQuerySearch } from '@/components/inventory';
+import { ListLayout, PagerBar, PanelField, Table, qs, useDebounced, useQuerySearch, useSort } from '@/components/inventory';
 import { useAuth } from '@/lib/auth';
 import { date } from '@/lib/format';
 
@@ -17,8 +17,9 @@ export default function Customers() {
   const [adding, setAdding] = useState(false);
   useQuerySearch(setSearch);
   const s = useDebounced(search);
+  const { sort, toggle } = useSort();
   const groups = useLoad<any[]>(() => api('/api/customer-groups'));
-  const list = useLoad<any>(() => api(`/api/customers${qs({ search: s, groupId, optIn, active, page, pageSize: 25 })}`), [s, groupId, optIn, active, page]);
+  const list = useLoad<any>(() => api(`/api/customers${qs({ search: s, groupId, optIn, active, sort, page, pageSize: 25 })}`), [s, groupId, optIn, active, page, sort]);
   const d = list.data;
   const reset = () => { setSearch(''); setGroup(''); setOptIn(''); setActive(''); setPage(1); };
   const pick = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => { set(e.target.value); setPage(1); };
@@ -34,7 +35,7 @@ export default function Customers() {
       </>}>
         {list.error && <div className="mb-3 rounded bg-red-50 p-3 text-sm text-red-700">{list.error}</div>}
         {d && <PagerBar page={d.page} pageSize={d.pageSize} total={d.total} onPage={setPage} />}
-        <Table head={['Customer', 'Group', 'City', 'Marketing', 'Joined', 'Status']} empty={d && !d.rows.length ? 'No customers match.' : undefined}>
+        <Table sort={sort} onSort={(f) => { toggle(f); setPage(1); }} head={[{ label: 'Customer', sort: 'name' }, { label: 'Group', sort: 'group' }, { label: 'City', sort: 'city' }, 'Marketing', { label: 'Joined', sort: 'joined' }, { label: 'Status', sort: 'status' }]} empty={d && !d.rows.length ? 'No customers match.' : undefined}>
           {d?.rows.map((c: any) => (
             <tr key={c.id}>
               <td className="px-4 py-3"><Link className="font-medium text-brand" href={`/admin/customers/${c.id}`}>{c.name}</Link><div className="text-xs text-slate-500">{c.email}</div></td>

@@ -3,6 +3,7 @@ import { OrderStatus } from '@prisma/client';
 import { AuthUser } from '../common/current-user.decorator';
 import { nextNumber, padCode } from '../common/counter.util';
 import { StockService } from '../inventory/stock.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const NEXT: Record<string, { from: OrderStatus[]; to: OrderStatus; action: string; at?: 'packedAt' | 'shippedAt' }> = {
@@ -12,7 +13,7 @@ const NEXT: Record<string, { from: OrderStatus[]; to: OrderStatus; action: strin
 
 @Injectable()
 export class FulfilmentService {
-  constructor(private prisma: PrismaService, private stock: StockService) {}
+  constructor(private prisma: PrismaService, private stock: StockService, private notifications: NotificationsService) {}
 
   /** Moves orders one step along: pack, then ready for pickup. Orders that cannot move are reported, not failed. */
   async advance(user: AuthUser, step: 'pack' | 'ready', ids: string[]) {
@@ -36,13 +37,16 @@ export class FulfilmentService {
     const skipped: { id: string; reason: string }[] = [];
     for (const id of ids) {
       try {
+        let told: { sellerId: string; number: number } | null = null;
         await this.prisma.$transaction(async (tx) => {
           const claimed = await tx.order.updateMany({ where: { id, status: { in: ['PACKED', 'WAITING_PICKUP'] } }, data: { status: 'SHIPPED', shippedAt: new Date(), ...(courier?.trim() ? { courier: courier.trim() } : {}) } });
           if (!claimed.count) throw new BadRequestException('Pack the order first');
           const o = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: { select: { id: true } } } });
           await this.stock.ship(tx, o.items.map((i) => i.id), { userId: user.id, refLabel: `#${o.number}` });
           await tx.orderEvent.create({ data: { orderId: id, action: 'SHIPPED', userId: user.id, note: courier?.trim() ? `Collected by ${courier.trim()}` : null } });
+          told = { sellerId: o.sellerId, number: o.number };
         });
+        if (told) await this.notifications.notify((told as { sellerId: string }).sellerId, { kind: 'ORDER_SHIPPED', title: `Order #${(told as { number: number }).number} was shipped`, link: `/seller/orders/${id}` });
         done.push(id);
       } catch (e) { skipped.push({ id, reason: (e as Error).message }); }
     }

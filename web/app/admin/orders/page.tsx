@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { PageHeader, useAction, useLoad } from '@/components/ui';
-import { ListLayout, Pager, PagerBar, PanelField, Paged, Table, qs, useDebounced, useQuerySearch } from '@/components/inventory';
+import { ListLayout, Pager, PagerBar, PanelField, Paged, Table, qs, useDebounced, useQuerySearch, useSort } from '@/components/inventory';
 import { OrderBadge, SOURCES, SOURCE_LABEL, STATUS_LABEL, orderNo } from '@/components/orders';
 import { date, money } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
@@ -16,12 +16,13 @@ export default function Orders() {
   const [sellerId, setSellerId] = useState('');
   const sellers = useLoad<any[]>(() => api('/api/sellers/options'));
   const [page, setPage] = useState(1);
+  const { sort, toggle } = useSort();
   const [picked, setPicked] = useState<string[]>([]);
   useQuerySearch(setSearch);
   const ds = useDebounced(search);
-  const list = useLoad<Paged<any> & { counts: Record<string, number> }>(() => api(`/api/orders${qs({ status, source, sellerId, search: ds, page, pageSize: 25 })}`), [status, source, sellerId, ds, page]);
+  const list = useLoad<Paged<any> & { counts: Record<string, number> }>(() => api(`/api/orders${qs({ status, source, sellerId, search: ds, sort, page, pageSize: 25 })}`), [status, source, sellerId, ds, page, sort]);
   const { busy, run } = useAction();
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const act = async (step: 'pack' | 'ready' | 'ship') => {
     const r = await run(() => api<any>(`/api/orders/${step}`, { method: 'POST', body: { ids: picked } }));
     if (r) { alert(`${r.done} order(s) updated${r.skipped.length ? `. ${r.skipped.length} skipped: ${r.skipped[0].reason}` : ''}`); setPicked([]); list.reload(); }
@@ -57,16 +58,16 @@ export default function Orders() {
             <button className="btn-secondary btn-sm" disabled={busy} onClick={() => act('ready')}>Ready for pickup</button>
             <button className="btn-primary btn-sm" disabled={busy} onClick={() => act('ship')}>Mark shipped</button></div>}
         </div>
-        <Table head={[<input key="all" type="checkbox" aria-label="Select all" checked={!!list.data?.rows.length && picked.length === list.data.rows.length} onChange={(e) => setPicked(e.target.checked ? list.data!.rows.map((o) => o.id) : [])} />, 'ID', 'Status', 'Date', 'Customer', 'Seller', 'Items', 'Shipping', 'Total']}
-          empty={list.data && !list.data.rows.length ? 'No orders found.' : undefined}>
+        <Table head={[<input key="all" type="checkbox" aria-label="Select all" checked={!!list.data?.rows.length && picked.length === list.data.rows.length} onChange={(e) => setPicked(e.target.checked ? list.data!.rows.map((o) => o.id) : [])} />, { label: 'ID', sort: 'number' }, { label: 'Status', sort: 'status' }, { label: 'Date', sort: 'date' }, { label: 'Customer', sort: 'customer' }, { label: 'Seller', sort: 'seller' }, 'Items', { label: 'Shipping', sort: 'shipping' }, { label: 'Total', sort: 'total' }]}
+          sort={sort} onSort={(f) => { toggle(f); setPage(1); }} empty={list.data && !list.data.rows.length ? 'No orders found.' : undefined}>
           {list.data?.rows.map((o) => (
             <tr key={o.id}>
-              <td className="px-4 py-4"><input type="checkbox" aria-label="Select" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} /></td>
+              <td className="px-4 py-4"><input type="checkbox" aria-label="Select" checked={picked.includes(o.id)} onChange={() => togglePick(o.id)} /></td>
               <td className="px-4 py-4"><Link className="text-brand hover:underline" href={`/admin/orders/${o.id}`}>Order {orderNo(o.number)}</Link><div className="text-xs text-slate-400">{SOURCE_LABEL[o.source]}{o.externalRef ? ` · ${o.externalRef}` : ''}</div></td>
               <td className="px-4 py-4"><OrderBadge status={o.status} /></td>
               <td className="px-4 py-4 text-slate-600">{date(o.placedAt)}</td>
               <td className="px-4 py-4">{o.customerName}</td><td className="px-4 py-4">{o.seller}<div className="text-xs text-slate-400">{o.warehouse}</div></td>
-              <td className="px-4 py-4">{o.itemCount}</td><td className="px-4 py-4 text-right">{money(o.shippingMinor)}</td><td className="px-4 py-4 text-right font-medium">{money(o.totalMinor)}</td>
+              <td className="px-4 py-4">{o.itemCount}</td><td className="px-4 py-4 text-right">{money(o.shippingMinor, o.currency)}</td><td className="px-4 py-4 text-right font-medium">{money(o.totalMinor, o.currency)}{o.currency !== 'MYR' && <div className="text-xs font-normal text-slate-400">{o.currency}</div>}</td>
             </tr>
           ))}
         </Table>

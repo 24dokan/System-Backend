@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Badge, Card, PageHeader, Spinner, StatusBadge, useLoad } from '@/components/ui';
 import SeoCard from '@/components/SeoCard';
 import { TeamView } from '@/components/TeamCard';
 import { useAuth } from '@/lib/auth';
+import { startWorkingAs } from '@/components/WorkAs';
 
 const yn = (v: any) => (v === true ? 'Yes' : v === false ? 'No' : '—');
 const SECTIONS: [string, [string, string, boolean?][]][] = [
@@ -20,13 +21,14 @@ const SECTIONS: [string, [string, string, boolean?][]][] = [
 export default function SellerProfileView() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
+  const router = useRouter();
   const { data, loading, error } = useLoad<any>(() => api(`/api/sellers/${id}/profile`), [id]);
   if (loading) return <Spinner />;
   if (error || !data) return <p className="text-red-600">{error || 'Not found'}</p>;
   const p = data.profile;
   return (
     <>
-      <PageHeader title={data.seller.name} subtitle="Store profile" actions={<><StatusBadge status={data.seller.status} /><Link className="btn-secondary" href="/admin/sellers">Back</Link></>} />
+      <PageHeader title={data.seller.name} subtitle="Store profile" actions={<><StatusBadge status={data.seller.status} />{data.seller.status === 'APPROVED' && can('sellers.act_as') && <button className="btn-secondary" onClick={() => startWorkingAs(router, data.seller)}>Work as this seller</button>}{can('accounting.view') && <Link className="btn-secondary" href={`/admin/accounting/${id}`}>Payments</Link>}<Link className="btn-secondary" href="/admin/sellers">Back</Link></>} />
       <div className="mb-5 flex flex-wrap gap-2">
         {data.complete ? <Badge tone="green">Profile complete</Badge> : <Badge tone="amber">Profile incomplete: {data.missing.length} required fields missing</Badge>}
         {data.sensitiveHidden && <Badge tone="blue">ID and bank account numbers are hidden for your role</Badge>}

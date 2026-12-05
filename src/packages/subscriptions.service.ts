@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ConfirmPaymentDto } from './dto/packages.dto';
 
 @Injectable()
 export class SubscriptionsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private notifications: NotificationsService) {}
 
   /** The one subscription that currently grants limits: ACTIVE and not past its end date. */
   getActive(sellerId: string) {
@@ -103,6 +104,7 @@ export class SubscriptionsService {
         include: { package: true, payments: true },
       }),
     ]);
+    await this.notifications.notify(sub.sellerId, { kind: 'PLAN_ACTIVE', title: `Your ${sub.package.name} package is active`, body: 'We received your payment.', link: '/seller/plan' });
     return activated;
   }
 

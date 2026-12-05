@@ -21,7 +21,7 @@ export class InboundService {
       itemCount: s.lines.reduce((n: number, l: any) => n + l.expectedQty, 0),
       lines: s.lines.map((l: any) => ({
         id: l.id, skuId: l.skuId, code: l.sku.code, product: l.sku.product.name,
-        variation: [...l.sku.values].sort((a: any, b: any) => a.optionValue.option.position - b.optionValue.option.position).map((v: any) => v.optionValue.value).join(' / '),
+        variation: l.sku.name?.trim() || [...l.sku.values].sort((a: any, b: any) => a.optionValue.option.position - b.optionValue.option.position).map((v: any) => v.optionValue.value).join(' / '),
         expectedQty: l.expectedQty, receivedQty: l.receivedQty, damagedQty: l.damagedQty, location: l.location,
       })),
     };

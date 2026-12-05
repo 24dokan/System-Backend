@@ -16,3 +16,14 @@ describe('maskTail', () => {
   it('reveals less of short values', () => expect(maskTail('1234')).toBe('••••4'));
   it('returns null for empty', () => expect(maskTail(null)).toBeNull());
 });
+
+import { cleanProfile } from './profile.rules';
+describe('cleanProfile', () => {
+  it('trims text, turns blanks into null and keeps yes/no answers', () => {
+    expect(cleanProfile({ legalName: '  Nur Beauty Sdn Bhd ', state: '   ', womanOwned: true, malaysianOwned: false })).toEqual({ legalName: 'Nur Beauty Sdn Bhd', state: null, womanOwned: true, malaysianOwned: false });
+  });
+  it('drops anything that is not a profile field', () => {
+    expect(cleanProfile({ legalName: 'X', sellerId: 'other', completedAt: 'now', isAdmin: true })).toEqual({ legalName: 'X' });
+    expect(cleanProfile(undefined)).toEqual({});
+  });
+});

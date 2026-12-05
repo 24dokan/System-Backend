@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { SellerStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../packages/subscriptions.service';
 
 @Injectable()
 export class SellersService {
-  constructor(private prisma: PrismaService, private subscriptions: SubscriptionsService) {}
+  constructor(private prisma: PrismaService, private subscriptions: SubscriptionsService, private notifications: NotificationsService) {}
 
   list(status?: SellerStatus) {
     return this.prisma.seller.findMany({ where: { status }, orderBy: { createdAt: 'desc' }, include: { profile: { select: { completedAt: true } } } });
@@ -37,6 +38,9 @@ export class SellersService {
     const updated = await this.prisma.seller.update({ where: { id }, data: { status, statusReason: status === 'SUSPENDED' ? reason!.trim() : null } });
     // Billing starts only after the Admin approves the account.
     if (status === 'APPROVED') await this.subscriptions.onSellerApproved(id);
+    await this.notifications.notify(id, status === 'APPROVED'
+      ? { kind: 'ACCOUNT_APPROVED', title: 'Your seller account was approved', body: 'You can now fill in your store profile and add products.', link: '/seller/profile' }
+      : { kind: 'ACCOUNT_STATUS', title: status === 'SUSPENDED' ? 'Your seller account was suspended' : 'Your seller account status changed', body: reason?.trim() || null });
     return updated;
   }
 }
