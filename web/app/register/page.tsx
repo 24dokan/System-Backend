@@ -32,7 +32,7 @@ export default function RegisterPage() {
 
 function Register() {
   const params = useSearchParams();
-  const packageId = params.get('package');
+  const [packageId, setPackageId] = useState<string | null>(params.get('package'));
   const { registerSeller } = useAuth();
   const { busy, run } = useAction();
 
@@ -244,7 +244,7 @@ function Register() {
           )}
         </div>
 
-        <Chosen chosen={chosen} packageId={packageId} loading={packages === null} />
+        <Chosen chosen={chosen} packageId={packageId} packages={packages ?? []} onPick={setPackageId} loading={packages === null} />
       </div>
     </div>
   );
@@ -270,7 +270,7 @@ function Steps({ step }: { step: number }) {
 }
 
 /** The package the seller picked, shown alongside the form so they can see what they are signing up to. */
-function Chosen({ chosen, packageId, loading }: { chosen: Pkg | null; packageId: string | null; loading: boolean }) {
+function Chosen({ chosen, packageId, packages, onPick, loading }: { chosen: Pkg | null; packageId: string | null; packages: Pkg[]; onPick: (id: string | null) => void; loading: boolean }) {
   return (
     <aside className="card h-fit p-5">
       <div className="text-sm font-semibold text-slate-900">Your package</div>
@@ -281,7 +281,16 @@ function Chosen({ chosen, packageId, loading }: { chosen: Pkg | null; packageId:
           <p className="mt-3 text-sm text-slate-600">
             {packageId ? 'That package is no longer available.' : 'You have not picked a package yet.'}
           </p>
-          <Link href="/become-a-seller" className="btn-secondary btn-sm mt-3">See packages</Link>
+          <ul className="mt-3 space-y-2">
+            {packages.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => onPick(p.id)} className="w-full rounded border border-slate-200 p-3 text-left text-sm hover:border-brand">
+                  <span className="font-semibold text-slate-900">{p.name}</span>
+                  <span className="ml-2 text-slate-600">{p.isContactUs ? "Let's talk" : `${money(p.priceMinor, p.currency)}${p.per ? ` ${p.per}` : ''}`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
           <p className="mt-3 text-xs text-slate-500">You can also open the account now and pick a package afterwards.</p>
         </>
       ) : (
@@ -301,7 +310,7 @@ function Chosen({ chosen, packageId, loading }: { chosen: Pkg | null; packageId:
           <ul className="mt-4 space-y-1 border-t border-slate-200 pt-3 text-sm text-slate-700">
             {chosen.limits.map((l) => <li key={l}>✓ {l}</li>)}
           </ul>
-          <Link href="/become-a-seller" className="mt-4 block text-sm text-brand hover:underline">Change package</Link>
+          <button type="button" onClick={() => onPick(null)} className="mt-4 block text-sm text-brand hover:underline">Change package</button>
         </>
       )}
     </aside>
