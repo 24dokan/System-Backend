@@ -52,7 +52,7 @@ export class OrdersService {
     if (!warehouse?.isActive) throw new BadRequestException('Warehouse not found or switched off');
     // Which currency this order is in: the one asked for, else the person's own default. Shoppers pay in the base currency.
     const active = await this.currencies.active();
-    const currency = dto.currency ?? (user.role === 'CUSTOMER' ? BASE_CURRENCY : (await this.currencies.defaultFor({ ...user, sellerId: dto.sellerId })));
+    const currency = dto.currency ?? (String(user.role) === 'CUSTOMER' ? BASE_CURRENCY : (await this.currencies.defaultFor({ ...user, sellerId: dto.sellerId })));
     if (!active.some((c) => c.code === currency)) throw new BadRequestException(`${currency} is not switched on. Choose another currency.`);
     const rates = await this.currencies.rates();
     const ref = dto.externalRef?.trim() || null;

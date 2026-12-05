@@ -70,12 +70,14 @@ export class AuthService {
       const seller = await tx.seller.create({ data: { name: dto.brandName, slug } });
       // What the sign-up form collected, so the seller does not type it again on the profile screen.
       const extra = cleanProfile(dto.profile);
+      // The form only ever sends text for these four, but the cleaner also carries yes/no answers, so read them as text.
+      const text = (v: string | boolean | null | undefined) => (typeof v === 'string' ? v : null);
       const data = {
         ...extra,
-        contactFirstName: dto.contactFirstName ?? extra.contactFirstName ?? null,
-        contactLastName: dto.contactLastName ?? extra.contactLastName ?? null,
-        contactEmail: extra.contactEmail ?? email,
-        contactPhone: dto.contactPhone ?? extra.contactPhone ?? null,
+        contactFirstName: dto.contactFirstName ?? text(extra.contactFirstName),
+        contactLastName: dto.contactLastName ?? text(extra.contactLastName),
+        contactEmail: text(extra.contactEmail) ?? email,
+        contactPhone: dto.contactPhone ?? text(extra.contactPhone),
       };
       await tx.sellerProfile.create({ data: { ...data, sellerId: seller.id, completedAt: missingFields(data).length === 0 ? new Date() : null } });
       return tx.user.create({ data: { email, passwordHash, role: 'SELLER', sellerId: seller.id, name: fullName || null } });
