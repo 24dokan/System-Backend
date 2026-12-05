@@ -33,11 +33,13 @@ const STEPS = [
 
 export default function BecomeASellerPage() {
   const [cards, setCards] = useState<Card[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    storeApi<Card[]>('packages').then(setCards).catch(() => setFailed(true));
-  }, []);
+    setFailed(null);
+    storeApi<Card[]>('packages').then(setCards).catch((e) => setFailed(e?.status ? `The server answered with error ${e.status}.` : 'The server could not be reached.'));
+  }, [attempt]);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -49,27 +51,9 @@ export default function BecomeASellerPage() {
           page, your own prices and your own stock, in a marketplace that handles the basket, the checkout and the
           payment for you.
         </p>
-        <div className="mt-7 flex justify-center">
-          <a href="#packages" className="btn-primary px-5 py-2.5">See packages</a>
-        </div>
-        <p className="mt-3 text-sm text-slate-500">
+        <p className="mt-6 text-sm text-slate-500">
           Already selling with us? <Link href="/login" className="text-brand hover:underline">Seller login</Link>
         </p>
-      </section>
-
-      {/* What a seller gets */}
-      <section className="grid gap-4 border-t border-slate-200 py-10 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { h: 'Your own store page', p: 'A page with your banner, your logo and everything you sell, at its own address shoppers can share.' },
-          { h: 'One basket, many sellers', p: 'Shoppers buy from you and from other sellers in one go. You only ever handle your own orders.' },
-          { h: 'Stock that adds up', p: 'Products, variations, warehouses and stock movements, so what the shop shows is what you actually have.' },
-          { h: 'Paid out on a schedule', p: 'We collect the money, take the agreed fee and settle the rest to your bank account.' },
-        ].map((b) => (
-          <div key={b.h} className="card p-5">
-            <div className="font-semibold text-slate-900">{b.h}</div>
-            <p className="mt-2 text-sm text-slate-600">{b.p}</p>
-          </div>
-        ))}
       </section>
 
       {/* Packages and prices */}
@@ -83,7 +67,8 @@ export default function BecomeASellerPage() {
 
         {failed && (
           <div className="mx-auto mt-8 max-w-xl rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            We could not load the prices just now. Please refresh the page and try again.
+            We could not load the prices just now. {failed}{' '}
+            <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
           </div>
         )}
 
@@ -110,6 +95,21 @@ export default function BecomeASellerPage() {
         </p>
       </section>
 
+      {/* What a seller gets */}
+      <section className="grid gap-4 border-t border-slate-200 py-10 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { h: 'Your own store page', p: 'A page with your banner, your logo and everything you sell, at its own address shoppers can share.' },
+          { h: 'One basket, many sellers', p: 'Shoppers buy from you and from other sellers in one go. You only ever handle your own orders.' },
+          { h: 'Stock that adds up', p: 'Products, variations, warehouses and stock movements, so what the shop shows is what you actually have.' },
+          { h: 'Paid out on a schedule', p: 'We collect the money, take the agreed fee and settle the rest to your bank account.' },
+        ].map((b) => (
+          <div key={b.h} className="card p-5">
+            <div className="font-semibold text-slate-900">{b.h}</div>
+            <p className="mt-2 text-sm text-slate-600">{b.p}</p>
+          </div>
+        ))}
+      </section>
+
       {/* How it works */}
       <section className="border-t border-slate-200 py-10">
         <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">How you get started</h2>
@@ -130,7 +130,7 @@ export default function BecomeASellerPage() {
         <p className="mx-auto mt-3 max-w-xl text-slate-700">
           Pick a package to start. Signing up is free, and you only pay once we have approved your account.
         </p>
-        <a href="#packages" className="btn-primary mt-6 px-5 py-2.5">See packages</a>
+        <Link href="/register" className="btn-primary mt-6 px-5 py-2.5">Open your store</Link>
       </section>
     </div>
   );
