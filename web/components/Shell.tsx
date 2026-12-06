@@ -1,5 +1,5 @@
 'use client';
-import { CurrencySwitch } from '@/components/currency';
+import { CurrencySwitch, CurrencyView, Repaint } from '@/components/currency';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -90,16 +90,18 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
   const active = (h: string) => h === best;
 
   return (
-    <div className="min-h-screen">
-      {asSeller && (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden md:px-8">
-          <span>You are working inside <b>{acting!.name}</b>&apos;s seller account. Everything you do here is done for them, and is recorded under your name.</span>
-          <button className="rounded border border-amber-700 px-3 py-1 font-medium hover:bg-amber-200" onClick={() => { setActing(null); setActingState(null); router.push('/admin/sellers'); }}>Back to the back office</button>
-        </div>
-      )}
-      <TopBar role={role} user={user} onLogout={logout} nav={nav} active={active} />
-      <main className="w-full p-4 md:px-8 md:py-5">{children}</main>
-    </div>
+    <CurrencyView>
+      <div className="min-h-screen">
+        {asSeller && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden md:px-8">
+            <span>You are working inside <b>{acting!.name}</b>&apos;s seller account. Everything you do here is done for them, and is recorded under your name.</span>
+            <button className="rounded border border-amber-700 px-3 py-1 font-medium hover:bg-amber-200" onClick={() => { setActing(null); setActingState(null); router.push('/admin/sellers'); }}>Back to the back office</button>
+          </div>
+        )}
+        <TopBar role={role} user={user} onLogout={logout} nav={nav} active={active} />
+        <main className="w-full p-4 md:px-8 md:py-5"><Repaint>{children}</Repaint></main>
+      </div>
+    </CurrencyView>
   );
 }
 

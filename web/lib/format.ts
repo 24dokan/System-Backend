@@ -27,17 +27,19 @@ export function saveRates(list: Rate[]) {
   load();
   rates = Object.fromEntries(list.map((r) => [r.code, r]));
   try { localStorage.setItem(RATES_KEY, JSON.stringify(rates)); } catch {}
-  if (picked !== BASE_CURRENCY && !(rates[picked]?.rateToBase > 0)) chooseCurrency(BASE_CURRENCY, false);
+  if (picked !== BASE_CURRENCY && !(rates[picked]?.rateToBase > 0)) chooseCurrency(BASE_CURRENCY);
 }
 
 export function currentCurrency() { load(); return picked; }
 
-/** Switches what every price on the screen is shown in. The page is reloaded so nothing is left in the old currency. */
-export function chooseCurrency(code: string, reload = true) {
+/**
+ * Switches what every price on the screen is shown in. Nothing is reloaded: the screens are drawn again
+ * by `CurrencyView`, so the sign-in and everything else on the page survive the switch.
+ */
+export function chooseCurrency(code: string) {
   load();
   picked = code;
   try { localStorage.setItem(PICK_KEY, code); } catch {}
-  if (reload && typeof window !== 'undefined') window.location.reload();
 }
 
 /** Ringgit for one unit of a currency, or null when there is no usable rate. */
