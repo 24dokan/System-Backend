@@ -54,7 +54,19 @@ export default function ProductPage() {
       </div>
       <div className="grid gap-8 md:grid-cols-2">
         <div>
-          <div className="aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white"><Pic id={d.media[photo]} alt={d.name} className="h-full w-full" /></div>
+          {/* Arrows sit over the picture so a shopper can step through the photos without the thumbnails. */}
+          <div className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <Pic id={d.media[photo]} alt={d.name} className="h-full w-full" />
+            {d.media.length > 1 && (
+              <>
+                <button type="button" onClick={() => setPhoto((photo - 1 + d.media.length) % d.media.length)} aria-label="Previous photo"
+                  className="absolute left-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-lg text-slate-700 shadow-sm hover:bg-white">‹</button>
+                <button type="button" onClick={() => setPhoto((photo + 1) % d.media.length)} aria-label="Next photo"
+                  className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/90 text-lg text-slate-700 shadow-sm hover:bg-white">›</button>
+                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white">{photo + 1} / {d.media.length}</div>
+              </>
+            )}
+          </div>
           {d.media.length > 1 && (
             <div className="mt-2 flex gap-2 overflow-x-auto">
               {d.media.map((m: string, i: number) => (

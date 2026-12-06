@@ -297,3 +297,13 @@ A review in December 2026 found a set of weaknesses; this is what was put in pla
 - **Sorting**: `?sort=field:asc|desc`; server `orderFor` / `sortRows`, web `useSort()` with sortable `Table` heads. Click cycles high-low, low-high, normal.
 - **Named variations**: products can name each variation instead of only splitting by price.
 - **Seller sign-up**: 4 steps (Individual, Store company, Store, E-invoicing) plus package, mapped onto profile fields.
+
+## Back office changes (December 2026)
+
+- **Sign-up form**: the password is typed twice, and pressing Next marks every field that is wrong instead of only greying the button. Shared pieces: `Field`'s `error` slot, the `Problems` list and the `.input-bad` class.
+- **Approving a seller**: the seller's own profile page carries Approve / Decline, so the list page is no longer the only place.
+- **Admin products**: the whole product editor lives in `components/ProductEditor.tsx` and is used by the seller portal and by the back office. On the back office side `lib/as.tsx` supplies a caller that adds the `X-Acting-Seller` header, so staff with `products.manage` add and edit products on a seller's behalf without leaving the admin screens. "Work as seller" is gone.
+- **Payout lifecycle**: the screen opens on *All payouts* (`stage=ALL`, every shipped order) and narrows when a stage tile is picked.
+- **Review queue**: opens on the vendors who have something waiting; a vendor opens to their own products and changes.
+- **Currencies**: the page explains the model and marks a switched-on currency with no rate as unusable.
+- **Packages**: Subscriptions & payments can put a seller on a package (the `subscriptions/assign` endpoint), which is the only way onto a "contact us" package. Sellers with no package see why they cannot submit products.

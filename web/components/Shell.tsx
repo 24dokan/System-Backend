@@ -21,7 +21,7 @@ const ADMIN_NAV: Group[] = [
   { items: [{ href: '/admin', label: 'Dashboard' }] },
   { title: 'Vendors', items: [{ href: '/admin/sellers', label: 'Sellers', perm: 'sellers.view' }, { href: '/admin/payments', label: 'Subscriptions & payments', perm: 'payments.view' }] },
   { title: 'Products', items: [
-    { href: '/admin/products', label: 'All products', perm: 'products.view' }, { href: '/admin/queue', label: 'Review queue', perm: 'products.review' },
+    { href: '/admin/products', label: 'All products', perm: 'products.view' }, { href: '/admin/products/new', label: 'Add a product', perm: 'products.manage' }, { href: '/admin/queue', label: 'Review queue', perm: 'products.review' },
     { href: '/admin/categories', label: 'Categories', perm: 'categories.manage' }, { href: '/admin/features', label: 'Features', perm: 'features.manage' },
     { href: '/admin/options', label: 'Option library', perm: 'options.manage' }, { href: '/admin/promotions', label: 'Promotions', perm: 'promotions.review' },
   ] },
@@ -51,7 +51,7 @@ const ADMIN_NAV: Group[] = [
     { href: '/admin/warehouses', label: 'Warehouses', perm: 'warehouses.manage' },
   ] },
   { title: 'Accounting', items: [
-    { href: '/admin/accounting', label: 'Payouts due (by stage or vendor)', perm: 'accounting.view' }, { href: '/admin/settlements', label: 'Payout records', perm: 'accounting.view' },
+    { href: '/admin/accounting', label: 'Payouts due (by lifecycle or vendor)', perm: 'accounting.view' }, { href: '/admin/settlements', label: 'Payout records', perm: 'accounting.view' },
     { href: '/admin/completed-payments', label: 'Completed payments', perm: 'accounting.view' }, { href: '/admin/commission', label: 'Commission per order', perm: 'accounting.view' },
   ] },
   { title: 'Reports', items: [{ href: '/admin/reports', label: 'Sales reports', perm: 'reports.view' }, { href: '/admin/discrepancies', label: 'Discrepancies', perm: 'reports.view' }] },

@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { useApi } from '@/lib/as';
 import { Card, Empty, useAction, useLoad } from '@/components/ui';
 
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,application/pdf';
@@ -9,7 +9,8 @@ type Item = { mediaId: string; media: { id: string; kind: 'IMAGE' | 'VIDEO' | 'F
 
 /** Shows one file. The link comes from the API (signed, expires), so it is fetched per file. */
 function Thumb({ item }: { item: Item }) {
-  const url = useLoad<{ url: string }>(() => api(`/api/media/${item.mediaId}/url`), [item.mediaId]);
+  const call = useApi();
+  const url = useLoad<{ url: string }>(() => call(`/api/media/${item.mediaId}/url`), [item.mediaId]);
   const box = 'h-full w-full rounded-md object-cover';
   if (!url.data) return <div className={`${box} animate-pulse bg-slate-100`} />;
   if (item.media.kind === 'IMAGE') return <img src={url.data.url} alt="" className={box} />;
@@ -19,22 +20,23 @@ function Thumb({ item }: { item: Item }) {
 
 /** Upload, order and remove photos, videos and files. The first one is the cover. */
 export default function ProductMedia({ p, editable, onSaved }: { p: any; editable: boolean; onSaved: () => void }) {
+  const call = useApi();
   const items: Item[] = p.media ?? [];
   const { busy, run } = useAction();
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState('');
 
-  const save = (ids: string[]) => api(`/api/products/${p.id}/media`, { method: 'PUT', body: { mediaIds: ids } });
+  const save = (ids: string[]) => call(`/api/products/${p.id}/media`, { method: 'PUT', body: { mediaIds: ids } });
   const ids = items.map((i) => i.mediaId);
 
   const upload = async (files: FileList) => {
     const added: string[] = [];
     for (const [n, file] of Array.from(files).entries()) {
       setProgress(`Uploading ${n + 1} of ${files.length}: ${file.name}`);
-      const slot = await api<any>('/api/media/upload-url', { body: { filename: file.name, mimeType: file.type, sizeBytes: file.size } });
+      const slot = await call<any>('/api/media/upload-url', { body: { filename: file.name, mimeType: file.type, sizeBytes: file.size } });
       const res = await fetch(slot.uploadUrl, { method: slot.method, headers: slot.headers, body: file });
       if (!res.ok) throw new Error(`Upload of ${file.name} failed (${res.status})`);
-      await api(`/api/media/${slot.id}/confirm`, { method: 'POST' });
+      await call(`/api/media/${slot.id}/confirm`, { method: 'POST' });
       added.push(slot.id);
     }
     setProgress('');

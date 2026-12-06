@@ -13,7 +13,7 @@ import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
-import { useAction } from '@/components/ui';
+import { Problems, useAction } from '@/components/ui';
 import { PROFILE_OPTIONS } from '@/lib/profile-options';
 
 type Pkg = {
@@ -53,19 +53,55 @@ function Register() {
   useEffect(() => { api<Pkg[]>('/api/store/packages').then(setPackages).catch(() => setPackages([])); }, []);
 
   const chosen = packages?.find((p) => p.id === packageId) ?? null;
-  const filled = (...keys: string[]) => keys.every((k) => (typeof f[k] === 'boolean' ? true : typeof f[k] === 'string' && f[k].trim() !== ''));
-  const ready: Record<number, boolean> = {
-    1: filled('brandName', 'contactFirstName', 'contactLastName', 'idNumber', 'email', 'contactPhone') && String(f.email).includes('@') && String(f.password ?? '').length >= 10,
-    2: filled('legalName', 'companyAddress', 'country', 'city', 'postcode', 'womanOwned', 'malaysianOwned', 'bankName', 'bankAccountName', 'bankAccountNumber'),
-    3: filled('stockedInMalaysia', 'cartSystem'),
-    4: filled('tinNumber', 'einvoiceContactName', 'einvoiceEmail') && String(f.einvoiceEmail).includes('@'),
+
+  /**
+   * What each step needs, as a message per field. The Next button stays enabled: pressing it with something
+   * missing marks every field that is wrong instead of leaving the visitor to guess which one it was.
+   */
+  const [shown, setShown] = useState(false);
+  const blank = (k: string) => !(typeof f[k] === 'boolean' || (typeof f[k] === 'string' && f[k].trim() !== ''));
+  const faults = (step: number): Record<string, string> => {
+    const e: Record<string, string> = {};
+    const need = (k: string, label: string) => { if (blank(k)) e[k] = `${label} is needed.`; };
+    if (step === 1) {
+      need('brandName', 'Store name'); need('contactFirstName', 'First name'); need('contactLastName', 'Last name');
+      need('idNumber', 'I.C. / Passport no.'); need('contactPhone', 'Phone');
+      if (blank('email')) e.email = 'Email is needed.';
+      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.email).trim())) e.email = 'That does not look like an email address.';
+      const pw = String(f.password ?? '');
+      if (!pw) e.password = 'Password is needed.';
+      else if (pw.length < 10) e.password = `Password needs at least 10 characters. It has ${pw.length}.`;
+      if (!String(f.password2 ?? '')) e.password2 = 'Type the password a second time.';
+      else if (f.password2 !== f.password) e.password2 = 'The two passwords are not the same.';
+    }
+    if (step === 2) {
+      need('legalName', 'Company legal name'); need('companyAddress', 'Company address'); need('country', 'Country');
+      need('city', 'City'); need('postcode', 'Postcode'); need('bankName', 'Bank name');
+      need('bankAccountName', 'Account owner name'); need('bankAccountNumber', 'Account number');
+      if (typeof f.womanOwned !== 'boolean') e.womanOwned = 'Answer yes or no.';
+      if (typeof f.malaysianOwned !== 'boolean') e.malaysianOwned = 'Answer yes or no.';
+    }
+    if (step === 3) {
+      need('cartSystem', 'The shopping system you use now');
+      if (typeof f.stockedInMalaysia !== 'boolean') e.stockedInMalaysia = 'Answer yes or no.';
+      if (!blank('techContactEmail') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.techContactEmail).trim())) e.techContactEmail = 'That does not look like an email address.';
+    }
+    if (step === 4) {
+      need('tinNumber', 'Company TIN number'); need('einvoiceContactName', 'E-invoice contact person');
+      if (blank('einvoiceEmail')) e.einvoiceEmail = 'E-invoice email is needed.';
+      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.einvoiceEmail).trim())) e.einvoiceEmail = 'That does not look like an email address.';
+    }
+    return e;
   };
+  /** Mistakes the server found, keyed the same way, so they land on the field they belong to. */
+  const [serverFault, setServerFault] = useState<Record<string, string>>({});
+  const bad = { ...(shown ? faults(step) : {}), ...serverFault };
 
   /** Creates the account with everything typed, asks for the chosen package, then reads the bank details to show. */
   const submit = () =>
     run(async () => {
-      setProblem('');
-      const { brandName, email, password, contactFirstName, contactLastName, contactPhone, ...rest } = f;
+      setProblem(''); setServerFault({});
+      const { brandName, email, password, password2, contactFirstName, contactLastName, contactPhone, ...rest } = f;
       // Blank answers are left out, and a website typed without http(s) gets it added, so the server does not reject them.
       const profile: Record<string, unknown> = Object.fromEntries(
         Object.entries(rest).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]).filter(([, v]) => v !== ''),
@@ -77,9 +113,11 @@ function Register() {
           profile: { ...profile, contactEmail: email.trim() },
         });
       } catch (e: any) {
-        setProblem(e.message || 'We could not create the account');
+        const msg = e.message || 'We could not create the account';
+        setProblem(msg);
         // Mistakes in the account itself (an email already in use, an easy password) are fixed on the first step.
-        if (/email|password|registered/i.test(e.message || '')) setStep(1);
+        if (/email|registered/i.test(msg)) { setServerFault({ email: /registered|already/i.test(msg) ? 'This email already has an account. Sign in instead, or use another address.' : msg }); setShown(true); setStep(1); }
+        else if (/password/i.test(msg)) { setServerFault({ password: msg }); setShown(true); setStep(1); }
         throw e;
       }
       // Now signed in as a seller, so these two need no extra sign-in step.
@@ -92,11 +130,16 @@ function Register() {
 
   if (step === 6) return <Done chosen={chosen} bank={bank} method={method} planFailed={planFailed} />;
 
-  const next = (to: 2 | 3 | 4 | 5) => () => { setProblem(''); setStep(to); window.scrollTo({ top: 0 }); };
-  const back = (to: 1 | 2 | 3 | 4) => () => { setStep(to); window.scrollTo({ top: 0 }); };
-  const T = (k: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input className="input" value={f[k] ?? ''} onChange={set(k)} {...props} />;
+  const next = (to: 2 | 3 | 4 | 5) => () => {
+    if (Object.keys({ ...faults(step), ...serverFault }).length) { setShown(true); return; }
+    setProblem(''); setShown(false); setServerFault({}); setStep(to); window.scrollTo({ top: 0 });
+  };
+  const back = (to: 1 | 2 | 3 | 4) => () => { setShown(false); setStep(to); window.scrollTo({ top: 0 }); };
+  const T = (k: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <input className={`input ${bad[k] ? 'input-bad' : ''}`} aria-invalid={!!bad[k]} value={f[k] ?? ''} onChange={set(k)} {...props} />
+  );
   const P = (k: string, options: string[]) => (
-    <select className="input" value={f[k] ?? ''} onChange={set(k)}><option value="">Choose…</option>{options.map((o) => <option key={o}>{o}</option>)}</select>
+    <select className={`input ${bad[k] ? 'input-bad' : ''}`} value={f[k] ?? ''} onChange={set(k)}><option value="">Choose…</option>{options.map((o) => <option key={o}>{o}</option>)}</select>
   );
   const YN = (k: string) => (
     <div className="flex gap-5 py-2 text-sm">
@@ -105,11 +148,14 @@ function Register() {
       ))}
     </div>
   );
-  const nav = (backTo: 1 | 2 | 3 | 4 | null, nextTo: 2 | 3 | 4 | 5, ok: boolean, label = 'Next') => (
-    <div className="mt-6 flex gap-2">
-      {backTo && <button className="btn-secondary" onClick={back(backTo)}>Back</button>}
-      <button className="btn-primary" disabled={!ok} onClick={next(nextTo)}>{label}</button>
-    </div>
+  const nav = (backTo: 1 | 2 | 3 | 4 | null, nextTo: 2 | 3 | 4 | 5, label = 'Next') => (
+    <>
+      <Problems list={Object.values(bad)} />
+      <div className="mt-6 flex gap-2">
+        {backTo && <button className="btn-secondary" onClick={back(backTo)}>Back</button>}
+        <button className="btn-primary" onClick={next(nextTo)}>{label}</button>
+      </div>
+    </>
   );
   const err = problem && <p className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{problem}</p>;
 
@@ -129,15 +175,16 @@ function Register() {
               <p className="mt-1 text-sm text-slate-600">Who is opening the account. Fields marked * are needed.</p>
               {err}
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <L label="Store name *" hint="What shoppers will see" full>{T('brandName', { placeholder: 'Nur Beauty' })}</L>
-                <L label="Store owner first name *">{T('contactFirstName')}</L>
-                <L label="Store owner last name *">{T('contactLastName')}</L>
-                <L label="I.C. / Passport no. *" full>{T('idNumber')}</L>
-                <L label="Email *" hint="You sign in with this">{T('email', { type: 'email', autoComplete: 'username' })}</L>
-                <L label="Phone *">{T('contactPhone', { placeholder: '012-345 6789' })}</L>
-                <L label="Password *" hint="At least 10 characters" full>{T('password', { type: 'password', autoComplete: 'new-password' })}</L>
+                <L label="Store name *" hint="What shoppers will see" error={bad.brandName} full>{T('brandName', { placeholder: 'Nur Beauty' })}</L>
+                <L label="Store owner first name *" error={bad.contactFirstName}>{T('contactFirstName')}</L>
+                <L label="Store owner last name *" error={bad.contactLastName}>{T('contactLastName')}</L>
+                <L label="I.C. / Passport no. *" error={bad.idNumber} full>{T('idNumber')}</L>
+                <L label="Email *" hint="You sign in with this" error={bad.email}>{T('email', { type: 'email', autoComplete: 'username' })}</L>
+                <L label="Phone *" error={bad.contactPhone}>{T('contactPhone', { placeholder: '012-345 6789' })}</L>
+                <L label="Password *" hint="At least 10 characters" error={bad.password}>{T('password', { type: 'password', autoComplete: 'new-password' })}</L>
+                <L label="Confirm password *" hint="Type the same password again" error={bad.password2}>{T('password2', { type: 'password', autoComplete: 'new-password' })}</L>
               </div>
-              {nav(null, 2, ready[1])}
+              {nav(null, 2)}
             </>
           )}
 
@@ -146,25 +193,25 @@ function Register() {
               <h2 className="text-lg font-semibold text-slate-900">Store company information</h2>
               <p className="mt-1 text-sm text-slate-600">The company behind the store, and the bank account we pay your sales into.</p>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <L label="Company legal name *">{T('legalName')}</L>
+                <L label="Company legal name *" error={bad.legalName}>{T('legalName')}</L>
                 <L label="SST registration no.">{T('sstNumber')}</L>
                 <L label="Type of seller">{P('sellerType', PROFILE_OPTIONS.sellerTypes)}</L><div />
-                <L label="Company address *" full><textarea className="input min-h-[72px]" value={f.companyAddress ?? ''} onChange={set('companyAddress')} /></L>
-                <L label="Country *">{P('country', PROFILE_OPTIONS.countries)}</L>
+                <L label="Company address *" error={bad.companyAddress} full><textarea className={`input min-h-[72px] ${bad.companyAddress ? 'input-bad' : ''}`} value={f.companyAddress ?? ''} onChange={set('companyAddress')} /></L>
+                <L label="Country *" error={bad.country}>{P('country', PROFILE_OPTIONS.countries)}</L>
                 <L label="State / province">{f.country === 'Malaysia' ? P('state', PROFILE_OPTIONS.states) : T('state')}</L>
-                <L label="City *">{T('city')}</L>
-                <L label="Postcode *">{T('postcode')}</L>
-                <L label="Woman-owned business? *" hint="Counts as woman-owned if women hold more than 60% of shares">{YN('womanOwned')}</L>
-                <L label="Malaysian-owned business? *">{YN('malaysianOwned')}</L>
+                <L label="City *" error={bad.city}>{T('city')}</L>
+                <L label="Postcode *" error={bad.postcode}>{T('postcode')}</L>
+                <L label="Woman-owned business? *" hint="Counts as woman-owned if women hold more than 60% of shares" error={bad.womanOwned}>{YN('womanOwned')}</L>
+                <L label="Malaysian-owned business? *" error={bad.malaysianOwned}>{YN('malaysianOwned')}</L>
               </div>
               <h3 className="mt-7 border-t border-slate-200 pt-5 font-semibold text-slate-900">Bank account</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <L label="Bank name *">{T('bankName')}</L>
-                <L label="Account owner name *">{T('bankAccountName')}</L>
-                <L label="Account number *">{T('bankAccountNumber')}</L>
+                <L label="Bank name *" error={bad.bankName}>{T('bankName')}</L>
+                <L label="Account owner name *" error={bad.bankAccountName}>{T('bankAccountName')}</L>
+                <L label="Account number *" error={bad.bankAccountNumber}>{T('bankAccountNumber')}</L>
                 <L label="Bank address"><textarea className="input min-h-[42px]" value={f.bankAddress ?? ''} onChange={set('bankAddress')} /></L>
               </div>
-              {nav(1, 3, ready[2])}
+              {nav(1, 3)}
             </>
           )}
 
@@ -176,17 +223,17 @@ function Register() {
                 <L label="Store website">{T('storeUrl', { placeholder: 'https://' })}</L>
                 <L label="Main product category">{T('productCategory')}</L>
                 <L label="How many products does your store have?">{P('productCountRange', PROFILE_OPTIONS.productCounts)}</L>
-                <L label="Online shopping system you use now *">{P('cartSystem', PROFILE_OPTIONS.cartSystems)}</L>
-                <L label="Are your products stored in Malaysia? *" full>{YN('stockedInMalaysia')}</L>
+                <L label="Online shopping system you use now *" error={bad.cartSystem}>{P('cartSystem', PROFILE_OPTIONS.cartSystems)}</L>
+                <L label="Are your products stored in Malaysia? *" error={bad.stockedInMalaysia} full>{YN('stockedInMalaysia')}</L>
               </div>
               <h3 className="mt-7 border-t border-slate-200 pt-5 font-semibold text-slate-900">Technical contact</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <L label="Title">{P('techContactTitle', PROFILE_OPTIONS.titles)}</L>
                 <L label="Name">{T('techContactName')}</L>
-                <L label="Email">{T('techContactEmail', { type: 'email' })}</L>
+                <L label="Email" error={bad.techContactEmail}>{T('techContactEmail', { type: 'email' })}</L>
                 <L label="Mobile">{T('techContactMobile')}</L>
               </div>
-              {nav(2, 4, ready[3])}
+              {nav(2, 4)}
             </>
           )}
 
@@ -195,11 +242,11 @@ function Register() {
               <h2 className="text-lg font-semibold text-slate-900">E-invoicing information</h2>
               <p className="mt-1 text-sm text-slate-600">Used to send you e-invoices for the commission we charge.</p>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <L label="Company TIN number *" full>{T('tinNumber')}</L>
-                <L label="E-invoice contact person *">{T('einvoiceContactName')}</L>
-                <L label="E-invoice email *">{T('einvoiceEmail', { type: 'email' })}</L>
+                <L label="Company TIN number *" error={bad.tinNumber} full>{T('tinNumber')}</L>
+                <L label="E-invoice contact person *" error={bad.einvoiceContactName}>{T('einvoiceContactName')}</L>
+                <L label="E-invoice email *" error={bad.einvoiceEmail}>{T('einvoiceEmail', { type: 'email' })}</L>
               </div>
-              {nav(3, 5, ready[4], 'Next: payment')}
+              {nav(3, 5, 'Next: payment')}
             </>
           )}
 
@@ -336,7 +383,7 @@ function Done({ chosen, bank, method, planFailed }: { chosen: Pkg | null; bank: 
         <h2 className="mt-6 font-semibold text-slate-900">What happens next</h2>
         <ol className="mt-2 space-y-2 text-sm text-slate-700">
           <li><strong>1.</strong> We check the details you gave us. You can change them any time on your store profile.</li>
-          <li><strong>2.</strong> We review your details. You can add products while you wait.</li>
+          <li><strong>2.</strong> We review your details. Until we approve the account you cannot add products, take orders or be paid, so there is nothing to do but wait for us.</li>
           <li><strong>3.</strong> Once approved, transfer the amount below. We switch your package on when the payment arrives, and your store goes live.</li>
         </ol>
 
@@ -370,12 +417,12 @@ function Done({ chosen, bank, method, planFailed }: { chosen: Pkg | null; bank: 
   );
 }
 
-function L({ label, hint, full, children }: { label: string; hint?: string; full?: boolean; children: React.ReactNode }) {
+function L({ label, hint, error, full, children }: { label: string; hint?: string; error?: string; full?: boolean; children: React.ReactNode }) {
   return (
     <label className={`block ${full ? 'sm:col-span-2' : ''}`}>
       <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {error ? <span className="mt-1 block text-xs font-medium text-red-700">{error}</span> : hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
     </label>
   );
 }

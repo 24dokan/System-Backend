@@ -296,7 +296,8 @@ export class AccountingService {
     const out: Record<string, unknown> = { currency, holdDays: HOLD_DAYS, stages, otherCurrencies: others.map((o) => ({ currency: o.currency, orders: o._count._all })) };
     if (q.stage) {
       const { page, pageSize, limit, offset } = paging(q);
-      const where = { ...base, ...this.stageWhere(q.stage as PayoutStage, now) };
+      // ALL is every shipped order, whatever stage it sits in, so the screen opens on the whole picture.
+      const where = { ...base, ...(q.stage === 'ALL' ? { status: 'SHIPPED' as const } : this.stageWhere(q.stage as PayoutStage, now)) };
       const [rows, total] = await Promise.all([
         this.prisma.order.findMany({
           where, orderBy: orderFor(q.sort, LIFECYCLE_SORTS, [{ shippedAt: 'asc' }, { id: 'asc' }]), take: limit, skip: offset,

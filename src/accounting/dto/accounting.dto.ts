@@ -64,6 +64,7 @@ export class BalancesQuery {
 /** Payouts seen by their stage: holding, coming soon, due, late, in a payout, paid. */
 export class LifecycleQuery extends PageQuery {
   @IsOptional() @IsUUID() sellerId?: string;
-  @IsOptional() @IsIn([...PAYOUT_STAGES]) stage?: string;
+  /** A single stage, or ALL for every shipped order whatever its stage. */
+  @IsOptional() @IsIn([...PAYOUT_STAGES, 'ALL']) stage?: string;
   @IsOptional() @Matches(CURRENCY) currency?: string;
 }

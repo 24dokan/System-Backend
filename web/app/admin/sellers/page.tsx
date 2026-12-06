@@ -5,13 +5,8 @@ import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import { Badge, Empty, Field, Modal, PageHeader, Spinner, StatusBadge, useAction, useLoad } from '@/components/ui';
 import { ListLayout, PanelField, Table, useSort } from '@/components/inventory';
-import { startWorkingAs } from '@/components/WorkAs';
-import { useAuth } from '@/lib/auth';
-import { useRouter } from 'next/navigation';
 
 export default function Sellers() {
-  const router = useRouter();
-  const { can } = useAuth();
   const { sort, toggle } = useSort();
   const [status, setStatus] = useState('');
   const { data, loading, reload } = useLoad(() => api(`/api/sellers${status ? `?status=${status}` : ''}`), [status]);
@@ -42,7 +37,6 @@ export default function Sellers() {
                   <td className="px-4 py-3 text-slate-500">{date(s.createdAt)}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <Link className="btn-secondary btn-sm mr-2" href={`/admin/sellers/${s.id}`}>Profile</Link>
-                    {s.status === 'APPROVED' && can('sellers.act_as') && <button className="btn-secondary btn-sm mr-2" title="Open their seller portal and work as them" onClick={() => startWorkingAs(router, s)}>Work as seller</button>}
                     {s.status !== 'APPROVED' && <button className="btn-primary btn-sm mr-2" disabled={busy} onClick={() => approve(s.id)}>Approve</button>}
                     {s.status !== 'SUSPENDED' && <button className="btn-secondary btn-sm" disabled={busy} onClick={() => setDeclining(s)}>{s.status === 'PENDING' ? 'Decline' : 'Suspend'}</button>}
                   </td>

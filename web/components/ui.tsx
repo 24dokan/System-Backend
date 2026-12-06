@@ -55,13 +55,27 @@ export function Card({ title, actions, children, className = '' }: { title?: str
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | null; children: ReactNode }) {
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {error ? <span className="mt-1 block text-xs font-medium text-red-700">{error}</span> : hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
     </label>
+  );
+}
+
+/**
+ * What is wrong with a form, shown at the top when someone tries to move on. Each line names the field,
+ * so nothing is hidden further down the page.
+ */
+export function Problems({ list }: { list: string[] }) {
+  if (!list.length) return null;
+  return (
+    <div className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+      <div className="font-medium">Please fix {list.length === 1 ? 'this' : `these ${list.length} things`} first:</div>
+      <ul className="mt-1 list-disc pl-5">{list.map((m) => <li key={m}>{m}</li>)}</ul>
+    </div>
   );
 }
 

@@ -65,13 +65,15 @@ export async function logout(): Promise<void> {
   setTokens(null);
 }
 
-async function send(path: string, opts: { method?: string; body?: unknown; form?: FormData }, token?: string) {
+export type ApiOpts = { method?: string; body?: unknown; form?: FormData; /** Do this as the given seller: used by the admin screens that add or edit a seller's products. */ as?: string };
+
+async function send(path: string, opts: ApiOpts, token?: string) {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
-  // On the seller screens an administrator may be working as a seller. The sign-in routes never carry this.
-  if (typeof window !== 'undefined' && !path.startsWith('/api/auth/') && window.location.pathname.startsWith('/seller')) {
-    const acting = getActing();
-    if (acting) headers['X-Acting-Seller'] = acting.id;
+  // An administrator can act for a seller: either asked for on this call, or on the seller screens. Sign-in routes never carry it.
+  if (typeof window !== 'undefined' && !path.startsWith('/api/auth/')) {
+    const acting = opts.as ?? (window.location.pathname.startsWith('/seller') ? getActing()?.id : null);
+    if (acting) headers['X-Acting-Seller'] = acting;
   }
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
@@ -83,7 +85,7 @@ async function send(path: string, opts: { method?: string; body?: unknown; form?
   }
 }
 
-async function request(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}) {
+async function request(path: string, opts: ApiOpts = {}) {
   let res = await send(path, opts, accessToken ?? undefined);
   // Never retry the sign-in routes: a 401 there is the real answer (wrong password, or a code is needed).
   const isAuthRoute = path.startsWith('/api/auth/');
@@ -108,7 +110,7 @@ async function request(path: string, opts: { method?: string; body?: unknown; fo
 }
 
 /** JSON request. Returns null for empty responses. */
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+export async function api<T = any>(path: string, opts: ApiOpts = {}): Promise<T> {
   const res = await request(path, opts);
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;

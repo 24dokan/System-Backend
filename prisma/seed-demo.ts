@@ -274,7 +274,7 @@ async function main() {
   const role = (name: string, description: string, permissions: string[]) => prisma.staffRole.create({ data: { name, description, permissions } });
   const roles = {
     warehouse: await role('Warehouse staff', 'Stock, orders and returns', ['inventory.view', 'inventory.manage', 'orders.view', 'orders.manage', 'orders.cancel', 'returns.manage', 'products.view']),
-    reviewer: await role('Catalogue reviewer', 'Reviews products, options and promotions', ['products.view', 'products.review', 'options.manage', 'features.manage', 'promotions.review', 'sellers.view', 'seo.manage', 'translations.manage']),
+    reviewer: await role('Catalogue reviewer', 'Reviews products, options and promotions', ['products.view', 'products.review', 'products.manage', 'options.manage', 'features.manage', 'promotions.review', 'sellers.view', 'seo.manage', 'translations.manage']),
     finance: await role('Finance', 'Subscriptions, payments, seller payouts and sales reports', ['payments.view', 'payments.confirm', 'accounting.view', 'accounting.manage', 'reports.view', 'sellers.view', 'sellers.view_sensitive', 'currency.manage', 'bank.manage']),
     marketing: await role('Marketing', 'Customers, banners, newsletters, campaigns and affiliates', ['customers.view', 'customers.manage', 'marketing.view', 'marketing.manage', 'website.view', 'website.manage', 'affiliates.view', 'affiliates.manage', 'products.view', 'reports.view']),
     support: await role('Seller support', 'Looks after sellers and their orders', ['sellers.view', 'sellers.approve', 'sellers.suspend', 'orders.view', 'products.view', 'inventory.view']),

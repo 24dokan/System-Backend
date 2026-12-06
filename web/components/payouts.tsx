@@ -23,8 +23,8 @@ const LOOK: Record<string, { tile: string; row: string; dot: string }> = {
   purple: { tile: 'border-violet-300 bg-violet-50', row: 'bg-violet-50/60', dot: 'bg-violet-500' },
   green: { tile: 'border-emerald-300 bg-emerald-50', row: 'bg-emerald-50/50', dot: 'bg-emerald-500' },
 };
-const TONE_OF: Record<string, string> = { HOLDING: 'gray', COMING_SOON: 'blue', DUE: 'amber', LATE: 'red', IN_PAYOUT: 'purple', PAID: 'green' };
-const LABEL_OF: Record<string, string> = { HOLDING: 'Holding', COMING_SOON: 'Coming soon', DUE: 'Due', LATE: 'Late', IN_PAYOUT: 'In a payout', PAID: 'Paid' };
+const TONE_OF: Record<string, string> = { ALL: 'gray', HOLDING: 'gray', COMING_SOON: 'blue', DUE: 'amber', LATE: 'red', IN_PAYOUT: 'purple', PAID: 'green' };
+const LABEL_OF: Record<string, string> = { ALL: 'All payouts', HOLDING: 'Holding', COMING_SOON: 'Coming soon', DUE: 'Due', LATE: 'Late', IN_PAYOUT: 'In a payout', PAID: 'Paid' };
 const PAYABLE = ['HOLDING', 'COMING_SOON', 'DUE', 'LATE'];
 const day = (s?: string | null) => (s ? new Date(s).toLocaleDateString('en-MY', { dateStyle: 'medium' }) : '-');
 
@@ -47,7 +47,7 @@ export function StageKey() {
  */
 export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; admin: boolean; currency: string }) {
   const { can } = useAuth();
-  const [stage, setStage] = useState('DUE');
+  const [stage, setStage] = useState('ALL');
   const [page, setPage] = useState(1);
   const { sort, toggle } = useSort();
   const [picked, setPicked] = useState<Record<string, any>>({});
@@ -58,14 +58,22 @@ export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; ad
   const pickedRows = Object.values(picked);
   const pickStage = (s: string) => { setStage(s); setPage(1); setPicked({}); };
   const toggleRow = (r: any) => setPicked((p) => { const { [r.id]: had, ...rest } = p; return had ? rest : { ...p, [r.id]: r }; });
-  const canPick = manage && PAYABLE.includes(stage);
+  const canPick = manage && (stage === 'ALL' || PAYABLE.includes(stage));
   const payable = d ? d.stages.filter((s: any) => PAYABLE.includes(s.stage)).reduce((n: number, s: any) => n + s.count, 0) : 0;
 
   return (
     <>
       <StageKey />
       {data.error && <div className="mb-3 rounded bg-red-50 p-3 text-sm text-red-700">{data.error}</div>}
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+        {d?.stages && (
+          <button type="button" onClick={() => pickStage('ALL')} title="Every shipped order, whatever stage it is in"
+            className={`rounded-lg border-2 border-slate-400 bg-white p-3 text-left transition ${stage === 'ALL' ? 'ring-2 ring-brand ring-offset-1' : 'hover:shadow-sm'}`}>
+            <div className="text-xs font-medium text-slate-600">All payouts</div>
+            <div className="mt-1 text-xl font-semibold text-slate-900">{money(d.stages.reduce((n: number, x: any) => n + x.netMinor, 0), currency)}</div>
+            <div className="text-xs text-slate-500">{d.stages.reduce((n: number, x: any) => n + x.count, 0)} orders</div>
+          </button>
+        )}
         {(d?.stages ? STAGE_ORDER.map((k) => d.stages.find((x: any) => x.stage === k)) : []).filter(Boolean).map((s: any) => (
           <button key={s.stage} type="button" onClick={() => pickStage(s.stage)} title={s.hint}
             className={`rounded-lg border-2 p-3 text-left transition ${LOOK[s.tone].tile} ${stage === s.stage ? 'ring-2 ring-brand ring-offset-1' : 'hover:shadow-sm'}`}>
@@ -82,7 +90,7 @@ export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; ad
       )}
       <Card className="!p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-          <div className="flex items-center gap-2"><StageBadge stage={stage} /><span className="text-sm text-slate-600">{d?.stages?.find((x: any) => x.stage === stage)?.hint}</span></div>
+          <div className="flex items-center gap-2"><StageBadge stage={stage} /><span className="text-sm text-slate-600">{stage === 'ALL' ? 'Every shipped order. Pick a stage above to narrow it down.' : d?.stages?.find((x: any) => x.stage === stage)?.hint}</span></div>
           {manage && (
             <div className="flex flex-wrap items-center gap-2">
               {pickedRows.length > 0 && <span className="text-sm text-slate-500">{pickedRows.length} chosen · {money(pickedRows.reduce((n: number, r: any) => n + r.netMinor, 0), currency)}</span>}
@@ -95,10 +103,10 @@ export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; ad
         <Table sort={sort} onSort={(f) => { toggle(f); setPage(1); }}
           head={[...(canPick ? [''] : []), { label: 'Order', sort: 'number' }, ...(!sellerId ? [{ label: 'Vendor', sort: 'seller' }] : []), { label: 'Shipped', sort: 'shipped' }, { label: 'Payable from', sort: 'due' }, 'Stage',
             { label: 'Items', sort: 'items' }, { label: 'Commission', sort: 'commission' }, 'Seller gets', 'Payout']}
-          empty={d?.rows && !d.rows.length ? `No orders are ${LABEL_OF[stage]?.toLowerCase()} right now.` : undefined}>
+          empty={d?.rows && !d.rows.length ? (stage === 'ALL' ? 'No shipped orders yet.' : `No orders are ${LABEL_OF[stage]?.toLowerCase()} right now.`) : undefined}>
           {d?.rows?.map((r: any) => (
             <tr key={r.id} className={stageLook(r.stage).row}>
-              {canPick && <td className="px-4 py-3"><input type="checkbox" aria-label={`Choose order ${r.number}`} checked={!!picked[r.id]} onChange={() => toggleRow(r)} /></td>}
+              {canPick && <td className="px-4 py-3"><input type="checkbox" aria-label={`Choose order ${r.number}`} disabled={!!r.settlement} title={r.settlement ? 'Already in a payout' : undefined} checked={!!picked[r.id]} onChange={() => toggleRow(r)} /></td>}
               <td className="px-4 py-3"><Link className="font-medium text-brand hover:underline" href={`${admin ? '/admin' : '/seller'}/orders/${r.id}`}>{orderNo(r.number)}</Link><div className="text-xs text-slate-400">{SOURCE_LABEL[r.source]}{r.externalRef ? ` · ${r.externalRef}` : ''}</div></td>
               {!sellerId && <td className="px-4 py-3">{admin ? <Link className="text-brand hover:underline" href={`/admin/accounting/${r.sellerId}`}>{r.seller}</Link> : r.seller}</td>}
               <td className="px-4 py-3">{day(r.shippedAt)}</td><td className="px-4 py-3">{day(r.dueAt)}</td><td className="px-4 py-3"><StageBadge stage={r.stage} /></td>

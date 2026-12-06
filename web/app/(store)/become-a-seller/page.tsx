@@ -26,7 +26,7 @@ type Card = {
 
 const STEPS = [
   { title: 'Open an account', body: 'Tell us your brand name and email. It takes a minute and costs nothing.' },
-  { title: 'We check your details', body: 'Our team reviews your business details. You can start adding products while you wait.' },
+  { title: 'We check your details', body: 'Our team reviews your business details. The account cannot sell or add products until we approve it.' },
   { title: 'Pick a package', body: 'Choose the package that fits, then pay by bank transfer. We switch it on once the payment clears.' },
   { title: 'Start selling', body: 'Your store page goes live on 24Dokan and your products appear in the shop and in search.' },
 ];
@@ -124,14 +124,6 @@ export default function BecomeASellerPage() {
         </ol>
       </section>
 
-      {/* Close */}
-      <section className="my-10 rounded border border-slate-200 bg-brand-soft px-6 py-10 text-center">
-        <h2 className="text-2xl font-bold text-slate-900">Ready to open your store?</h2>
-        <p className="mx-auto mt-3 max-w-xl text-slate-700">
-          Pick a package to start. Signing up is free, and you only pay once we have approved your account.
-        </p>
-        <Link href="/register" className="btn-primary mt-6 px-5 py-2.5">Open your store</Link>
-      </section>
     </div>
   );
 }

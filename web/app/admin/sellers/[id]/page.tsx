@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
-import { Badge, Card, PageHeader, Spinner, StatusBadge, useLoad } from '@/components/ui';
+import { Badge, Card, Field, Modal, PageHeader, Spinner, StatusBadge, useAction, useLoad } from '@/components/ui';
 import SeoCard from '@/components/SeoCard';
 import { TeamView } from '@/components/TeamCard';
 import { useAuth } from '@/lib/auth';
-import { startWorkingAs } from '@/components/WorkAs';
 
 const yn = (v: any) => (v === true ? 'Yes' : v === false ? 'No' : '—');
 const SECTIONS: [string, [string, string, boolean?][]][] = [
@@ -21,14 +21,31 @@ const SECTIONS: [string, [string, string, boolean?][]][] = [
 export default function SellerProfileView() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
-  const router = useRouter();
-  const { data, loading, error } = useLoad<any>(() => api(`/api/sellers/${id}/profile`), [id]);
-  if (loading) return <Spinner />;
+  const { busy, run } = useAction();
+  const [declining, setDeclining] = useState(false);
+  const { data, loading, error, reload } = useLoad<any>(() => api(`/api/sellers/${id}/profile`), [id]);
+  if (loading && !data) return <Spinner />;
   if (error || !data) return <p className="text-red-600">{error || 'Not found'}</p>;
   const p = data.profile;
+  const status = data.seller.status;
+  const approve = async () => { if (await run(() => api(`/api/sellers/${id}/approve`, { method: 'POST' }), 'Seller approved')) reload(); };
   return (
     <>
-      <PageHeader title={data.seller.name} subtitle="Store profile" actions={<><StatusBadge status={data.seller.status} />{data.seller.status === 'APPROVED' && can('sellers.act_as') && <button className="btn-secondary" onClick={() => startWorkingAs(router, data.seller)}>Work as this seller</button>}{can('accounting.view') && <Link className="btn-secondary" href={`/admin/accounting/${id}`}>Payments</Link>}<Link className="btn-secondary" href="/admin/sellers">Back</Link></>} />
+      <PageHeader title={data.seller.name} subtitle="Store profile" actions={<>
+        <StatusBadge status={status} />
+        {can('sellers.approve') && status !== 'APPROVED' && <button className="btn-primary" disabled={busy} onClick={approve}>Approve this seller</button>}
+        {can('sellers.suspend') && status !== 'SUSPENDED' && <button className="btn-secondary" disabled={busy} onClick={() => setDeclining(true)}>{status === 'PENDING' ? 'Decline' : 'Suspend'}</button>}
+        {can('accounting.view') && <Link className="btn-secondary" href={`/admin/accounting/${id}`}>Payments</Link>}
+        <Link className="btn-secondary" href="/admin/sellers">Back</Link>
+      </>} />
+
+      {status === 'PENDING' && (
+        <div className="mb-5 rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <b>Waiting for your decision.</b> Until this account is approved the seller cannot add products, take orders or be paid.
+          {!data.complete && <> Their profile is still missing: {data.missing.join(', ')}.</>}
+        </div>
+      )}
+
       <div className="mb-5 flex flex-wrap gap-2">
         {data.complete ? <Badge tone="green">Profile complete</Badge> : <Badge tone="amber">Profile incomplete: {data.missing.length} required fields missing</Badge>}
         {data.sensitiveHidden && <Badge tone="blue">ID and bank account numbers are hidden for your role</Badge>}
@@ -46,6 +63,28 @@ export default function SellerProfileView() {
         <TeamView admin sellerId={id} />
         {can('seo.manage') && <SeoCard path={`/api/seo/sellers/${id}`} />}
       </div>
+
+      {declining && (
+        <DeclineHere seller={data.seller} onClose={() => setDeclining(false)} onDone={() => { setDeclining(false); reload(); }} />
+      )}
     </>
+  );
+}
+
+function DeclineHere({ seller, onClose, onDone }: { seller: any; onClose: () => void; onDone: () => void }) {
+  const { busy, run } = useAction();
+  const [reason, setReason] = useState('');
+  const word = seller.status === 'PENDING' ? 'Decline' : 'Suspend';
+  return (
+    <Modal title={`${word} ${seller.name}`} onClose={onClose}>
+      <Field label="Reason (shown to the seller)" hint="Say what they need to change so they can fix it.">
+        <textarea className="input min-h-[90px]" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+      </Field>
+      <div className="mt-4 flex justify-end gap-2">
+        <button className="btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn-danger" disabled={busy || reason.trim().length < 3}
+          onClick={async () => { if (await run(() => api(`/api/sellers/${seller.id}/suspend`, { method: 'POST', body: { reason } }), word === 'Decline' ? 'Declined' : 'Suspended')) onDone(); }}>{word}</button>
+      </div>
+    </Modal>
   );
 }

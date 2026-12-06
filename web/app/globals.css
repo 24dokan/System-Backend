@@ -19,6 +19,7 @@ a { @apply text-brand; }
   .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
   .btn-sm { @apply px-2.5 py-1 text-xs; }
   .input { @apply block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-slate-100; }
+  .input-bad { @apply border-red-400 bg-red-50 focus:border-red-500 focus:ring-red-500; }
   .card { @apply rounded border border-slate-200 bg-white shadow-sm; }
   .tbl { @apply w-full text-left text-sm; }
   .tbl th { @apply border-b border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900; }

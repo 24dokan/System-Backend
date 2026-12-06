@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   { key: 'payments.confirm', group: 'Payments', label: 'Confirm payments and assign packages' },
   { key: 'products.view', group: 'Products', label: 'View all products' },
   { key: 'products.review', group: 'Products', label: 'Approve or reject products and edits' },
+  { key: 'products.manage', group: 'Products', label: "Add and edit products on a seller's behalf" },
   { key: 'categories.manage', group: 'Catalogue', label: 'Manage categories' },
   { key: 'features.manage', group: 'Catalogue', label: 'Manage product features' },
   { key: 'options.manage', group: 'Catalogue', label: 'Manage the option library and approve seller requests' },

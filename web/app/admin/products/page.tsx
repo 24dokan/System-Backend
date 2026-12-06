@@ -7,13 +7,11 @@ import { ListLayout, PagerBar, PanelField, Table, qs, useDebounced, useQuerySear
 import Thumb from '@/components/Thumb';
 import { flattenCategories, money } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
-import { WorkAsPicker } from '@/components/WorkAs';
 
 const STATUSES = ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'PENDING_REVISION', 'SUSPENDED'];
 
 export default function AllProducts() {
   const { can } = useAuth();
-  const [picking, setPicking] = useState(false);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [sellerId, setSeller] = useState('');
@@ -29,8 +27,7 @@ export default function AllProducts() {
   const d = list.data;
   return (
     <>
-      <PageHeader title="All products" subtitle="Every product from every seller, in any state. Use the review queue to approve new ones." actions={can('sellers.act_as') && <button className="btn-primary" onClick={() => setPicking(true)}>Add a product for a seller</button>} />
-      {picking && <WorkAsPicker title="Add a product for a seller" next="/seller/products/new" sellers={sellers.data ?? []} onClose={() => setPicking(false)} />}
+      <PageHeader title="All products" subtitle="Every product from every seller, in any state. Use the review queue to approve new ones." actions={can('products.manage') && <Link className="btn-primary" href="/admin/products/new">Add a product</Link>} />
       <ListLayout onReset={reset} panel={<>
         <PanelField label="Name, SKU or seller"><input className="input" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></PanelField>
         <PanelField label="Status"><select className="input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All</option>{STATUSES.map((x) => <option key={x} value={x}>{x.replace('_', ' ').toLowerCase()}</option>)}</select></PanelField>

@@ -18,6 +18,14 @@ export default function Currencies() {
     <>
       <PageHeader title="Currencies" subtitle="The currencies an order can be placed in. Ringgit is the base currency; every other one needs a rate to ringgit."
         actions={manage && <button className="btn-primary" onClick={() => setAdding(true)}>Add a currency</button>} />
+      <div className="mb-5 rounded border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+        <b>How currencies work here.</b> Ringgit is the base currency: product prices are kept in ringgit and every rate says
+        how many ringgit one unit is worth. A currency is only usable once it is switched on <i>and</i> has a rate — until then
+        nobody can pick it. When an order is placed in another currency, each price is converted at that moment and frozen on
+        the order, so later rate changes never alter an order that already exists. Payouts are made per currency: the payout
+        screens show one currency at a time and never add two together. Shoppers in the shop always pay in ringgit; other
+        currencies are for orders you or a vendor create.
+      </div>
       <div className="mb-5"><DefaultCurrencyCard who="admin" /></div>
       <Card className="!p-0">
         {!list.data ? <Spinner /> : (
@@ -28,7 +36,7 @@ export default function Currencies() {
                 <td className="px-4 py-3">{c.name}</td><td className="px-4 py-3">{c.symbol}</td>
                 <td className="px-4 py-3">{c.isBase ? '1' : c.rateToBase ?? <span className="text-amber-700">No rate yet</span>}</td>
                 <td className="px-4 py-3 text-slate-500">{c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('en-MY', { dateStyle: 'medium' }) : '-'}</td>
-                <td className="px-4 py-3">{c.isActive ? <Badge tone="green">On</Badge> : <Badge tone="gray">Off</Badge>}</td>
+                <td className="px-4 py-3">{!c.isActive ? <Badge tone="gray">Off</Badge> : c.isBase || c.rateToBase ? <Badge tone="green">On</Badge> : <Badge tone="amber">On, but needs a rate</Badge>}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-right">
                   {manage && !c.isBase && <button className="btn-secondary btn-sm mr-2" onClick={() => setRate(c)}>Set rate</button>}
                   {manage && !c.isBase && <button className="btn-secondary btn-sm" disabled={busy} onClick={() => toggle(c)}>{c.isActive ? 'Switch off' : 'Switch on'}</button>}

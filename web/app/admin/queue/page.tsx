@@ -1,23 +1,19 @@
 'use client';
-import { ReactNode, useState } from 'react';
+/**
+ * The review queue. It opens on the list of vendors waiting, with how many products and changes each has.
+ * Clicking a vendor shows only their items, each of which can be opened in full before approving or rejecting.
+ */
+import { useState } from 'react';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
-import { Card, Empty, Field, Modal, PageHeader, Spinner, useAction, useLoad } from '@/components/ui';
+import { Badge, Card, Empty, Field, Modal, PageHeader, Spinner, useAction, useLoad } from '@/components/ui';
 import Thumb from '@/components/Thumb';
 import { ProductDetail } from '@/components/ProductDetail';
 
 type Target = { kind: 'product' | 'revision'; id: string; name: string };
 
-function BySeller<T>({ items, sellerOf, render }: { items: T[]; sellerOf: (x: T) => { id: string; name: string }; render: (x: T) => ReactNode }) {
-  const groups = new Map<string, { name: string; items: T[] }>();
-  for (const it of items) { const s = sellerOf(it); groups.set(s.id, { name: s.name, items: [...(groups.get(s.id)?.items ?? []), it] }); }
-  return <>{[...groups.entries()].map(([id, g]) => (
-    <div key={id} className="mb-6"><div className="mb-2 flex items-center gap-2"><span className="font-semibold text-slate-800">{g.name}</span><span className="rounded-full bg-slate-200 px-2 text-xs text-slate-600">{g.items.length}</span></div>{g.items.map(render)}</div>
-  ))}</>;
-}
-
 export default function Queue() {
-  const { data, loading, reload } = useLoad(() => api('/api/approval/queue?pageSize=100'));
+  const { data, loading, reload } = useLoad<any>(() => api('/api/approval/queue?pageSize=100'));
   const { busy, run } = useAction();
   const [rejecting, setRejecting] = useState<Target | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -28,66 +24,93 @@ export default function Queue() {
     if (await run(() => api(url, { method: 'POST' }), 'Approved')) reload();
   };
   if (loading || !data) return <Spinner />;
-  const sellers = new Map<string, string>();
-  data.products.forEach((p: any) => sellers.set(p.seller.id, p.seller.name));
-  data.revisions.forEach((r: any) => sellers.set(r.product.seller.id, r.product.seller.name));
-  const products = data.products.filter((p: any) => !seller || p.seller.id === seller);
-  const revisions = data.revisions.filter((r: any) => !seller || r.product.seller.id === seller);
+
+  // One row per vendor: new products and proposed changes, oldest first so nobody is left waiting.
+  const vendors = new Map<string, { id: string; name: string; products: any[]; revisions: any[]; oldest: string }>();
+  const touch = (s: { id: string; name: string }) => {
+    if (!vendors.has(s.id)) vendors.set(s.id, { id: s.id, name: s.name, products: [], revisions: [], oldest: '' });
+    return vendors.get(s.id)!;
+  };
+  for (const p of data.products) { const v = touch(p.seller); v.products.push(p); if (!v.oldest || p.updatedAt < v.oldest) v.oldest = p.updatedAt; }
+  for (const r of data.revisions) { const v = touch(r.product.seller); v.revisions.push(r); if (!v.oldest || r.createdAt < v.oldest) v.oldest = r.createdAt; }
+  const list = [...vendors.values()].sort((a, b) => a.oldest.localeCompare(b.oldest));
+  const chosen = seller ? vendors.get(seller) : null;
+
+  if (!chosen) {
+    return (
+      <>
+        <PageHeader title="Review queue" subtitle="Vendors with something waiting. Open a vendor to see which of their products need a decision." />
+        {!list.length ? <Card><Empty>Nothing is waiting for review.</Empty></Card> : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {list.map((v) => (
+              <button key={v.id} type="button" onClick={() => setSeller(v.id)}
+                className="card flex items-start justify-between gap-3 p-4 text-left transition hover:border-brand hover:shadow-sm">
+                <div>
+                  <div className="font-semibold text-slate-900">{v.name}</div>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {v.products.length > 0 && <Badge tone="amber">{v.products.length} new product{v.products.length === 1 ? '' : 's'}</Badge>}
+                    {v.revisions.length > 0 && <Badge tone="blue">{v.revisions.length} change{v.revisions.length === 1 ? '' : 's'}</Badge>}
+                  </div>
+                  <div className="mt-2 text-xs text-slate-500">Waiting since {date(v.oldest)}</div>
+                </div>
+                <span aria-hidden className="text-xl text-slate-300">›</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <>
-      <PageHeader title="Review queue" subtitle="Grouped by store, oldest first. Open a product to check everything before you decide. Rejecting needs a reason the seller can read." />
-      <select className="input mb-4 max-w-xs" value={seller} onChange={(e) => setSeller(e.target.value)}>
-        <option value="">All stores</option>{[...sellers.entries()].map(([id, n]) => <option key={id} value={id}>{n}</option>)}
-      </select>
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">New products ({products.length})</h2>
-      {!products.length ? <Card className="mb-8"><Empty>No new products waiting.</Empty></Card> : (
-        <BySeller items={products} sellerOf={(p: any) => p.seller} render={(p: any) => (
-          <Card key={p.id} className="mb-3">
+      <PageHeader title={chosen.name} subtitle="Everything this vendor has waiting. Open a product to check it before you decide; rejecting needs a reason they can read."
+        actions={<button className="btn-secondary" onClick={() => setSeller('')}>All vendors</button>} />
+
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">New products ({chosen.products.length})</h2>
+      {!chosen.products.length ? <Card className="mb-8"><Empty>No new products waiting.</Empty></Card> : chosen.products.map((p: any) => (
+        <Card key={p.id} className="mb-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3"><Thumb mediaId={p.media?.[0]?.mediaId} size={56} />
+              <div><div className="text-lg font-semibold">{p.name}</div><div className="text-sm text-slate-500">{p.category.name} · {p.skus.length} variation(s) · submitted {date(p.updatedAt)}</div>
+                <button className="mt-1 text-sm text-brand hover:underline" onClick={() => setOpen((o) => ({ ...o, [p.id]: !o[p.id] }))}>{open[p.id] ? 'Hide details' : 'Check all details'}</button></div></div>
+            <div className="flex gap-2">
+              <button className="btn-secondary" onClick={() => setRejecting({ kind: 'product', id: p.id, name: p.name })}>Reject</button>
+              <button className="btn-primary" disabled={busy} onClick={() => approve({ kind: 'product', id: p.id, name: p.name })}>Approve</button>
+            </div>
+          </div>
+          {open[p.id] && <ProductDetail p={p} />}
+        </Card>
+      ))}
+
+      <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Changes to approved products ({chosen.revisions.length})</h2>
+      {!chosen.revisions.length ? <Card><Empty>No changes waiting.</Empty></Card> : chosen.revisions.map((r: any) => {
+        const c = r.changes;
+        const code = (id: string) => r.product.skus.find((s: any) => s.id === id)?.code ?? id;
+        return (
+          <Card key={r.id} className="mb-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3"><Thumb mediaId={p.media?.[0]?.mediaId} size={56} />
-                <div><div className="text-lg font-semibold">{p.name}</div><div className="text-sm text-slate-500">{p.category.name} · {p.skus.length} variation(s) · submitted {date(p.updatedAt)}</div>
-                  <button className="mt-1 text-sm text-brand hover:underline" onClick={() => setOpen((o) => ({ ...o, [p.id]: !o[p.id] }))}>{open[p.id] ? 'Hide details' : 'Check all details'}</button></div></div>
+              <div className="flex items-start gap-3"><Thumb mediaId={r.product.media?.[0]?.mediaId} size={56} />
+                <div><div className="text-lg font-semibold">{r.product.name}</div><div className="text-sm text-slate-500">proposed {date(r.createdAt)}</div>
+                  <button className="mt-1 text-sm text-brand hover:underline" onClick={() => setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))}>{open[r.id] ? 'Hide current product' : 'See the current product'}</button></div></div>
               <div className="flex gap-2">
-                <button className="btn-secondary" onClick={() => setRejecting({ kind: 'product', id: p.id, name: p.name })}>Reject</button>
-                <button className="btn-primary" disabled={busy} onClick={() => approve({ kind: 'product', id: p.id, name: p.name })}>Approve</button>
+                <button className="btn-secondary" onClick={() => setRejecting({ kind: 'revision', id: r.id, name: r.product.name })}>Reject</button>
+                <button className="btn-primary" disabled={busy} onClick={() => approve({ kind: 'revision', id: r.id, name: r.product.name })}>Approve</button>
               </div>
             </div>
-            {open[p.id] && <ProductDetail p={p} />}
+            <ul className="mt-3 space-y-1 text-sm">
+              {c.name && <li>Name: <s className="text-slate-400">{r.product.name}</s> → <b>{c.name}</b></li>}
+              {c.description !== undefined && <li>Description changed to: <span className="whitespace-pre-line text-slate-700">{c.description || '(empty)'}</span></li>}
+              {c.categoryId && <li>Category changed</li>}
+              {c.skus?.map((s: any) => {
+                const old = r.product.skus.find((x: any) => x.id === s.skuId);
+                return <li key={s.skuId}><span className="font-mono text-xs">{code(s.skuId)}</span>: {s.priceMinor !== undefined && <>price <s className="text-slate-400">{money(old?.priceMinor)}</s> → <b>{money(s.priceMinor)}</b></>}{s.isActive !== undefined && ` active: ${s.isActive}`}</li>;
+              })}
+            </ul>
+            {open[r.id] && <ProductDetail p={r.product} />}
           </Card>
-        )} />
-      )}
-
-      <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Changes to approved products ({revisions.length})</h2>
-      {!revisions.length ? <Card><Empty>No changes waiting.</Empty></Card> : (
-        <BySeller items={revisions} sellerOf={(r: any) => r.product.seller} render={(r: any) => {
-          const c = r.changes;
-          const code = (id: string) => r.product.skus.find((s: any) => s.id === id)?.code ?? id;
-          return (
-            <Card key={r.id} className="mb-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-3"><Thumb mediaId={r.product.media?.[0]?.mediaId} size={56} />
-                  <div><div className="text-lg font-semibold">{r.product.name}</div><div className="text-sm text-slate-500">proposed {date(r.createdAt)}</div>
-                    <button className="mt-1 text-sm text-brand hover:underline" onClick={() => setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))}>{open[r.id] ? 'Hide current product' : 'See the current product'}</button></div></div>
-                <div className="flex gap-2">
-                  <button className="btn-secondary" onClick={() => setRejecting({ kind: 'revision', id: r.id, name: r.product.name })}>Reject</button>
-                  <button className="btn-primary" disabled={busy} onClick={() => approve({ kind: 'revision', id: r.id, name: r.product.name })}>Approve</button>
-                </div>
-              </div>
-              <ul className="mt-3 space-y-1 text-sm">
-                {c.name && <li>Name: <s className="text-slate-400">{r.product.name}</s> → <b>{c.name}</b></li>}
-                {c.description !== undefined && <li>Description changed to: <span className="whitespace-pre-line text-slate-700">{c.description || '(empty)'}</span></li>}
-                {c.categoryId && <li>Category changed</li>}
-                {c.skus?.map((s: any) => {
-                  const old = r.product.skus.find((x: any) => x.id === s.skuId);
-                  return <li key={s.skuId}><span className="font-mono text-xs">{code(s.skuId)}</span>: {s.priceMinor !== undefined && <>price <s className="text-slate-400">{money(old?.priceMinor)}</s> → <b>{money(s.priceMinor)}</b></>}{s.isActive !== undefined && ` active: ${s.isActive}`}</li>;
-                })}
-              </ul>
-              {open[r.id] && <ProductDetail p={r.product} />}
-            </Card>
-          );
-        }} />
-      )}
+        );
+      })}
       {rejecting && <Reject target={rejecting} onClose={() => setRejecting(null)} onDone={() => { setRejecting(null); reload(); }} />}
     </>
   );

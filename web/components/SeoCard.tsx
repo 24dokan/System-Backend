@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { useApi } from '@/lib/as';
 import { Card, Field, useAction, useLoad } from '@/components/ui';
 
 /**
@@ -9,7 +9,8 @@ import { Card, Field, useAction, useLoad } from '@/components/ui';
  * `path` is the API path, for example /api/seo/products/ID or /api/seo/store.
  */
 export default function SeoCard({ path, images }: { path: string; images?: { mediaId: string; label: string }[] }) {
-  const seo = useLoad<any>(() => api(path), [path]);
+  const call = useApi();
+  const seo = useLoad<any>(() => call(path), [path]);
   const { busy, run } = useAction();
   const [f, setF] = useState({ slug: '', metaTitle: '', metaDescription: '', shareImageMediaId: '' });
   useEffect(() => {
@@ -18,7 +19,7 @@ export default function SeoCard({ path, images }: { path: string; images?: { med
   if (!seo.data) return null;
   const s = seo.data.suggested;
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
-  const save = () => run(() => api(path, { method: 'PUT', body: { slug: f.slug, metaTitle: f.metaTitle, metaDescription: f.metaDescription, ...(images ? { shareImageMediaId: f.shareImageMediaId || null } : {}) } }), 'Saved').then((r) => r && seo.reload());
+  const save = () => run(() => call(path, { method: 'PUT', body: { slug: f.slug, metaTitle: f.metaTitle, metaDescription: f.metaDescription, ...(images ? { shareImageMediaId: f.shareImageMediaId || null } : {}) } }), 'Saved').then((r) => r && seo.reload());
   return (
     <Card title="Search and sharing">
       <div className="space-y-4">
