@@ -5,7 +5,12 @@ import { CreateCategoryDto, UpdateCategoryDto } from './dto/catalog.dto';
 
 export type CategoryNode = Category & { children: CategoryNode[] };
 
-/** Turns a flat list into a tree. Exported for unit testing. */
+/** Drops switched-off categories and everything under them, so a hidden branch stays hidden. */
+export function pruneInactive(nodes: CategoryNode[]): CategoryNode[] {
+  return nodes.filter((n) => n.isActive).map((n) => ({ ...n, children: pruneInactive(n.children) }));
+}
+
+/** Turns a flat list into a tree. A category whose parent is gone becomes a root. Exported for unit testing. */
 export function buildTree(all: Category[]): CategoryNode[] {
   const byId = new Map<string, CategoryNode>();
   all.forEach((c) => byId.set(c.id, { ...c, children: [] }));
@@ -22,11 +27,11 @@ export class CategoriesService {
   constructor(private prisma: PrismaService) {}
 
   async tree(includeInactive = false) {
-    const all = await this.prisma.category.findMany({
-      where: includeInactive ? {} : { isActive: true },
-      orderBy: { name: 'asc' },
-    });
-    return buildTree(all);
+    // The whole list is read and then pruned: filtering first would promote the children of a
+    // switched-off category to the top level instead of hiding them with their parent.
+    const all = await this.prisma.category.findMany({ orderBy: { name: 'asc' } });
+    const roots = buildTree(all);
+    return includeInactive ? roots : pruneInactive(roots);
   }
 
   async get(id: string) {

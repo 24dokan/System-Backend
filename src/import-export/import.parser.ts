@@ -115,10 +115,14 @@ export function buildProducts(rows: Record<string, string>[], resolve: CategoryR
         }
       }
       const values = optionNames.map((o) => r[`option${o.slot}_value`]);
-      if (values.some((v) => !v)) err(row, 'every option needs a value');
-      const ck = values.map((v) => v.toLowerCase()).join('|');
-      if (seenCombos.has(ck)) err(row, 'duplicate variation (same option values)');
-      seenCombos.add(ck);
+      if (values.some((v) => !v)) {
+        // Nothing to compare against the other rows, so the duplicate check is skipped for this one.
+        err(row, 'every option needs a value');
+      } else {
+        const ck = values.map((v) => v.toLowerCase()).join('|');
+        if (seenCombos.has(ck)) err(row, 'duplicate variation (same option values)');
+        seenCombos.add(ck);
+      }
 
       const priceMinor = parsePrice(r.price);
       if (priceMinor === null || priceMinor <= 0) err(row, 'price must be a positive amount with at most 2 decimals, e.g. 59.90');
