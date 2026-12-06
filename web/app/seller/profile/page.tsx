@@ -4,7 +4,6 @@ import StorePageCard from '@/components/StorePageCard';
 import { api } from '@/lib/api';
 import { Card, Field, PageHeader, Spinner, useAction, useLoad } from '@/components/ui';
 import SeoCard from '@/components/SeoCard';
-import { DefaultCurrencyCard } from '@/components/currency';
 
 type P = Record<string, any>;
 
@@ -71,7 +70,6 @@ export default function StoreProfile() {
       )}
       <div className="space-y-5">
         <StorePageCard seller={seller.data} onSaved={seller.reload} />
-        <DefaultCurrencyCard who="seller" />
         <Card title="Contact person"><div className="grid gap-4 sm:grid-cols-2">
           <Field label="First name *">{b.text('contactFirstName')}</Field><Field label="Last name *">{b.text('contactLastName')}</Field>
           <Field label="I.C. / Passport no. *" hint="Shown to staff only if their role allows it">{b.text('idNumber')}</Field>

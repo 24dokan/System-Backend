@@ -30,7 +30,7 @@ export class OrdersController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
   import(@CurrentUser() u: AuthUser, @Query() q: ImportQuery, @UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('Attach a CSV file in the "file" field');
-    return this.orders.importOrders(u, file.buffer, q.sellerId, q.warehouseId, q.create === true);
+    return this.orders.importOrders(u, file.buffer, q.sellerId, q.warehouseId, q.create === true, q.priceCurrency);
   }
   @Permission('orders.manage') @Post('orders/pack') @HttpCode(200) pack(@CurrentUser() u: AuthUser, @Body() dto: BulkIdsDto) { return this.fulfil.advance(u, 'pack', dto.ids); }
   @Permission('orders.manage') @Post('orders/ready') @HttpCode(200) ready(@CurrentUser() u: AuthUser, @Body() dto: BulkIdsDto) { return this.fulfil.advance(u, 'ready', dto.ids); }

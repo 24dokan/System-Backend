@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { DefaultCurrencyCard } from '@/components/currency';
 import { Badge, Card, Field, Modal, PageHeader, Spinner, useAction, useLoad } from '@/components/ui';
 import { Table } from '@/components/inventory';
 import { useAuth } from '@/lib/auth';
@@ -16,17 +15,16 @@ export default function Currencies() {
   const toggle = async (c: any) => { if (await run(() => api(`/api/currencies/${c.code}`, { method: 'PATCH', body: { isActive: !c.isActive } }), c.isActive ? `${c.code} switched off` : `${c.code} switched on`)) list.reload(); };
   return (
     <>
-      <PageHeader title="Currencies" subtitle="The currencies an order can be placed in. Ringgit is the base currency; every other one needs a rate to ringgit."
+      <PageHeader title="Currencies" subtitle="What prices can be shown in. Ringgit is the base currency; every other one needs a rate to ringgit."
         actions={manage && <button className="btn-primary" onClick={() => setAdding(true)}>Add a currency</button>} />
       <div className="mb-5 rounded border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-        <b>How currencies work here.</b> Ringgit is the base currency: product prices are kept in ringgit and every rate says
-        how many ringgit one unit is worth. A currency is only usable once it is switched on <i>and</i> has a rate — until then
-        nobody can pick it. When an order is placed in another currency, each price is converted at that moment and frozen on
-        the order, so later rate changes never alter an order that already exists. Payouts are made per currency: the payout
-        screens show one currency at a time and never add two together. Shoppers in the shop always pay in ringgit; other
-        currencies are for orders you or a vendor create.
+        <b>How currencies work here.</b> Every amount in the system is kept in ringgit. A currency is a way of
+        looking at those amounts: anyone can pick one from the button in the top bar, and every price on their screen
+        is converted at today&rsquo;s rate. Nothing is saved in another currency and no past figure changes.
+        A currency only appears in that button once it is switched on <i>and</i> has a rate.
+        The one place a currency is typed rather than viewed is order entry and bulk upload, where a vendor can say
+        which currency their prices are in; those are converted to ringgit as the order is saved.
       </div>
-      <div className="mb-5"><DefaultCurrencyCard who="admin" /></div>
       <Card className="!p-0">
         {!list.data ? <Spinner /> : (
           <Table head={['Code', 'Name', 'Symbol', 'Rate to MYR', 'Rate updated', 'Status', '']}>
@@ -46,7 +44,7 @@ export default function Currencies() {
           </Table>
         )}
       </Card>
-      <p className="mt-3 text-xs text-slate-500">A currency only shows up on orders once it is on and has a rate. Orders keep the currency they were placed in; payouts are made per currency.</p>
+      <p className="mt-3 text-xs text-slate-500">A new rate changes what is shown from now on. Saved amounts never move, so yesterday&rsquo;s orders and payouts keep their ringgit figures.</p>
       {adding && <AddCurrency onClose={() => setAdding(false)} onDone={() => { setAdding(false); list.reload(); }} />}
       {rate && <SetRate c={rate} onClose={() => setRate(null)} onDone={() => { setRate(null); list.reload(); }} />}
     </>

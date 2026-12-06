@@ -10,8 +10,8 @@ import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
 
 /**
- * Payout stages. An order is payable 21 days after it ships:
- * holding (first two weeks) → coming soon (the last week) → due → late (a few days past due) → in a payout → paid.
+ * The life of a payout. An order is payable 21 days after it ships:
+ * in the 21-day hold → ready next week → ready to pay → overdue → awaiting transfer → paid out.
  * The colours are the same everywhere: grey, blue, amber, red, purple, green.
  */
 export const STAGE_ORDER = ['LATE', 'DUE', 'COMING_SOON', 'HOLDING', 'IN_PAYOUT', 'PAID'] as const;
@@ -24,7 +24,10 @@ const LOOK: Record<string, { tile: string; row: string; dot: string }> = {
   green: { tile: 'border-emerald-300 bg-emerald-50', row: 'bg-emerald-50/50', dot: 'bg-emerald-500' },
 };
 const TONE_OF: Record<string, string> = { ALL: 'gray', HOLDING: 'gray', COMING_SOON: 'blue', DUE: 'amber', LATE: 'red', IN_PAYOUT: 'purple', PAID: 'green' };
-const LABEL_OF: Record<string, string> = { ALL: 'All payouts', HOLDING: 'Holding', COMING_SOON: 'Coming soon', DUE: 'Due', LATE: 'Late', IN_PAYOUT: 'In a payout', PAID: 'Paid' };
+const LABEL_OF: Record<string, string> = {
+  ALL: 'Everything', HOLDING: 'In the 21-day hold', COMING_SOON: 'Ready next week', DUE: 'Ready to pay',
+  LATE: 'Overdue', IN_PAYOUT: 'Awaiting transfer', PAID: 'Paid out',
+};
 const PAYABLE = ['HOLDING', 'COMING_SOON', 'DUE', 'LATE'];
 const day = (s?: string | null) => (s ? new Date(s).toLocaleDateString('en-MY', { dateStyle: 'medium' }) : '-');
 
@@ -45,14 +48,14 @@ export function StageKey() {
  * The stages for one vendor, or for everyone. Pick a stage to see its orders. Admin can pay chosen orders one by one,
  * or the whole thing at once. A seller sees the same screen for their own orders, without the buttons.
  */
-export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; admin: boolean; currency: string }) {
+export function Lifecycle({ sellerId, admin }: { sellerId?: string; admin: boolean }) {
   const { can } = useAuth();
   const [stage, setStage] = useState('ALL');
   const [page, setPage] = useState(1);
   const { sort, toggle } = useSort();
   const [picked, setPicked] = useState<Record<string, any>>({});
   const [modal, setModal] = useState<null | { mode: 'orders' } | { mode: 'all' }>(null);
-  const data = useLoad<any>(() => api(`/api/accounting/lifecycle${qs({ sellerId, currency, stage, sort, page, pageSize: 25 })}`), [sellerId, currency, stage, sort, page]);
+  const data = useLoad<any>(() => api(`/api/accounting/lifecycle${qs({ sellerId, stage, sort, page, pageSize: 25 })}`), [sellerId, stage, sort, page]);
   const d = data.data;
   const manage = admin && can('accounting.manage');
   const pickedRows = Object.values(picked);
@@ -70,7 +73,7 @@ export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; ad
           <button type="button" onClick={() => pickStage('ALL')} title="Every shipped order, whatever stage it is in"
             className={`rounded-lg border-2 border-slate-400 bg-white p-3 text-left transition ${stage === 'ALL' ? 'ring-2 ring-brand ring-offset-1' : 'hover:shadow-sm'}`}>
             <div className="text-xs font-medium text-slate-600">All payouts</div>
-            <div className="mt-1 text-xl font-semibold text-slate-900">{money(d.stages.reduce((n: number, x: any) => n + x.netMinor, 0), currency)}</div>
+            <div className="mt-1 text-xl font-semibold text-slate-900">{money(d.stages.reduce((n: number, x: any) => n + x.netMinor, 0))}</div>
             <div className="text-xs text-slate-500">{d.stages.reduce((n: number, x: any) => n + x.count, 0)} orders</div>
           </button>
         )}
@@ -78,22 +81,17 @@ export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; ad
           <button key={s.stage} type="button" onClick={() => pickStage(s.stage)} title={s.hint}
             className={`rounded-lg border-2 p-3 text-left transition ${LOOK[s.tone].tile} ${stage === s.stage ? 'ring-2 ring-brand ring-offset-1' : 'hover:shadow-sm'}`}>
             <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600"><span className={`h-2.5 w-2.5 rounded-full ${LOOK[s.tone].dot}`} />{s.label}</div>
-            <div className="mt-1 text-xl font-semibold text-slate-900">{money(s.netMinor, currency)}</div>
+            <div className="mt-1 text-xl font-semibold text-slate-900">{money(s.netMinor)}</div>
             <div className="text-xs text-slate-500">{s.count} order{s.count === 1 ? '' : 's'}</div>
           </button>
         ))}
       </div>
-      {d?.otherCurrencies?.length > 0 && (
-        <p className="mb-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-          This view is in {currency}. Orders waiting in other currencies: {d.otherCurrencies.map((o: any) => `${o.orders} in ${o.currency}`).join(', ')}. Switch the currency above to see them.
-        </p>
-      )}
       <Card className="!p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
           <div className="flex items-center gap-2"><StageBadge stage={stage} /><span className="text-sm text-slate-600">{stage === 'ALL' ? 'Every shipped order. Pick a stage above to narrow it down.' : d?.stages?.find((x: any) => x.stage === stage)?.hint}</span></div>
           {manage && (
             <div className="flex flex-wrap items-center gap-2">
-              {pickedRows.length > 0 && <span className="text-sm text-slate-500">{pickedRows.length} chosen · {money(pickedRows.reduce((n: number, r: any) => n + r.netMinor, 0), currency)}</span>}
+              {pickedRows.length > 0 && <span className="text-sm text-slate-500">{pickedRows.length} chosen · {money(pickedRows.reduce((n: number, r: any) => n + r.netMinor, 0))}</span>}
               <button className="btn-secondary" disabled={!pickedRows.length} onClick={() => setModal({ mode: 'orders' })}>Pay the chosen orders</button>
               {sellerId && <button className="btn-primary" disabled={!payable} onClick={() => setModal({ mode: 'all' })}>Pay the whole thing</button>}
             </div>
@@ -110,14 +108,14 @@ export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; ad
               <td className="px-4 py-3"><Link className="font-medium text-brand hover:underline" href={`${admin ? '/admin' : '/seller'}/orders/${r.id}`}>{orderNo(r.number)}</Link><div className="text-xs text-slate-400">{SOURCE_LABEL[r.source]}{r.externalRef ? ` · ${r.externalRef}` : ''}</div></td>
               {!sellerId && <td className="px-4 py-3">{admin ? <Link className="text-brand hover:underline" href={`/admin/accounting/${r.sellerId}`}>{r.seller}</Link> : r.seller}</td>}
               <td className="px-4 py-3">{day(r.shippedAt)}</td><td className="px-4 py-3">{day(r.dueAt)}</td><td className="px-4 py-3"><StageBadge stage={r.stage} /></td>
-              <td className="px-4 py-3">{money(r.itemsMinor, r.currency)}</td><td className="px-4 py-3">{money(r.commissionMinor, r.currency)}</td><td className="px-4 py-3 font-semibold">{money(r.netMinor, r.currency)}</td>
+              <td className="px-4 py-3">{money(r.itemsMinor)}</td><td className="px-4 py-3">{money(r.commissionMinor)}</td><td className="px-4 py-3 font-semibold">{money(r.netMinor)}</td>
               <td className="px-4 py-3">{r.settlement ? (admin ? <Link className="text-brand hover:underline" href={`/admin/settlements/${r.settlement.id}`}>{r.settlement.code}</Link> : r.settlement.code) : '-'}</td>
             </tr>
           ))}
         </Table>
         {d?.rows && <Pager page={d.page} pageSize={d.pageSize} total={d.total} onPage={setPage} />}
       </Card>
-      {modal && <PayModal mode={modal.mode} sellerId={sellerId} picks={pickedRows} currency={currency} onClose={() => setModal(null)} onDone={() => { setModal(null); setPicked({}); data.reload(); }} />}
+      {modal && <PayModal mode={modal.mode} sellerId={sellerId} picks={pickedRows} onClose={() => setModal(null)} onDone={() => { setModal(null); setPicked({}); data.reload(); }} />}
     </>
   );
 }
@@ -126,7 +124,7 @@ export function Lifecycle({ sellerId, admin, currency }: { sellerId?: string; ad
  * Creates a payout. "Chosen orders" pays only the orders ticked (one payout per vendor). "Whole thing" pays what the vendor
  * is owed: everything waiting, or only the orders already due or late. A bank reference marks it paid straight away.
  */
-function PayModal({ mode, sellerId, picks, currency, onClose, onDone }: { mode: 'orders' | 'all'; sellerId?: string; picks: any[]; currency: string; onClose: () => void; onDone: () => void }) {
+function PayModal({ mode, sellerId, picks, onClose, onDone }: { mode: 'orders' | 'all'; sellerId?: string; picks: any[]; onClose: () => void; onDone: () => void }) {
   const router = useRouter();
   const { busy, run } = useAction();
   const [scope, setScope] = useState<'due' | 'all'>('due');
@@ -138,8 +136,8 @@ function PayModal({ mode, sellerId, picks, currency, onClose, onDone }: { mode: 
   useEffect(() => {
     if (mode !== 'all' || !sellerId) return;
     setPv(null);
-    api(`/api/accounting/preview${qs({ sellerId, currency, dueOnly: scope === 'due' })}`).then(setPv).catch(() => setPv({ orderCount: 0 }));
-  }, [mode, sellerId, currency, scope]);
+    api(`/api/accounting/preview${qs({ sellerId, dueOnly: scope === 'due' })}`).then(setPv).catch(() => setPv({ orderCount: 0 }));
+  }, [mode, sellerId, scope]);
 
   const bySeller = new Map<string, any[]>();
   for (const p of picks) bySeller.set(p.sellerId, [...(bySeller.get(p.sellerId) ?? []), p]);
@@ -147,7 +145,7 @@ function PayModal({ mode, sellerId, picks, currency, onClose, onDone }: { mode: 
   const total = mode === 'orders' ? picks.reduce((n, p) => n + p.netMinor, 0) : pv?.netMinor ?? 0;
   const ready = mode === 'orders' ? picks.length > 0 : !!pv?.orderCount;
   const refOk = !markPaid || reference.trim().length >= 3;
-  const common = { currency, ...(note.trim() ? { note: note.trim() } : {}), ...(markPaid ? { reference: reference.trim(), ...(paidOn ? { paidOn } : {}) } : {}) };
+  const common = { ...(note.trim() ? { note: note.trim() } : {}), ...(markPaid ? { reference: reference.trim(), ...(paidOn ? { paidOn } : {}) } : {}) };
 
   const go = async () => {
     const made = await run(async () => {
@@ -171,8 +169,8 @@ function PayModal({ mode, sellerId, picks, currency, onClose, onDone }: { mode: 
       )}
       <div className="mb-4 rounded-md bg-slate-50 p-3 text-sm">
         {mode === 'all' && !pv ? 'Working it out…' : !ready ? 'Nothing to pay.' : <>
-          <div>{mode === 'orders' ? `${picks.length} order(s) · ${bySeller.size} vendor(s) · ${bySeller.size} payout(s) will be created` : `${pv.orderCount} order(s) · items ${money(pv.grossMinor, currency)} · commission ${money(pv.commissionMinor, currency)}`}</div>
-          <div className="font-semibold">Vendor gets {money(total, currency)}</div>
+          <div>{mode === 'orders' ? `${picks.length} order(s) · ${bySeller.size} vendor(s) · ${bySeller.size} payout(s) will be created` : `${pv.orderCount} order(s) · items ${money(pv.grossMinor)} · commission ${money(pv.commissionMinor)}`}</div>
+          <div className="font-semibold">Vendor gets {money(total)}</div>
           {mode === 'orders' && early > 0 && <div className="mt-1 text-amber-800">{early} of these are not payable yet (still inside the 21-day hold).</div>}
         </>}
       </div>
@@ -191,14 +189,14 @@ function PayModal({ mode, sellerId, picks, currency, onClose, onDone }: { mode: 
 }
 
 /** Every vendor with the amount in each stage. Click a vendor to see their orders by stage. */
-export function VendorStages({ currency }: { currency: string }) {
+export function VendorStages() {
   const [search, setSearch] = useState('');
   const { sort, toggle } = useSort();
-  const list = useLoad<any>(() => api(`/api/accounting/vendors${qs({ currency, search: search.trim(), sort })}`), [currency, search, sort]);
+  const list = useLoad<any>(() => api(`/api/accounting/vendors${qs({ search: search.trim(), sort })}`), [search, sort]);
   const d = list.data;
   const cell = (r: any, stage: string) => {
     const c = r.stages[stage];
-    return c.count ? <div className={`rounded px-2 py-1 ${LOOK[TONE_OF[stage]].tile} border`}><div className="font-medium">{money(c.netMinor, currency)}</div><div className="text-xs text-slate-500">{c.count} order{c.count === 1 ? '' : 's'}</div></div> : <span className="text-slate-300">-</span>;
+    return c.count ? <div className={`rounded px-2 py-1 ${LOOK[TONE_OF[stage]].tile} border`}><div className="font-medium">{money(c.netMinor)}</div><div className="text-xs text-slate-500">{c.count} order{c.count === 1 ? '' : 's'}</div></div> : <span className="text-slate-300">-</span>;
   };
   return (
     <>

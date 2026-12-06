@@ -1,4 +1,5 @@
 'use client';
+import { CurrencySwitch } from '@/components/currency';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -127,6 +128,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
           <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
         </Link>
         <div className="flex items-center gap-3 text-sm">
+          <CurrencySwitch dark />
           {role === 'SELLER' && <Bell />}
           <span className="hidden sm:inline">{user.name || user.email}{role === 'ADMIN' ? ` · ${user.superAdmin ? 'Super admin' : user.staffRole}` : ''}</span>
           <button className="rounded border border-white/60 px-3 py-1 text-white hover:bg-white/10" onClick={onLogout}>Log out</button>

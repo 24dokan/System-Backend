@@ -22,9 +22,11 @@ export class CurrencyService {
       .sort((a, b) => Number(b.isBase) - Number(a.isBase) || a.code.localeCompare(b.code));
   }
 
-  /** What a person can choose when placing an order: switched on, and with a rate (or the base currency). */
+  /** The currencies anyone can switch to, with the rate the browser converts prices with. */
   async active() {
-    return (await this.list()).filter((c) => c.isActive && c.rateToBase !== null).map((c) => ({ code: c.code, name: c.name, symbol: c.symbol, decimals: c.decimals, isBase: c.isBase }));
+    return (await this.list())
+      .filter((c) => c.isActive && c.rateToBase !== null)
+      .map((c) => ({ code: c.code, name: c.name, symbol: c.symbol, decimals: c.decimals, isBase: c.isBase, rateToBase: c.rateToBase as number }));
   }
 
   /** Latest rate of each currency to the base currency, as a plain lookup. */

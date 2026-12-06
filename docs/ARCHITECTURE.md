@@ -307,3 +307,15 @@ A review in December 2026 found a set of weaknesses; this is what was put in pla
 - **Review queue**: opens on the vendors who have something waiting; a vendor opens to their own products and changes.
 - **Currencies**: the page explains the model and marks a switched-on currency with no rate as unusable.
 - **Packages**: Subscriptions & payments can put a seller on a package (the `subscriptions/assign` endpoint), which is the only way onto a "contact us" package. Sellers with no package see why they cannot submit products.
+
+## Currency: a way of looking, not a way of storing
+
+Every amount in the system is kept in ringgit (sen). A currency is a view:
+
+- `lib/format.ts` holds the viewer's choice and the rates in `localStorage`, and `money()` converts as it formats, so no call site changed. `chooseCurrency()` reloads the page so nothing is left in the old currency.
+- `CurrencySwitch` sits in the back-office top bar and the shop header. `/api/currencies/active` is public and carries `rateToBase`.
+- Nothing is saved in another currency. Payout screens dropped their currency pickers; `Lifecycle` and `VendorStages` take no currency.
+- The two places a currency is *typed*: order entry and bulk import. `CreateOrderDto.priceCurrency` and `ImportQuery.priceCurrency` say what the typed prices are in; the service converts them to ringgit once, as the order is created, and the order is stored as `MYR`. The form shows the ringgit equivalent before saving (`InBase`).
+- At checkout the shopper is told they will be charged the ringgit amount (`PayInRinggit`).
+
+Payout stages read: in the 21-day hold → ready next week → ready to pay → overdue → awaiting transfer → paid out.

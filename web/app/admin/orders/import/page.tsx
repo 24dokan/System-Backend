@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { api, download } from '@/lib/api';
+import { useActiveCurrencies } from '@/components/currency';
 import { Card, Field, PageHeader, useAction, useLoad } from '@/components/ui';
 
 export default function BulkImport() {
@@ -10,6 +11,9 @@ export default function BulkImport() {
   const { busy, run } = useAction();
   const [sellerId, setSeller] = useState('');
   const [warehouseId, setWarehouse] = useState('');
+  // Prices in the file can be in any switched-on currency; they are converted to ringgit as each order is made.
+  const [priceCurrency, setPriceCurrency] = useState('MYR');
+  const currencies = useActiveCurrencies();
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<any | null>(null);
   const sellerList: any[] = Array.isArray(sellers.data) ? sellers.data : sellers.data?.rows ?? [];
@@ -18,7 +22,7 @@ export default function BulkImport() {
     if (!file) return;
     const form = new FormData();
     form.append('file', file);
-    const r = await run(() => api<any>(`/api/orders/import?sellerId=${sellerId}&warehouseId=${warehouseId}&create=${create}`, { method: 'POST', form }));
+    const r = await run(() => api<any>(`/api/orders/import?sellerId=${sellerId}&warehouseId=${warehouseId}&create=${create}&priceCurrency=${priceCurrency}`, { method: 'POST', form }));
     if (r) setResult(r);
   };
   return (
@@ -28,6 +32,12 @@ export default function BulkImport() {
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Seller"><select className="input" value={sellerId} onChange={(e) => { setSeller(e.target.value); setResult(null); }}><option value="">Choose</option>{sellerList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
           <Field label="Pack from warehouse"><select className="input" value={warehouseId} onChange={(e) => setWarehouse(e.target.value)}><option value="">Choose</option>{warehouses.data?.filter((w) => w.isActive).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
+          <Field label="Prices in the file are in" hint="Orders are saved in ringgit. Another currency is converted at today's rate.">
+            <select className="input" value={priceCurrency} onChange={(e) => { setPriceCurrency(e.target.value); setResult(null); }}>
+              <option value="MYR">MYR · Malaysian ringgit</option>
+              {currencies.filter((c) => c.code !== 'MYR').map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            </select>
+          </Field>
           <Field label="CSV file"><input type="file" accept=".csv,text/csv" className="input" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }} /></Field>
         </div>
         <div className="mt-4 flex gap-2">

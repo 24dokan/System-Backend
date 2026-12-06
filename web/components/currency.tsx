@@ -1,35 +1,62 @@
 'use client';
+/**
+ * Picking a currency only changes what prices are shown in. Nothing is stored in another currency:
+ * every amount in the system stays in ringgit, and the rate is applied as the page is drawn.
+ */
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
-import { Card, Field, useAction } from '@/components/ui';
+import { Rate, baseMoney, chooseCurrency, convert, currentCurrency, inCurrency, saveRates } from '@/lib/format';
 
-export type CurrencyOption = { code: string; name: string; symbol: string; decimals: number; isBase: boolean };
-
-/** The currencies the admin has switched on. */
+/** The currencies that are switched on and have a rate. Also refreshes the rates this browser keeps. */
 export function useActiveCurrencies() {
-  const [list, setList] = useState<CurrencyOption[]>([]);
-  useEffect(() => { api<CurrencyOption[]>('/api/currencies/active').then(setList).catch(() => {}); }, []);
+  const [list, setList] = useState<Rate[]>([]);
+  useEffect(() => {
+    fetch('/api/currencies/active')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: Rate[]) => { if (Array.isArray(rows) && rows.length) { saveRates(rows); setList(rows); } })
+      .catch(() => {});
+  }, []);
   return list;
 }
 
-/** Each person picks the currency their new orders start in. A seller's choice covers their whole store. */
-export function DefaultCurrencyCard({ who }: { who: 'seller' | 'admin' }) {
-  const options = useActiveCurrencies();
-  const [value, setValue] = useState('');
-  const [saved, setSaved] = useState('');
-  const { busy, run } = useAction();
-  useEffect(() => { api<{ currency: string }>('/api/currencies/me/default').then((r) => { setValue(r.currency); setSaved(r.currency); }).catch(() => {}); }, []);
-  const save = async () => { const r = await run(() => api<{ currency: string }>('/api/currencies/me/default', { method: 'PUT', body: { currency: value } }), 'Default currency saved'); if (r) setSaved(r.currency); };
+/** The button in the top bar. One currency is always the base, so there is always something to go back to. */
+export function CurrencySwitch({ dark }: { dark?: boolean }) {
+  const list = useActiveCurrencies();
+  const [code, setCode] = useState('MYR');
+  useEffect(() => setCode(currentCurrency()), []);
+  if (list.length < 2) return null;
   return (
-    <Card title="Default currency">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-64"><Field label={who === 'seller' ? 'New orders for your store start in' : 'New orders you create start in'}>
-          <select className="input" value={value} onChange={(e) => setValue(e.target.value)}>
-            {options.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
-          </select></Field></div>
-        <button className="btn-primary" disabled={busy || !value || value === saved} onClick={save}>Save</button>
-      </div>
-      <p className="mt-2 text-xs text-slate-500">You can still pick another currency on a single order. The list of currencies is managed by an administrator.</p>
-    </Card>
+    <label className="flex items-center gap-1" title="Show every price in this currency">
+      <span className="sr-only">Currency</span>
+      <select
+        value={code}
+        onChange={(e) => chooseCurrency(e.target.value)}
+        className={`rounded border px-2 py-1 text-sm ${dark ? 'border-white/60 bg-transparent text-white [&>option]:text-slate-900' : 'border-slate-300 bg-white text-slate-700'}`}
+      >
+        {list.map((c) => <option key={c.code} value={c.code}>{c.symbol ? `${c.symbol} ` : ''}{c.code}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * What a typed amount comes to in ringgit. Prices are typed in whatever currency suits the vendor and
+ * saved in ringgit, so this shows exactly what will be stored before anything is submitted.
+ */
+export function InBase({ minor, from }: { minor: number | null; from: string }) {
+  if (minor === null || from === 'MYR') return null;
+  const base = convert(minor, from, 'MYR');
+  if (base === null) return <span className="mt-1 block text-xs text-amber-700">No rate for {from} yet.</span>;
+  return <span className="mt-1 block text-xs text-slate-500">{inCurrency(minor, from)} ≈ {baseMoney(base)}, which is what is saved.</span>;
+}
+
+/** At the till the amount charged is the ringgit one, whatever the shopper is browsing in. */
+export function PayInRinggit({ minor }: { minor: number }) {
+  const [code, setCode] = useState('MYR');
+  useEffect(() => setCode(currentCurrency()), []);
+  if (code === 'MYR') return null;
+  return (
+    <p className="rounded border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
+      Prices are shown in {code} as a guide. You will be charged {baseMoney(minor)}.
+    </p>
   );
 }

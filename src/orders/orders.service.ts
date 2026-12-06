@@ -50,11 +50,16 @@ export class OrdersService {
     const [seller, warehouse] = await Promise.all([tx.seller.findUnique({ where: { id: dto.sellerId } }), tx.warehouse.findUnique({ where: { id: dto.warehouseId } })]);
     if (!seller || seller.status !== 'APPROVED') throw new BadRequestException('Choose an approved seller');
     if (!warehouse?.isActive) throw new BadRequestException('Warehouse not found or switched off');
-    // Which currency this order is in: the one asked for, else the person's own default. Shoppers pay in the base currency.
-    const active = await this.currencies.active();
-    const currency = dto.currency ?? (String(user.role) === 'CUSTOMER' ? BASE_CURRENCY : (await this.currencies.defaultFor({ ...user, sellerId: dto.sellerId })));
-    if (!active.some((c) => c.code === currency)) throw new BadRequestException(`${currency} is not switched on. Choose another currency.`);
+    // Orders are always kept in ringgit. A vendor may type prices in another currency; those are
+    // converted here, once, at today's rate, so the saved order never moves again.
+    const typedIn = dto.priceCurrency ?? BASE_CURRENCY;
+    if (typedIn !== BASE_CURRENCY && !(await this.currencies.active()).some((c) => c.code === typedIn)) {
+      throw new BadRequestException(`${typedIn} is not switched on, or has no exchange rate yet.`);
+    }
+    const currency = BASE_CURRENCY;
     const rates = await this.currencies.rates();
+    /** An amount the person typed, in ringgit. */
+    const typed = (minor: number) => (typedIn === BASE_CURRENCY ? minor : convertMinor(minor, typedIn, BASE_CURRENCY, rates));
     const ref = dto.externalRef?.trim() || null;
     if (ref && (await tx.order.findFirst({ where: { source: dto.source, externalRef: ref }, select: { number: true } }))) {
       throw new ConflictException(`An order with reference ${ref} from ${dto.source} already exists`);
@@ -72,15 +77,15 @@ export class OrdersService {
     }
     const lines = dto.items.map((i) => {
       const s = skus.find((x) => x.id === i.skuId)!;
-      // A price typed on the order is in the order's currency. Otherwise the variation's price is converted into it.
-      const unitPriceMinor = i.unitPriceMinor ?? (s.product.currency === currency ? s.priceMinor : convertMinor(s.priceMinor, s.product.currency, currency, rates));
+      // A typed price comes in whatever currency the vendor chose; without one the variation's own price is used.
+      const unitPriceMinor = i.unitPriceMinor !== undefined ? typed(i.unitPriceMinor) : s.priceMinor;
       // The category's commission rate is fixed on the order now, so later rate changes do not touch past orders.
       const percent = Number(s.product.category.commissionPercent);
       return { sku: s, qty: i.qty, unitPriceMinor, percent, commissionMinor: commissionOf(unitPriceMinor, i.qty, percent) };
     });
     const itemsMinor = lines.reduce((n, l) => n + l.qty * l.unitPriceMinor, 0);
-    const shippingMinor = dto.shippingMinor ?? 0;
-    const discountMinor = dto.discountMinor ?? 0;
+    const shippingMinor = typed(dto.shippingMinor ?? 0);
+    const discountMinor = typed(dto.discountMinor ?? 0);
     if (discountMinor > itemsMinor + shippingMinor) throw new BadRequestException('The discount is larger than the order total');
     const number = await nextNumber(tx, 'order', 10000);
     const order = await tx.order.create({
@@ -112,7 +117,7 @@ export class OrdersService {
   }
 
   /** mode "check" only reports problems. mode "create" creates every valid order and lists the rest. */
-  async importOrders(user: AuthUser, file: Buffer, sellerId: string, warehouseId: string, create: boolean) {
+  async importOrders(user: AuthUser, file: Buffer, sellerId: string, warehouseId: string, create: boolean, priceCurrency?: string) {
     let rows: Record<string, string>[];
     try {
       rows = parse(file, { columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()), skip_empty_lines: true, trim: true, bom: true });
@@ -145,7 +150,7 @@ export class OrdersService {
         try {
           const dto: CreateOrderDto = {
             source: o.source as never, externalRef: o.externalRef, sellerId, warehouseId, customerName: o.customerName, customerPhone: o.customerPhone, address: o.address,
-            shippingMinor: o.shippingMinor, discountMinor: o.discountMinor, note: o.note,
+            shippingMinor: o.shippingMinor, discountMinor: o.discountMinor, note: o.note, priceCurrency,
             items: o.lines.map((l) => ({ skuId: byCode.get(l.skuCode.toLowerCase())!, qty: l.qty, unitPriceMinor: l.unitPriceMinor })),
           };
           // One transaction per order, so a shortage on one order does not stop the others.

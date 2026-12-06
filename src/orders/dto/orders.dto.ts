@@ -17,8 +17,11 @@ export class CreateOrderDto {
   @IsOptional() @IsString() @MaxLength(60) externalRef?: string;
   @IsUUID() sellerId: string;
   @IsUUID() warehouseId: string;
-  /** Three-letter code. Left out = the person's own default currency, else the base currency. */
-  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
+  /**
+   * The currency the prices in this order are typed in. Orders are always saved in ringgit:
+   * typed amounts are converted at today's rate as the order is created. Left out = ringgit.
+   */
+  @IsOptional() @Matches(/^[A-Z]{3}$/) priceCurrency?: string;
   @IsString() @MinLength(1) @MaxLength(120) customerName: string;
   @IsOptional() @IsString() @MaxLength(40) customerPhone?: string;
   @IsString() @MinLength(5) @MaxLength(500) address: string;
@@ -68,6 +71,8 @@ export class ImportQuery {
   @IsUUID() sellerId: string;
   @IsUUID() warehouseId: string;
   @IsOptional() @Transform(({ value }) => value === 'true' || value === true) create?: boolean;
+  /** The currency the prices in the file are in. Converted to ringgit as each order is created. */
+  @IsOptional() @Matches(/^[A-Z]{3}$/) priceCurrency?: string;
 }
 
 export class CreateReturnDto {

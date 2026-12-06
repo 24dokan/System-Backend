@@ -12,12 +12,12 @@ export type PayoutStage = (typeof PAYOUT_STAGES)[number];
 
 /** What the admin sees for each stage: a label and a colour for the badge. */
 export const STAGE_INFO: Record<PayoutStage, { label: string; tone: 'gray' | 'blue' | 'amber' | 'red' | 'purple' | 'green'; hint: string }> = {
-  HOLDING: { label: 'Holding', tone: 'gray', hint: 'Shipped recently. Not payable yet.' },
-  COMING_SOON: { label: 'Coming soon', tone: 'blue', hint: 'Becomes payable within the next week.' },
-  DUE: { label: 'Due', tone: 'amber', hint: 'Payable now.' },
-  LATE: { label: 'Late', tone: 'red', hint: 'Payable for more than a few days. Pay these first.' },
-  IN_PAYOUT: { label: 'In a payout', tone: 'purple', hint: 'Part of a payout waiting for the bank transfer.' },
-  PAID: { label: 'Paid', tone: 'green', hint: 'Paid to the seller.' },
+  HOLDING: { label: 'In the 21-day hold', tone: 'gray', hint: 'Shipped recently. The money is held in case of a return.' },
+  COMING_SOON: { label: 'Ready next week', tone: 'blue', hint: 'Comes out of the hold within the next 7 days. Have the cash ready.' },
+  DUE: { label: 'Ready to pay', tone: 'amber', hint: 'Out of the hold. Pay the vendor now.' },
+  LATE: { label: 'Overdue', tone: 'red', hint: 'Should already have been paid. Pay these first.' },
+  IN_PAYOUT: { label: 'Awaiting transfer', tone: 'purple', hint: 'A payout exists; the bank transfer has not been confirmed.' },
+  PAID: { label: 'Paid out', tone: 'green', hint: 'Paid to the vendor and confirmed.' },
 };
 
 export const isStage = (s: unknown): s is PayoutStage => typeof s === 'string' && (PAYOUT_STAGES as readonly string[]).includes(s);

@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, Field, PageHeader, useAction, useLoad } from '@/components/ui';
 import { SkuPicker } from '@/components/pickers';
-import { useActiveCurrencies } from '@/components/currency';
+import { InBase, useActiveCurrencies } from '@/components/currency';
 import { SOURCES, SOURCE_LABEL } from '@/components/orders';
-import { fromMinor, money, toMinor } from '@/lib/format';
+import { fromMinor, inCurrency, toMinor } from '@/lib/format';
 
 type Line = { sku: any | null; qty: string; price: string };
 
@@ -16,7 +16,7 @@ export default function CreateOrder() {
   const sellers = useLoad<any>(() => api('/api/sellers/options'));
   const warehouses = useLoad<any[]>(() => api('/api/warehouses'));
   const currencies = useActiveCurrencies();
-  const [f, setF] = useState({ source: 'SHOPEE', externalRef: '', sellerId: '', warehouseId: '', customerName: '', customerPhone: '', address: '', shipping: '', discount: '', note: '', currency: '' });
+  const [f, setF] = useState({ source: 'SHOPEE', externalRef: '', sellerId: '', warehouseId: '', customerName: '', customerPhone: '', address: '', shipping: '', discount: '', note: '', priceCurrency: 'MYR' });
   const [lines, setLines] = useState<Line[]>([{ sku: null, qty: '1', price: '' }]);
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
   const setLine = (i: number, p: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
@@ -29,7 +29,7 @@ export default function CreateOrder() {
 
   const save = async () => {
     const body = {
-      source: f.source, externalRef: f.externalRef || undefined, sellerId: f.sellerId, warehouseId: f.warehouseId, currency: f.currency || undefined, customerName: f.customerName,
+      source: f.source, externalRef: f.externalRef || undefined, sellerId: f.sellerId, warehouseId: f.warehouseId, priceCurrency: f.priceCurrency, customerName: f.customerName,
       customerPhone: f.customerPhone || undefined, address: f.address, shippingMinor: toMinor(f.shipping || '0') ?? 0, discountMinor: toMinor(f.discount || '0') ?? 0, note: f.note || undefined,
       items: lines.map((l) => ({ skuId: l.sku.id, qty: Number(l.qty), unitPriceMinor: l.price !== '' ? toMinor(l.price) ?? undefined : undefined })),
     };
@@ -47,7 +47,12 @@ export default function CreateOrder() {
               <Field label="Source"><select className="input" value={f.source} onChange={(e) => set('source', e.target.value)}>{SOURCES.map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</select></Field>
               <Field label="Marketplace order number" hint="Used to stop the same order being entered twice."><input className="input" value={f.externalRef} onChange={(e) => set('externalRef', e.target.value)} /></Field>
               <Field label="Seller"><select className="input" value={f.sellerId} onChange={(e) => { set('sellerId', e.target.value); setLines([{ sku: null, qty: '1', price: '' }]); }}><option value="">Choose</option>{sellerList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-              <Field label="Currency" hint="Empty uses your default, or the seller's default. Prices are converted at today's rate unless you type one."><select className="input" value={f.currency} onChange={(e) => set('currency', e.target.value)}><option value="">Default currency</option>{currencies.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></Field>
+              <Field label="Prices below are typed in" hint="The order is saved in ringgit. Another currency is converted at today's rate as you save.">
+                <select className="input" value={f.priceCurrency} onChange={(e) => set('priceCurrency', e.target.value)}>
+                  <option value="MYR">MYR · Malaysian ringgit</option>
+                  {currencies.filter((c) => c.code !== 'MYR').map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+                </select>
+              </Field>
               <Field label="Pack from warehouse"><select className="input" value={f.warehouseId} onChange={(e) => set('warehouseId', e.target.value)}><option value="">Choose</option>{warehouses.data?.filter((w) => w.isActive).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
             </div>
           </Card>
@@ -77,10 +82,11 @@ export default function CreateOrder() {
         </div>
         <Card title="Summary">
           <div className="space-y-3 text-sm">
-            <div className="flex justify-between"><span>Items</span><span>{money(itemsMinor, f.currency || 'MYR')}</span></div>
-            <Field label={`Shipping (${f.currency || 'default currency'})`}><input className="input" value={f.shipping} onChange={(e) => set('shipping', e.target.value)} /></Field>
-            <Field label={`Discount (${f.currency || 'default currency'})`}><input className="input" value={f.discount} onChange={(e) => set('discount', e.target.value)} /></Field>
-            <div className="flex justify-between border-t pt-3 text-base font-semibold"><span>Total</span><span>{money(total, f.currency || 'MYR')}</span></div>
+            <div className="flex justify-between"><span>Items</span><span>{inCurrency(itemsMinor, f.priceCurrency)}</span></div>
+            <Field label={`Shipping (${f.priceCurrency})`}><input className="input" value={f.shipping} onChange={(e) => set('shipping', e.target.value)} /></Field>
+            <Field label={`Discount (${f.priceCurrency})`}><input className="input" value={f.discount} onChange={(e) => set('discount', e.target.value)} /></Field>
+            <div className="flex justify-between border-t pt-3 text-base font-semibold"><span>Total</span><span>{inCurrency(total, f.priceCurrency)}</span></div>
+            <InBase minor={total} from={f.priceCurrency} />
             {!ok && <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
               {!f.sellerId && <li>Choose a seller</li>}{!f.warehouseId && <li>Choose a warehouse</li>}
               {!lines.every((l) => l.sku) && <li>Pick a variation for every item</li>}{!f.customerName && <li>Enter the customer name</li>}{f.address.length < 5 && <li>Enter the delivery address</li>}

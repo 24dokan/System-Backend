@@ -1,4 +1,5 @@
 'use client';
+import { PayInRinggit } from '@/components/currency';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -76,6 +77,7 @@ export default function Checkout() {
         <div className="flex justify-between border-t border-slate-100 pt-2"><span>Items</span><span>{money(q.itemsMinor)}</span></div>
         <div className="flex justify-between"><span>Shipping</span><span>{money(q.shippingMinor)}</span></div>
         <div className="flex justify-between text-base font-semibold text-slate-900"><span>Total</span><span>{money(q.totalMinor)}</span></div>
+        <PayInRinggit minor={q.totalMinor} />
         <button className="btn-primary w-full" disabled={busy || !addressId} onClick={place}>Place order</button>
         {q.sellers.length > 1 && <p className="text-xs text-slate-500">You will get {q.sellers.length} orders, one per seller.</p>}
       </aside>

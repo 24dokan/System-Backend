@@ -1,4 +1,5 @@
 'use client';
+import { CurrencySwitch } from '@/components/currency';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
@@ -131,6 +132,7 @@ export function StoreHeader() {
         <div className="order-3 flex w-full md:order-none md:w-auto md:flex-1"><SearchBox /></div>
         <nav className="ml-auto flex items-center gap-4 text-sm">
           <Link href="/become-a-seller" className="hidden text-slate-700 hover:text-brand lg:inline">Sell on 24Dokan</Link>
+          <CurrencySwitch />
           {user ? (
             <>
               <Link href="/account" className="text-slate-700 hover:text-brand">Hi, {user.name.split(' ')[0]}</Link>
