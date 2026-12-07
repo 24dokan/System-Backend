@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { AuthUser } from '../common/current-user.decorator';
 import { nextNumber } from '../common/counter.util';
 import { paging } from '../common/paging';
-import { toCsv } from '../import-export/csv.util';
+import { decodeCsv, detectDelimiter, toCsv } from '../import-export/csv.util';
 import { StockService } from '../inventory/stock.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { commissionOf } from '../accounting/commission.rules';
@@ -108,19 +108,21 @@ export class OrdersService {
 
   // ---------- bulk import ----------
 
-  template() {
+  template(semicolons = false) {
     return toCsv(ORDER_COLUMNS, [
       ['SHOPEE', 'SP-1001', 'Aina Rahman', '0123456789', '12 Jalan Bunga, 50000 Kuala Lumpur', 'NB-HFC-50', '1', '', '5.00', '', ''],
       ['SHOPEE', 'SP-1001', '', '', '', 'NB-DSS-50', '2', '39.90', '', '', ''],
       ['LAZADA', 'LZ-2002', 'Tan Wei', '', '8 Lorong Cempaka, 10450 Penang', 'NB-MLC-RR', '3', '', '', '', 'Gift wrap'],
-    ]);
+    ], { delimiter: semicolons ? ';' : ',', bom: true });
   }
 
   /** mode "check" only reports problems. mode "create" creates every valid order and lists the rest. */
   async importOrders(user: AuthUser, file: Buffer, sellerId: string, warehouseId: string, create: boolean, priceCurrency?: string) {
     let rows: Record<string, string>[];
     try {
-      rows = parse(file, { columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()), skip_empty_lines: true, trim: true, bom: true });
+      // Same reading as the product import: UTF-8 or Windows-1254, and commas, semicolons or tabs between columns.
+      const text = decodeCsv(file);
+      rows = parse(text, { columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()), delimiter: detectDelimiter(text), skip_empty_lines: true, trim: true, bom: true, relax_quotes: true });
     } catch (e) { throw new BadRequestException(`Could not read the CSV file: ${(e as Error).message}`); }
     if (!rows.length) throw new BadRequestException('The file has no data rows');
     if (rows.length > MAX_ORDER_ROWS) throw new BadRequestException(`Too many rows (${rows.length}). Split the file into batches of at most ${MAX_ORDER_ROWS}.`);

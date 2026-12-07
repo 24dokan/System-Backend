@@ -4,6 +4,7 @@ import { Response } from 'express';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { AdminPermission, Permission, Roles } from '../common/roles.decorator';
 import { BulkIdsDto, CancelDto, CreateOrderDto, CreateReturnDto, ImportQuery, InspectDto, OrderQuery, ReportQuery, ReturnQuery, ShipDto, ShipmentQuery, TopSellersQuery, TrackingDto, PaymentDto } from './dto/orders.dto';
+import { CurrencyFileQuery } from '../import-export/dto/import-export.dto';
 import { FulfilmentService } from './fulfilment.service';
 import { OrdersService } from './orders.service';
 import { ReportsService } from './reports.service';
@@ -18,7 +19,7 @@ export class OrdersController {
   @Roles('ADMIN', 'SELLER') @AdminPermission('orders.view') @Get('orders') list(@CurrentUser() u: AuthUser, @Query() q: OrderQuery) { return this.orders.list(u, q); }
   @Permission('orders.manage') @Get('orders/template.csv')
   @Header('Content-Type', 'text/csv; charset=utf-8') @Header('Content-Disposition', 'attachment; filename="orders-template.csv"')
-  template() { return this.orders.template(); }
+  template(@Query() q: CurrencyFileQuery) { return this.orders.template(q.semicolons === true); }
   @Permission('orders.manage') @Get('orders/pick-list') pickList(@Query('ids') ids?: string) {
     return this.fulfil.pickList(ids ? ids.split(',').filter(Boolean) : undefined);
   }

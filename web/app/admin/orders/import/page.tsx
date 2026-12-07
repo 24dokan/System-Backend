@@ -27,7 +27,7 @@ export default function BulkImport() {
   };
   return (
     <>
-      <PageHeader title="Bulk import orders" subtitle="Upload a CSV of marketplace orders. Check it first, then create." actions={<button className="btn-secondary" onClick={() => download('/api/orders/template.csv', 'orders-template.csv')}>Download template</button>} />
+      <PageHeader title="Bulk import orders" subtitle="Upload a CSV of marketplace orders. Check it first, then create." actions={<button className="btn-secondary" onClick={() => download(`/api/orders/template.csv?semicolons=${typeof navigator !== 'undefined' && /^(tr|de|fr|es|it|pt|nl|pl)/i.test(navigator.language)}`, 'orders-template.csv')}>Download template</button>} />
       <Card>
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Seller"><select className="input" value={sellerId} onChange={(e) => { setSeller(e.target.value); setResult(null); }}><option value="">Choose</option>{sellerList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
