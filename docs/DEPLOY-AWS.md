@@ -140,12 +140,21 @@ or a personal access token in the clone address.
 
 ## 7. Settings
 
+Two files. The first holds only the domain, and is what Caddy reads:
+
+```bash
+echo "DOMAIN=shop.yourdomain.com" > .env
+```
+
+The second holds everything else. Caddy is never given it, because that container is the one exposed
+to the internet:
+
 ```bash
 cp .env.production.example .env.production
 nano .env.production
 ```
 
-Fill in `DOMAIN`, `DATABASE_URL` (the RDS endpoint and password from step 1, keeping
+Fill in `DATABASE_URL` (the RDS endpoint and password from step 1, keeping
 `?sslmode=require`), `S3_BUCKET`, `BACKUP_BUCKET`, and your administrator email.
 
 For each of the three secrets, run this once and paste a **different** result into each:
@@ -163,6 +172,8 @@ Then lock the file down, because it holds everything:
 ```bash
 chmod 600 .env.production
 ```
+
+If Caddy complains that `DOMAIN` is not set, the one-line `.env` above is missing.
 
 The app refuses to start in production if a secret is still an example value, under 32 characters, or
 the same as another one. If it will not start, read the message — it names the problem.

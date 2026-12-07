@@ -25,7 +25,10 @@ services:
     image: caddy:2
     restart: always
     ports: ["80:80", "443:443"]
-    env_file: [.env.production]
+    # Only the domain name. This container faces the internet, so it is never given the secrets.
+    # DOMAIN is read from the .env file sitting next to this one.
+    environment:
+      DOMAIN: ${DOMAIN:?Put DOMAIN=your-domain in .env next to this file}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
