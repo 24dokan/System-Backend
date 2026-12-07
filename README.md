@@ -27,5 +27,9 @@ Every demo login uses the password `Demo#2026`; the script prints the list when 
 ## Scripts
 `npm run build` · `npm test` · `npm run lint` · `npm run prisma:validate`
 
+## Deployment
+One server, Docker, RDS and S3: **[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md)**.
+Put new code live with `./scripts/deploy.sh` on the server.
+
 ## Roadmap (Phase 1)
 1A products, approval, packages · 1D inventory · 1B order entry · 1C fulfilment and returns

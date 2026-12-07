@@ -1,0 +1,7 @@
+# Caddy gets a certificate from Let's Encrypt on first start and renews it by itself.
+# DOMAIN comes from .env.production; point the domain's A record at this server before starting.
+{$DOMAIN} {
+	encode gzip
+	# Everything goes to the website, which forwards /api to the API itself.
+	reverse_proxy web:3001
+}

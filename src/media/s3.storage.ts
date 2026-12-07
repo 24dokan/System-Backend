@@ -11,11 +11,15 @@ export class S3Storage extends StorageService {
   constructor(config: ConfigService) {
     super();
     this.bucket = config.getOrThrow('S3_BUCKET');
+    // With no keys set the SDK uses the machine's own role: on an EC2 server or an ECS task that is
+    // the safer way round, because there is no long-lived secret to leak or rotate.
+    const accessKeyId = config.get<string>('S3_ACCESS_KEY');
+    const secretAccessKey = config.get<string>('S3_SECRET_KEY');
     this.s3 = new S3Client({
       region: config.get('S3_REGION', 'us-east-1'),
       endpoint: config.get('S3_ENDPOINT') || undefined,
       forcePathStyle: config.get('S3_FORCE_PATH_STYLE') === 'true',
-      credentials: { accessKeyId: config.getOrThrow('S3_ACCESS_KEY'), secretAccessKey: config.getOrThrow('S3_SECRET_KEY') },
+      ...(accessKeyId && secretAccessKey ? { credentials: { accessKeyId, secretAccessKey } } : {}),
     });
   }
 

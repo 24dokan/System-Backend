@@ -43,6 +43,8 @@ const securityHeaders = [
 ];
 
 export default {
+  // Packs the server and only the files it needs into .next/standalone, which is what the image runs.
+  output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {
