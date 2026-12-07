@@ -5,6 +5,13 @@ import { PrismaService } from '../prisma/prisma.service';
 export const ACTING_HEADER = 'x-acting-seller';
 
 /**
+ * What someone who may only manage products can reach while acting for a seller. Without this a
+ * product editor could also read the seller's orders and customers, or move their stock, which is
+ * far more than their role allows. Full access needs `sellers.act_as`.
+ */
+const PRODUCT_WORK = [/^\/api\/products(\/|$)/, /^\/api\/media(\/|$)/, /^\/api\/options(\/|$)/, /^\/api\/categories(\/|$)/, /^\/api\/seo\/products(\/|$)/];
+
+/**
  * Lets an administrator act for a seller: add products, create orders, change stock, anything the seller can do.
  * The back office sends the header `X-Acting-Seller: <seller id>` from the seller screens. For that request the person is
  * treated as that seller, so every seller route works with no change. Their own id stays on the request, so the
@@ -24,9 +31,14 @@ export class ActingAsGuard implements CanActivate {
     if (!req.user) return true;
     if (req.user.role !== 'ADMIN') throw new ForbiddenException('Only an administrator can work inside a seller account');
     const access = await this.permissions.accessFor(req.user.id);
-    const allowed = ['sellers.act_as', 'products.manage'];
-    if (!access.active || !(access.superAdmin || allowed.some((k) => access.permissions.includes(k)))) {
+    const fullAccess = access.superAdmin || access.permissions.includes('sellers.act_as');
+    const productsOnly = access.permissions.includes('products.manage');
+    if (!access.active || !(fullAccess || productsOnly)) {
       throw new ForbiddenException('Your role does not allow working inside a seller account');
+    }
+    const path: string = req.originalUrl?.split('?')[0] ?? req.url ?? '';
+    if (!fullAccess && !PRODUCT_WORK.some((r) => r.test(path))) {
+      throw new ForbiddenException('Your role only allows working on a seller\'s products');
     }
     if (!/^[0-9a-f-]{36}$/i.test(sellerId)) throw new NotFoundException('Seller not found');
     const seller = await this.prisma.seller.findUnique({ where: { id: sellerId }, select: { id: true } });

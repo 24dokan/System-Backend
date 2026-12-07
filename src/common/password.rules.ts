@@ -11,7 +11,8 @@ const TOO_COMMON_RAW = [
   '123456', '1234567', '12345678', '123456789', '1234567890', '111111', '000000', '121212', 'iloveyou',
   'admin', 'admin123', 'administrator', 'root', 'rootroot', 'changeme', 'change-me', 'change-me-now', 'secret',
   'football', 'baseball', 'dragon', 'monkey', 'sunshine', 'princess', 'superman', 'trustno1', 'starwars',
-  'malaysia', 'malaysia123', 'selangor', 'kualalumpur', 'merdeka', 'bolehbole', 'sayangku',
+  'turkiye', 'turkey', 'istanbul', 'ankara', 'izmir', 'galatasaray', 'fenerbahce', 'besiktas', 'trabzonspor',
+  'sifre', 'parola', 'merhaba', 'seninle', 'askim', 'canim',
   'company', 'company123', 'default', 'temporary', 'temp1234', 'test1234', 'testtest', 'demo1234',
 ];
 
