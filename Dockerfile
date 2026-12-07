@@ -5,7 +5,7 @@ WORKDIR /app
 # OpenSSL is what Prisma's engines link against.
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY prisma ./prisma
 RUN npx prisma generate
 COPY tsconfig*.json nest-cli.json ./
