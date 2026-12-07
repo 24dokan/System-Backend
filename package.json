@@ -15,7 +15,8 @@
     "prisma:validate": "prisma validate",
     "prisma:seed": "prisma db seed",
     "seed:demo": "ts-node prisma/seed-demo.ts",
-    "demo:admin": "ts-node prisma/demo-admin.ts"
+    "demo:admin": "ts-node prisma/demo-admin.ts",
+    "demo:accounts": "ts-node prisma/demo-accounts.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

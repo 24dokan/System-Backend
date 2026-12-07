@@ -27,6 +27,10 @@ Every demo login uses the password `Demo#2026`; the script prints the list when 
 ## Scripts
 `npm run build` · `npm test` · `npm run lint` · `npm run prisma:validate`
 
+## Test logins
+`npm run demo:accounts` makes a few fixed accounts (super admin, a product-editor staff member, a
+seller with no package, a shopper with an address). It can be run at any time and changes nothing else.
+
 ## Deployment
 One server, Docker, RDS and S3: **[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md)**.
 Put new code live with `./scripts/deploy.sh` on the server.
