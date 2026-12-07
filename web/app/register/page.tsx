@@ -122,7 +122,7 @@ function Register() {
         await api('/api/subscriptions', { body: { packageId: chosen.id } }).catch(() => setPlanFailed(true));
       }
       setBank(await api<Bank>('/api/payment-instruction').catch(() => null));
-      setStep(6);
+      setStep(5);
     });
 
   if (step === 5) return <Done chosen={chosen} bank={bank} method={method} planFailed={planFailed} />;
@@ -274,7 +274,7 @@ function Register() {
               </div>
 
               <div className="mt-6 flex gap-2">
-                <button className="btn-secondary" onClick={back(4)} disabled={busy}>Back</button>
+                <button className="btn-secondary" onClick={back(3)} disabled={busy}>Back</button>
                 <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? 'Creating your account…' : 'Create my account'}</button>
               </div>
             </>
