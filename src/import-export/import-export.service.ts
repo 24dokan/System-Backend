@@ -1,11 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
 import { AuthUser } from '../common/current-user.decorator';
+import { CurrencyService } from '../currency/currency.service';
+import { BASE_CURRENCY, convertMinor } from '../currency/currency.rules';
 import { OptionsService } from '../options/options.service';
 import { LimitsService } from '../packages/limits.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { missingFields } from '../sellers/profile.rules';
-import { toCsv } from './csv.util';
+import { decodeCsv, detectDelimiter, toCsv } from './csv.util';
 import {
   COLUMNS, MAX_ROWS, OPTION_SLOTS, ParsedProduct, REQUIRED_COLUMNS, RejectedGroup, buildProducts, makeCategoryResolver, suggestCode,
 } from './import.parser';
@@ -13,24 +15,28 @@ import {
 @Injectable()
 export class ImportExportService {
   private log = new Logger(ImportExportService.name);
-  constructor(private prisma: PrismaService, private limits: LimitsService, private optionLibrary: OptionsService) {}
+  constructor(
+    private prisma: PrismaService, private limits: LimitsService, private optionLibrary: OptionsService, private currencies: CurrencyService,
+  ) {}
 
-  template() {
+  /** `currency` goes into every example row; `semicolons` is for spreadsheets that read a comma file as one column. */
+  template(currency = BASE_CURRENCY, semicolons = false) {
     // Build each row by column name so the cells always line up with the header.
     const line = (v: Record<string, string>) => COLUMNS.map((c) => v[c] ?? '');
     return toCsv(COLUMNS, [
       line({
         product_key: 'TSHIRT-1', name: 'Basic T-Shirt', description: 'Soft cotton tee', category: 'Men Fashion > Men Clothing',
         option1_name: 'Size', option1_value: 'S', option2_name: 'Colour', option2_value: 'Black', sku_code: 'TSHIRT-S-BLK', price: '29.90',
+        currency, images: 'tshirt-front.jpg|tshirt-back.jpg',
       }),
-      line({ product_key: 'TSHIRT-1', option1_value: 'M', option2_value: 'Black', price: '29.90' }),
-      line({ product_key: 'MUG-1', name: 'Ceramic Mug', category: 'Home & Living > Kitchen & Dining', price: '15.00' }),
-    ]);
+      line({ product_key: 'TSHIRT-1', option1_value: 'M', option2_value: 'Black', price: '29.90', currency }),
+      line({ product_key: 'MUG-1', name: 'Ceramic Mug', category: 'Home & Living > Kitchen & Dining', price: '15.00', currency, images: 'mug.jpg' }),
+    ], { delimiter: semicolons ? ';' : ',', bom: true });
   }
 
   // ---------- import ----------
 
-  async importProducts(user: AuthUser, file: Buffer) {
+  async importProducts(user: AuthUser, file: Buffer, priceCurrency = BASE_CURRENCY) {
     const sellerId = user.sellerId!;
     const seller = await this.prisma.seller.findUnique({ where: { id: sellerId } });
     if (seller?.status !== 'APPROVED') throw new ForbiddenException('Your seller account must be approved first');
@@ -39,11 +45,19 @@ export class ImportExportService {
     // Fail fast when there is no active subscription, instead of rejecting every product one by one.
     await this.limits.assertCanAdd(sellerId, 0, 0);
 
+    // Currencies that can be used right now: switched on and with a rate. The base currency always can.
+    const usable = new Set<string>((await this.currencies.active()).map((c) => c.code));
+    usable.add(BASE_CURRENCY);
+    if (!usable.has(priceCurrency)) throw new BadRequestException(`${priceCurrency} is not switched on, or has no exchange rate yet.`);
+    const rates = await this.currencies.rates();
+
     let rows: Record<string, string>[];
     try {
-      rows = parse(file, {
+      const text = decodeCsv(file);
+      rows = parse(text, {
         columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()),
-        skip_empty_lines: true, trim: true, bom: true,
+        delimiter: detectDelimiter(text),
+        skip_empty_lines: true, trim: true, bom: true, relax_quotes: true,
       });
     } catch (e) {
       throw new BadRequestException(`Could not read the CSV file: ${(e as Error).message}`);
@@ -54,14 +68,33 @@ export class ImportExportService {
     if (missing.length) throw new BadRequestException(`Missing column(s): ${missing.join(', ')}. Download the template for the correct format.`);
 
     const categories = await this.prisma.category.findMany({ where: { isActive: true } });
-    const { valid, rejected } = buildProducts(rows, makeCategoryResolver(categories));
+    const parsed = buildProducts(rows, makeCategoryResolver(categories), { defaultCurrency: priceCurrency, currencies: usable });
+    const rejected = parsed.rejected;
 
-    const created: { key: string; productId: string; skuCount: number; draft: boolean }[] = [];
+    // Pictures were uploaded before the file, so each name in the "images" column must match one of them.
+    const pictures = await this.findPictures(sellerId, parsed.valid.flatMap((p) => p.images));
+    const valid: ParsedProduct[] = [];
+    for (const p of parsed.valid) {
+      const missing = p.images.filter((n) => !pictures.has(n.toLowerCase()));
+      if (missing.length) {
+        rejected.push({ key: p.key, rows: p.rows, errors: [`Picture not found: ${missing.join(', ')}. Upload the pictures first (step 2), using the same file names.`] });
+        continue;
+      }
+      // Every price is saved in ringgit, whatever it was typed in.
+      const converted = p.skus.map((s) => ({ ...s, priceMinor: convertMinor(s.priceMinor, s.currency, BASE_CURRENCY, rates) }));
+      if (converted.some((s) => s.priceMinor <= 0)) {
+        rejected.push({ key: p.key, rows: p.rows, errors: ['A price is too small once converted to ringgit'] });
+        continue;
+      }
+      valid.push({ ...p, skus: converted });
+    }
+
+    const created: { key: string; productId: string; skuCount: number; draft: boolean; pictureCount: number }[] = [];
     for (const p of valid) {
       try {
-        const reason = await this.createPending(sellerId, user.id, p);
+        const reason = await this.createPending(sellerId, user.id, p, p.images.map((n) => pictures.get(n.toLowerCase())!));
         if (typeof reason === 'string') rejected.push({ key: p.key, rows: p.rows, errors: [reason] });
-        else created.push({ key: p.key, productId: reason.id, skuCount: p.skus.length, draft: reason.draft });
+        else created.push({ key: p.key, productId: reason.id, skuCount: p.skus.length, draft: reason.draft, pictureCount: p.images.length });
       } catch (e) {
         if (e instanceof ForbiddenException) rejected.push({ key: p.key, rows: p.rows, errors: [e.message] });
         else {
@@ -72,6 +105,7 @@ export class ImportExportService {
     }
     return {
       rows: rows.length,
+      priceCurrency,
       createdCount: created.length,
       // Products that use options still waiting for approval are saved as drafts instead of being sent for review.
       draftCount: created.filter((c) => c.draft).length,
@@ -81,8 +115,24 @@ export class ImportExportService {
     };
   }
 
+  /** Finds the seller's uploaded pictures by file name, ignoring capitals. When a name was uploaded twice, the newest wins. */
+  private async findPictures(sellerId: string, names: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const unique = [...new Set(names.map((n) => n.toLowerCase()))];
+    if (!unique.length) return out;
+    const found = await this.prisma.media.findMany({
+      where: { sellerId, uploaded: true, kind: 'IMAGE', filename: { in: unique, mode: 'insensitive' } },
+      orderBy: { createdAt: 'desc' }, select: { id: true, filename: true },
+    });
+    for (const m of found) {
+      const k = m.filename!.toLowerCase();
+      if (!out.has(k)) out.set(k, m.id);
+    }
+    return out;
+  }
+
   /** Creates one imported product as PENDING. Returns the product, or a string explaining why it was refused. */
-  private async createPending(sellerId: string, actorId: string, p: ParsedProduct): Promise<{ id: string; draft: boolean } | string> {
+  private async createPending(sellerId: string, actorId: string, p: ParsedProduct, mediaIds: string[]): Promise<{ id: string; draft: boolean } | string> {
     // Explicit codes must be free. Missing ones are generated and made unique.
     const explicit = p.skus.map((s) => s.code).filter((c): c is string => !!c);
     const taken = new Set((await this.prisma.sku.findMany({ where: { code: { in: explicit } }, select: { code: true } })).map((s) => s.code));
@@ -117,6 +167,7 @@ export class ImportExportService {
       const product = await tx.product.create({
         data: {
           sellerId, categoryId: p.categoryId, name: p.name, description: p.description, status: draft ? 'DRAFT' : 'PENDING',
+          media: { create: mediaIds.map((mediaId, position) => ({ mediaId, position })) },
           options: {
             create: options.map((o, position) => ({
               name: o.name, position, values: { create: o.values.map((value, vp) => ({ value, position: vp })) },
@@ -143,12 +194,14 @@ export class ImportExportService {
   // ---------- export ----------
 
   /** One row per SKU, in the same format the importer reads. */
-  async exportProducts(user: AuthUser, sellerId?: string) {
+  async exportProducts(user: AuthUser, sellerId?: string, currency = BASE_CURRENCY, semicolons = false) {
+    const rates = await this.currencies.rates();
+    if (!(currency in rates)) throw new BadRequestException(`${currency} is not switched on, or has no exchange rate yet.`);
     const products = await this.prisma.product.findMany({
       where: { sellerId: user.role === 'ADMIN' ? sellerId : user.sellerId! },
       orderBy: { createdAt: 'asc' },
       include: {
-        category: true,
+        category: true, media: { orderBy: { position: 'asc' }, include: { media: { select: { filename: true } } } },
         options: { orderBy: { position: 'asc' }, include: { values: true } },
         skus: { orderBy: { code: 'asc' }, include: { values: true } },
       },
@@ -172,10 +225,11 @@ export class ImportExportService {
         }).flat();
         rows.push([
           p.id, i === 0 ? p.name : '', i === 0 ? p.description ?? '' : '', i === 0 ? path(p.categoryId) : '',
-          ...optionCells, s.code, (s.priceMinor / 100).toFixed(2),
+          ...optionCells, s.code, (convertMinor(s.priceMinor, BASE_CURRENCY, currency, rates) / 100).toFixed(2), currency,
+          i === 0 ? p.media.map((m) => m.media.filename).filter(Boolean).join('|') : '',
         ]);
       });
     }
-    return toCsv(COLUMNS, rows);
+    return toCsv(COLUMNS, rows, { delimiter: semicolons ? ';' : ',', bom: true });
   }
 }

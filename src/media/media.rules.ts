@@ -19,3 +19,9 @@ export function checkUpload(mimeType: string, sizeBytes: number): string | null 
   if (sizeBytes <= 0 || sizeBytes > rule.maxBytes) return `File is too large (max ${rule.maxBytes / MB} MB for this type)`;
   return null;
 }
+
+/** The name of a file without any folder in front of it ("shirts\\red.JPG" becomes "red.JPG"). Null when nothing is left. */
+export function baseName(raw: string): string | null {
+  const name = raw.split(/[\\/]/).pop()?.trim() ?? '';
+  return name ? name.slice(0, 200) : null;
+}

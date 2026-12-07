@@ -7,7 +7,7 @@ export const MAX_SKUS_PER_PRODUCT = 500;
 export const COLUMNS = [
   'product_key', 'name', 'description', 'category',
   ...Array.from({ length: OPTION_SLOTS }, (_, i) => [`option${i + 1}_name`, `option${i + 1}_value`]).flat(),
-  'sku_code', 'price',
+  'sku_code', 'price', 'currency', 'images',
 ];
 export const REQUIRED_COLUMNS = ['product_key', 'name', 'category', 'price'];
 
@@ -17,16 +17,66 @@ export interface ParsedProduct {
   description?: string;
   categoryId: string;
   options: { name: string; values: string[] }[];
-  skus: { code?: string; priceMinor: number; values: string[] }[];
+  /** Each price is in the currency written on its row (or the file's default). Converted to the base currency when saved. */
+  skus: { code?: string; priceMinor: number; currency: string; values: string[] }[];
+  /** File names of the pictures that belong to this product, in order. The first is the cover. */
+  images: string[];
   rows: number[];
 }
+export interface ParseOptions {
+  /** Used for rows whose currency cell is empty. */
+  defaultCurrency: string;
+  /** Codes that can be used right now (switched on and with a rate). Omit to accept any three-letter code. */
+  currencies?: Set<string>;
+}
+export const MAX_IMAGES_PER_PRODUCT = 10;
+export const IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
 export interface RejectedGroup { key: string | null; rows: number[]; errors: string[] }
 
-/** "59.90" -> 5990. Returns null for anything that is not a plain non-negative amount with at most 2 decimals. */
+/**
+ * Reads an amount the way people write it, and returns it in hundredths: "59.90" and "59,90" both give 5990.
+ * Turkish files write "1.299,90" and English ones "1,299.90"; when both marks appear the last one is the decimal point.
+ * A single mark followed by exactly three digits ("1.299") could be either, so it is refused instead of guessed.
+ * Returns null for anything else, including negative numbers and more than 2 decimals.
+ */
 export function parsePrice(raw: string): number | null {
-  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(raw.trim());
-  if (!m) return null;
-  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0') || 0);
+  const t = raw.replace(/[\s\u00a0]/g, '');
+  if (!/^[\d.,]+$/.test(t)) return null;
+  const lastDot = t.lastIndexOf('.'), lastComma = t.lastIndexOf(',');
+  let whole: string, cents = '';
+  if (lastDot >= 0 && lastComma >= 0) {
+    const at = Math.max(lastDot, lastComma);
+    whole = t.slice(0, at); cents = t.slice(at + 1);
+    // Everything before the decimal mark must be digits grouped in threes with the other mark.
+    if (!/^\d{1,3}([.,]\d{3})*$/.test(whole) || new Set(whole.match(/[.,]/g)).size > 1 || whole.includes(t[at])) return null;
+    whole = whole.replace(/[.,]/g, '');
+  } else if (lastDot >= 0 || lastComma >= 0) {
+    const mark = lastDot >= 0 ? '.' : ',';
+    const parts = t.split(mark);
+    if (parts.length > 2) {
+      // "1.299.000": the mark can only be a thousands separator.
+      if (!parts.slice(1).every((x) => x.length === 3) || !/^\d{1,3}$/.test(parts[0])) return null;
+      whole = parts.join('');
+    } else {
+      [whole, cents] = parts;
+      if (cents.length === 3) return null; // "1.299": thousands or decimals, we cannot tell
+    }
+  } else {
+    whole = t;
+  }
+  if (!/^\d{1,9}$/.test(whole) || (cents && !/^\d{1,2}$/.test(cents))) return null;
+  return Number(whole) * 100 + Number(cents.padEnd(2, '0') || 0);
+}
+
+/** Splits an "images" cell such as "front.jpg | back.jpg" into trimmed names, without repeats. */
+export function splitImages(cell: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of cell.split('|')) {
+    const name = raw.trim().split(/[\\/]/).pop()!.trim();
+    if (name && !seen.has(name.toLowerCase())) { seen.add(name.toLowerCase()); out.push(name); }
+  }
+  return out;
 }
 
 export type CategoryResolver = (input: string) => { id: string } | { error: string };
@@ -61,7 +111,7 @@ export function makeCategoryResolver(cats: { id: string; name: string; parentId:
 const CODE_RE = /^[A-Za-z0-9._-]{2,80}$/;
 
 /** Groups rows (one per SKU) by product_key and validates each group. Row numbers are CSV line numbers (header = 1). */
-export function buildProducts(rows: Record<string, string>[], resolve: CategoryResolver) {
+export function buildProducts(rows: Record<string, string>[], resolve: CategoryResolver, opts: ParseOptions = { defaultCurrency: 'MYR' }) {
   const valid: ParsedProduct[] = [];
   const rejected: RejectedGroup[] = [];
   const groups = new Map<string, { row: number; r: Record<string, string> }[]>();
@@ -125,10 +175,18 @@ export function buildProducts(rows: Record<string, string>[], resolve: CategoryR
       }
 
       const priceMinor = parsePrice(r.price);
-      if (priceMinor === null || priceMinor <= 0) err(row, 'price must be a positive amount with at most 2 decimals, e.g. 59.90');
+      if (priceMinor === null || priceMinor <= 0) err(row, 'price must be just the number, above zero, with at most 2 decimals, e.g. 59.90 or 59,90 (write 1299, not 1.299)');
+      const currency = (r.currency || opts.defaultCurrency).toUpperCase();
+      if (!/^[A-Z]{3}$/.test(currency)) err(row, `currency "${r.currency}" is not a three-letter code such as TRY or MYR`);
+      else if (opts.currencies && !opts.currencies.has(currency)) err(row, `${currency} is not switched on, or has no exchange rate yet. Use one of: ${[...opts.currencies].sort().join(', ')}`);
       if (r.sku_code && !CODE_RE.test(r.sku_code)) err(row, 'sku_code may only use letters, digits, dot, dash, underscore (2 to 80 characters)');
-      skus.push({ code: r.sku_code ? r.sku_code.toUpperCase() : undefined, priceMinor: priceMinor ?? 0, values });
+      skus.push({ code: r.sku_code ? r.sku_code.toUpperCase() : undefined, priceMinor: priceMinor ?? 0, currency, values });
     }
+    // Pictures are listed on any row of the product; together they make one ordered list.
+    const images = items.flatMap((x) => splitImages(x.r.images ?? '')).filter((n, i, all) => all.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i);
+    const badImage = images.find((n) => !IMAGE_EXT.test(n));
+    if (badImage) err(first.row, `"${badImage}" is not a picture file (use .jpg, .png, .webp or .gif)`);
+    if (images.length > MAX_IMAGES_PER_PRODUCT) err(first.row, `At most ${MAX_IMAGES_PER_PRODUCT} pictures per product`);
     // Without options there can only be one variation.
     if (!optionNames.length && items.length > 1) errors.push('A product without options can only have one row');
 
@@ -142,7 +200,7 @@ export function buildProducts(rows: Record<string, string>[], resolve: CategoryR
         name: o.name,
         values: [...new Map(skus.map((s) => [s.values[idx].toLowerCase(), s.values[idx]])).values()],
       })),
-      skus, rows: lineNos,
+      skus, images, rows: lineNos,
     });
   }
 

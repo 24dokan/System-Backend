@@ -451,10 +451,13 @@ model Media {
   sizeBytes   Int
   uploaded    Boolean   @default(false) // true once the file is confirmed in storage
   derivatives Json?     // generated sizes: { "thumb": key, "medium": key, ... }
+  filename    String?   // the file's own name as the seller had it, so a CSV import can refer to pictures by name
   createdAt   DateTime  @default(now())
 
   products ProductMedia[]
   banners  Banner[]
+
+  @@index([sellerId, filename])
 }
 
 model ProductMedia {

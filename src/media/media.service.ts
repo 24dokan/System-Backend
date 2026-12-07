@@ -4,7 +4,7 @@ import { AuthUser } from '../common/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadUrlDto } from './dto/media.dto';
 import { SNIFF_BYTES, uploadBytesProblem } from './image-sniff';
-import { ALLOWED, checkUpload } from './media.rules';
+import { ALLOWED, baseName, checkUpload } from './media.rules';
 import { StorageService } from './storage.service';
 
 @Injectable()
@@ -21,7 +21,7 @@ export class MediaService {
     const owner = user.sellerId ?? null;
     const storageKey = `${owner ? `sellers/${owner}` : 'house'}/original/${randomUUID()}${ext ? `.${ext}` : ''}`;
     const media = await this.prisma.media.create({
-      data: { sellerId: owner, kind: ALLOWED[dto.mimeType].kind, storageKey, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes },
+      data: { sellerId: owner, kind: ALLOWED[dto.mimeType].kind, storageKey, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes, filename: baseName(dto.filename) },
     });
     const target = await this.storage.presignUpload(storageKey, dto.mimeType, dto.sizeBytes);
     return { id: media.id, uploadUrl: target.url, method: target.method, headers: target.headers, expiresInSeconds: 600 };
