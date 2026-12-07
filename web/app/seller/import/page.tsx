@@ -50,7 +50,7 @@ export default function ImportPage() {
 
   const wanted = picked ?? currentCurrency();
   const currency = currencies.some((c) => c.code === wanted) ? wanted : 'MYR';
-  const options: { code: string; name: string }[] = currencies.length ? currencies : [{ code: 'MYR', name: 'Malaysian ringgit' }];
+  const options: { code: string; name?: string }[] = currencies.length ? currencies : [{ code: 'MYR', name: 'Malaysian ringgit' }];
   const flavour = `currency=${currency}&semicolons=${semicolons}`;
 
   const upload = async () => {
@@ -86,7 +86,7 @@ export default function ImportPage() {
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label htmlFor="price-currency" className="text-slate-600">The prices in my file are in</label>
           <select id="price-currency" className="input w-auto" value={currency} onChange={(e) => setPicked(e.target.value)}>
-            {options.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            {options.map((c) => <option key={c.code} value={c.code}>{c.name ? `${c.code} · ${c.name}` : c.code}</option>)}
           </select>
         </div>
         <p className="mt-3 text-sm text-slate-600">
