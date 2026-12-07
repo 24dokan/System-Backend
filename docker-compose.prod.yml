@@ -1,6 +1,26 @@
-# What runs on the server. The database is RDS and the pictures are in S3, so neither is here.
-# Only Caddy is reachable from outside; the two apps talk to each other on the private network.
+# Everything on one server: the database, the two apps and the proxy. Used for Hetzner or any plain Linux server.
+# Only Caddy is reachable from outside. The database has no published port at all, so nothing can connect to it
+# from the internet; the API reaches it by name on the private network.
+#
+# Two env files sit next to this one:
+#   .env             DOMAIN and DB_PASSWORD, which compose reads itself (the proxy only ever sees DOMAIN)
+#   .env.production  everything else the API needs (secrets, first admin, storage)
 services:
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: dokan
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Put DB_PASSWORD in .env next to this file}
+      POSTGRES_DB: system_backend
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dokan -d system_backend"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   api:
     build: .
     restart: always
@@ -8,7 +28,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      # Built here from the one password, so it cannot disagree with the database's own.
+      DATABASE_URL: postgresql://dokan:${DB_PASSWORD}@db:5432/system_backend
+      STORAGE_LOCAL_DIR: /app/storage
+    volumes:
+      # A folder on the server (not a hidden docker volume), so it is easy to see, back up and move.
+      - /opt/24dokan-data/media:/app/storage
     expose: ["3000"]
+    depends_on:
+      db: { condition: service_healthy }
 
   web:
     build: ./web
@@ -26,7 +54,6 @@ services:
     restart: always
     ports: ["80:80", "443:443"]
     # Only the domain name. This container faces the internet, so it is never given the secrets.
-    # DOMAIN is read from the .env file sitting next to this one.
     environment:
       DOMAIN: ${DOMAIN:?Put DOMAIN=your-domain in .env next to this file}
     volumes:
@@ -36,5 +63,6 @@ services:
     depends_on: [web]
 
 volumes:
+  pgdata:
   caddy_data:
   caddy_config:

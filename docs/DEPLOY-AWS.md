@@ -1,3 +1,7 @@
+> **Not the current plan.** The default setup is now one plain server (see [DEPLOY-HETZNER.md](DEPLOY-HETZNER.md)). To use this AWS
+> layout instead: delete the `db` service and the `depends_on` on it from `docker-compose.prod.yml`, set `DATABASE_URL` in
+> `.env.production` (and remove the `DATABASE_URL:` line from the compose file), and set `STORAGE_DRIVER=s3`.
+
 # Putting 24Dokan on AWS
 
 One server running both apps in Docker, the database on RDS, product photos in S3.

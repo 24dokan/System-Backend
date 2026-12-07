@@ -20,7 +20,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 COPY package*.json tsconfig*.json ./
-# Nothing here needs root.
+# Where uploaded pictures go when STORAGE_DRIVER=local. Nothing else here needs root.
+RUN mkdir -p /app/storage && chown node:node /app/storage
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

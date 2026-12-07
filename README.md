@@ -32,7 +32,8 @@ Every demo login uses the password `Demo#2026`; the script prints the list when 
 seller with no package, a shopper with an address). It can be run at any time and changes nothing else.
 
 ## Deployment
-One server, Docker, RDS and S3: **[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md)**.
+One server running everything in Docker (Hetzner, or any plain Linux VPS): **[docs/DEPLOY-HETZNER.md](docs/DEPLOY-HETZNER.md)**.
+The earlier AWS plan (RDS + S3) is kept in [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); it needs the `db` service removed from `docker-compose.prod.yml` and a `DATABASE_URL` set instead.
 Put new code live with `./scripts/deploy.sh` on the server.
 
 ## Roadmap (Phase 1)

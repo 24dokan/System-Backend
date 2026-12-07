@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
-# A nightly copy of the database into S3. Put it in cron:
-#   0 18 * * * /opt/24dokan/scripts/backup-db.sh >> /var/log/dokan-backup.log 2>&1
-# (18:00 UTC is 02:00 in Malaysia.)
+# A nightly copy of the database (and, on Sundays, the uploaded pictures) kept on this server.
+# Put it in cron:
+#   0 18 * * * /opt/24dokan/scripts/backup-db.sh >> /home/dokan/dokan-backup.log 2>&1
+# (18:00 UTC is 21:00 in Turkey.)
+#
+# These copies protect against a mistake (a bad import, a deleted row). They do NOT protect against losing the
+# server itself, so also switch on Hetzner's own Backups for the server, and now and then copy a file off it.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-set -a; . ./.env.production; set +a
-
-BUCKET="${BACKUP_BUCKET:?Set BACKUP_BUCKET in .env.production}"
+DIR="${BACKUP_DIR:-/opt/24dokan-data/backups}"
+KEEP_DAYS="${KEEP_DAYS:-14}"
 STAMP="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
-FILE="/tmp/dokan-${STAMP}.sql.gz"
+mkdir -p "$DIR"
 
-# pg_dump runs inside a postgres image, so the server itself needs no database tools.
-# The password is already part of DATABASE_URL.
-docker run --rm -i postgres:16 pg_dump "$DATABASE_URL" --no-owner --no-privileges | gzip -9 > "$FILE"
+FILE="$DIR/db-${STAMP}.sql.gz"
+# The dump is made inside the database container, so the server itself needs no database tools.
+docker compose -f docker-compose.prod.yml exec -T db pg_dump -U dokan system_backend --no-owner --no-privileges | gzip -9 > "$FILE.partial"
+mv "$FILE.partial" "$FILE"
+echo "Database backed up: $FILE ($(du -h "$FILE" | cut -f1))"
 
-SIZE="$(du -h "$FILE" | cut -f1)"
-aws s3 cp "$FILE" "s3://${BUCKET}/postgres/${STAMP}.sql.gz" --storage-class STANDARD_IA
-rm -f "$FILE"
-echo "Backed up ${STAMP} (${SIZE})"
+if [ "$(date -u +%u)" = "7" ]; then
+  PICS="$DIR/media-${STAMP}.tar.gz"
+  tar -czf "$PICS" -C /opt/24dokan-data media
+  echo "Pictures backed up: $PICS ($(du -h "$PICS" | cut -f1))"
+fi
+
+find "$DIR" -type f \( -name 'db-*.sql.gz' -o -name 'media-*.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
