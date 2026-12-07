@@ -91,6 +91,7 @@ model Seller {
   products      Product[]
   subscriptions Subscription[]
   adBookings AdBooking[]
+  bannersLinkingHere Banner[] @relation("BannerLinksToStore")
   notifications Notification[]
 }
 
@@ -449,6 +450,7 @@ model Media {
   createdAt   DateTime  @default(now())
 
   products ProductMedia[]
+  banners  Banner[]
 }
 
 model ProductMedia {
@@ -1100,7 +1102,13 @@ model Banner {
   id         String          @id @default(uuid())
   title      String
   subtitle   String?
+  /// Where clicking it goes. A store or a campaign is chosen in the back office; linkUrl is only
+  /// kept for banners made before that, and for the website builder.
+  linkSellerId   String?
+  linkCampaignId String?
   linkUrl    String?
+  /// The uploaded picture. imageUrl is the older way of pointing at a picture somewhere else.
+  mediaId    String?
   imageUrl   String?
   colour     String          @default("#0f766e")
   placement  BannerPlacement @default(HOME_TOP)
@@ -1113,7 +1121,11 @@ model Banner {
   updatedAt  DateTime        @default(now())
 
   bookings AdBooking[]
-  campaigns Campaign[]
+  campaigns Campaign[] @relation("CampaignBanner")
+
+  media        Media?    @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  linkSeller   Seller?   @relation("BannerLinksToStore", fields: [linkSellerId], references: [id], onDelete: SetNull)
+  linkCampaign Campaign? @relation("BannerLinksToCampaign", fields: [linkCampaignId], references: [id], onDelete: SetNull)
 
   @@index([placement, isActive, position])
 }
@@ -1134,8 +1146,9 @@ model Campaign {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @default(now())
 
-  banner   Banner?    @relation(fields: [bannerId], references: [id], onDelete: SetNull)
+  banner   Banner?    @relation("CampaignBanner", fields: [bannerId], references: [id], onDelete: SetNull)
   bookings AdBooking[]
+  bannersLinkingHere Banner[] @relation("BannerLinksToCampaign")
 
   @@index([status, startsAt])
 }

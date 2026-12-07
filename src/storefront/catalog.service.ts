@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { bannerIsLive } from '../marketing/marketing.rules';
+import { bannerHref, bannerIsLive } from '../marketing/marketing.rules';
 import { FiltersService } from '../marketing/filters.service';
 import { MediaService } from '../media/media.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -153,13 +153,13 @@ export class CatalogService {
   async home() {
     const now = new Date();
     const [banners, tree, fresh] = await Promise.all([
-      this.prisma.banner.findMany({ where: { isActive: true }, orderBy: [{ placement: 'asc' }, { position: 'asc' }] }),
+      this.prisma.banner.findMany({ where: { isActive: true }, orderBy: [{ placement: 'asc' }, { position: 'asc' }], include: { linkSeller: { select: { slug: true } } } }),
       this.categoryTree(),
       this.prisma.product.findMany({ where: { ...LIVE, skus: { some: { isActive: true } } }, include: this.cardInclude, orderBy: { createdAt: 'desc' }, take: 12 }),
     ]);
     const onSale = await this.prisma.product.findMany({ where: { ...LIVE, skus: { some: { isActive: true } }, promotions: { some: { status: 'APPROVED', startsAt: { lte: now }, endsAt: { gt: now } } } }, include: this.cardInclude, orderBy: { createdAt: 'desc' }, take: 12 });
     return {
-      banners: banners.filter((b) => bannerIsLive(b, now)).map((b) => ({ id: b.id, title: b.title, subtitle: b.subtitle, linkUrl: b.linkUrl, imageUrl: b.imageUrl, colour: b.colour, placement: b.placement })),
+      banners: banners.filter((b) => bannerIsLive(b, now)).map((b) => ({ id: b.id, title: b.title, subtitle: b.subtitle, linkUrl: bannerHref(b), mediaId: b.mediaId, imageUrl: b.imageUrl, colour: b.colour, placement: b.placement })),
       categories: tree, newArrivals: await this.cards(fresh), onSale: await this.cards(onSale),
     };
   }

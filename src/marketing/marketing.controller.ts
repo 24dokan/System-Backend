@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Permission } from '../common/roles.decorator';
 import { BannersService } from './banners.service';
+import { MediaService } from '../media/media.service';
 import { CampaignsService } from './campaigns.service';
 import { BannerDto, BannerQuery, BookingDto, BookingQuery, BookingStatusUpdateDto, CampaignDto, CampaignQuery, FilterDto, NewsletterDto, SubscriberDto, SubscriberQuery, UpdateBannerDto, UpdateCampaignDto, UpdateFilterDto, UpdateNewsletterDto } from './dto/marketing.dto';
 import { FiltersService } from './filters.service';
@@ -11,9 +12,13 @@ const uuid = () => new ParseUUIDPipe();
 
 @Controller()
 export class MarketingController {
-  constructor(private banners: BannersService, private filters: FiltersService, private news: NewslettersService, private campaigns: CampaignsService) {}
+  constructor(private banners: BannersService, private filters: FiltersService, private news: NewslettersService, private campaigns: CampaignsService, private media: MediaService) {}
 
   // banners
+  // Declared before banners/:id so that "media" is never read as a banner id.
+  @Permission('marketing.manage') @Get('banners/media/:id/url')
+  bannerPicture(@Param('id', uuid()) id: string) { return this.media.houseDownloadUrl(id); }
+
   @Permission('marketing.view') @Get('banners') bannerList(@Query() q: BannerQuery) { return this.banners.list(q); }
   @Permission('marketing.manage') @Post('banners') bannerCreate(@Body() dto: BannerDto) { return this.banners.create(dto); }
   @Permission('marketing.manage') @Patch('banners/:id') bannerUpdate(@Param('id', uuid()) id: string, @Body() dto: UpdateBannerDto) { return this.banners.update(id, dto); }

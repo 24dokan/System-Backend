@@ -319,3 +319,14 @@ Every amount in the system is kept in ringgit (sen). A currency is a view:
 - At checkout the shopper is told they will be charged the ringgit amount (`PayInRinggit`).
 
 Payout stages read: in the 21-day hold → ready next week → ready to pay → overdue → awaiting transfer → paid out.
+
+## Banners: an uploaded picture, and a link to a store or a campaign
+
+- The picture is uploaded like a product photo (signed link straight to storage) and the banner keeps
+  the `mediaId`. `imageUrl` stays only for banners made before this. Staff uploads belong to no seller,
+  so they are stored under `house/` and `marketing.manage` is what allows them.
+- The click target is `linkSellerId` or `linkCampaignId`, never both; `bannerHref()` turns it into
+  `/stores/<slug>` or `/campaigns/<id>`. The storefront is sent the resolved link as `linkUrl`, so the
+  page builder and the shop blocks did not change. Typed addresses survive on old banners.
+- `/api/banners/media/:id/url` previews a picture before the banner is saved, and reaches only house
+  uploads and pictures already on a banner, never a seller's own files.

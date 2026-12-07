@@ -17,6 +17,13 @@ async function pictureUrl(id: string): Promise<string> {
   if (!p) { p = storeApi<{ url: string }>(`media/${id}/url`).then((r) => { urls.set(id, { url: r.url, at: Date.now() }); return r.url; }).finally(() => inflight.delete(id)); inflight.set(id, p); }
   return p;
 }
+/** The signed link for a picture, for the places that need it as a background rather than an <img>. */
+export function usePictureUrl(id?: string | null) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => { setUrl(null); if (id) pictureUrl(id).then(setUrl).catch(() => setUrl(null)); }, [id]);
+  return url;
+}
+
 export function Pic({ id, className = '', alt = '' }: { id?: string | null; className?: string; alt?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);

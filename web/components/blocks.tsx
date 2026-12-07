@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { isExternal, safeHref } from '@/lib/safe-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Grid, Pic, ProductCard } from '@/components/store';
+import { Grid, Pic, ProductCard, usePictureUrl } from '@/components/store';
 import { storeApi } from '@/lib/store';
 
 // Draws the blocks of a page built in Admin > Website. The server sends each block with its data.
@@ -22,9 +22,12 @@ function Heading({ title, href, preview, off }: { title?: string | null; href?: 
 }
 
 function BannerCard({ b, preview }: { b: any; preview?: boolean }) {
+  // An uploaded picture is the usual case; imageUrl is only for banners made before uploading existed.
+  const uploaded = usePictureUrl(b.mediaId);
+  const picture = uploaded || b.imageUrl || null;
   const body = (
-    <div className="relative flex h-full min-h-[11rem] flex-col justify-center overflow-hidden rounded-lg px-6 py-8 text-white md:min-h-[16rem] md:px-12" style={{ background: b.colour || '#0f766e', backgroundImage: b.imageUrl ? `url(${b.imageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
-      {b.imageUrl && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />}
+    <div className="relative flex h-full min-h-[11rem] flex-col justify-center overflow-hidden rounded-lg px-6 py-8 text-white md:min-h-[16rem] md:px-12" style={{ background: b.colour || '#0f766e', backgroundImage: picture ? `url(${picture})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      {picture && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />}
       <div className="relative text-2xl font-bold drop-shadow md:text-4xl">{b.title}</div>
       {b.subtitle && <div className="relative mt-2 text-sm opacity-95 drop-shadow md:text-lg">{b.subtitle}</div>}
       {preview && b.live === false && <span className="absolute right-2 top-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Not live now</span>}

@@ -8,10 +8,11 @@ import { MediaService } from './media.service';
 export class MediaController {
   constructor(private media: MediaService) {}
 
-  @Roles('SELLER') @Post('upload-url')
+  // Staff upload pictures for banners; sellers upload their own product photos.
+  @Roles('SELLER', 'ADMIN') @AdminPermission('marketing.manage') @Post('upload-url')
   uploadUrl(@CurrentUser() u: AuthUser, @Body() dto: UploadUrlDto) { return this.media.createUpload(u, dto); }
 
-  @Roles('SELLER') @Post(':id/confirm') @HttpCode(200)
+  @Roles('SELLER', 'ADMIN') @AdminPermission('marketing.manage') @Post(':id/confirm') @HttpCode(200)
   confirm(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.media.confirm(u, id); }
 
   @Roles('SELLER') @Get() list(@CurrentUser() u: AuthUser) { return this.media.list(u); }

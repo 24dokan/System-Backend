@@ -10,6 +10,20 @@ export function bannerIsLive(b: Window & { isActive: boolean }, now: Date): bool
   return true;
 }
 
+/**
+ * Where a banner goes when it is clicked. A chosen store or campaign wins; `linkUrl` is only there
+ * for banners made before the picker existed, and for links typed in the website builder.
+ */
+export function bannerHref(b: {
+  linkSeller?: { slug: string } | null;
+  linkCampaignId?: string | null;
+  linkUrl?: string | null;
+}): string | null {
+  if (b.linkSeller?.slug) return `/stores/${b.linkSeller.slug}`;
+  if (b.linkCampaignId) return `/campaigns/${b.linkCampaignId}`;
+  return b.linkUrl ?? null;
+}
+
 /** Two time ranges overlap when each starts before the other ends. A range ending exactly when another starts does not overlap. */
 export function overlaps(a: { startsAt: Date; endsAt: Date }, b: { startsAt: Date; endsAt: Date }): boolean {
   return a.startsAt < b.endsAt && b.startsAt < a.endsAt;

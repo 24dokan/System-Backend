@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { bannerIsLive } from '../marketing/marketing.rules';
+import { bannerHref, bannerIsLive } from '../marketing/marketing.rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_HOME } from '../website/website.rules';
 import { CatalogService } from './catalog.service';
@@ -52,10 +52,10 @@ export class PageRenderService {
     switch (b.type) {
       case 'BANNERS': {
         const rows = c.mode === 'PICK'
-          ? await this.prisma.banner.findMany({ where: { id: { in: c.bannerIds ?? [] } } })
-          : await this.prisma.banner.findMany({ where: { placement: c.placement ?? 'HOME_TOP' }, orderBy: [{ position: 'asc' }] });
+          ? await this.prisma.banner.findMany({ where: { id: { in: c.bannerIds ?? [] } }, include: { linkSeller: { select: { slug: true } } } })
+          : await this.prisma.banner.findMany({ where: { placement: c.placement ?? 'HOME_TOP' }, orderBy: [{ position: 'asc' }], include: { linkSeller: { select: { slug: true } } } });
         const ordered = c.mode === 'PICK' ? (c.bannerIds as string[]).map((id) => rows.find((r) => r.id === id)).filter(Boolean) as typeof rows : rows;
-        return ordered.filter((r) => preview || bannerIsLive(r, now)).map((r) => ({ id: r.id, title: r.title, subtitle: r.subtitle, linkUrl: r.linkUrl, imageUrl: r.imageUrl, colour: r.colour, live: bannerIsLive(r, now) }));
+        return ordered.filter((r) => preview || bannerIsLive(r, now)).map((r) => ({ id: r.id, title: r.title, subtitle: r.subtitle, linkUrl: bannerHref(r), mediaId: r.mediaId, imageUrl: r.imageUrl, colour: r.colour, live: bannerIsLive(r, now) }));
       }
       case 'PRODUCTS':
         return c.source === 'HAND' ? this.catalog.byIds(c.productIds ?? []) : this.catalog.byRule({ source: c.source, categoryId: c.categoryId, sellerId: c.sellerId, limit: c.limit ?? 10 });

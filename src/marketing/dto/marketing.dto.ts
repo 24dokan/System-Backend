@@ -10,7 +10,13 @@ export class BannerQuery { @IsOptional() @IsEnum(BannerPlacement) placement?: Ba
 export class BannerDto {
   @IsString() @MinLength(2) @MaxLength(120) title: string;
   @IsOptional() @IsString() @MaxLength(200) subtitle?: string;
-  @IsOptional() @IsString() @MaxLength(300) @IsSafeLink(300) linkUrl?: string;
+  /** Clicking the banner opens this store. Only one of the two targets may be set. */
+  @IsOptional() @IsUUID() linkSellerId?: string | null;
+  /** Clicking the banner opens this campaign. */
+  @IsOptional() @IsUUID() linkCampaignId?: string | null;
+  /** The uploaded picture, from /api/media. */
+  @IsOptional() @IsUUID() mediaId?: string | null;
+  @IsOptional() @IsString() @MaxLength(300) @IsSafeLink(300) linkUrl?: string | null;
   @IsOptional() @IsUrl({ protocols: ['https', 'http'], require_protocol: true }) imageUrl?: string;
   @IsOptional() @IsHexColor() colour?: string;
   @IsOptional() @IsEnum(BannerPlacement) placement?: BannerPlacement;
@@ -22,7 +28,10 @@ export class BannerDto {
 export class UpdateBannerDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) title?: string;
   @IsOptional() @IsString() @MaxLength(200) subtitle?: string;
-  @IsOptional() @IsString() @MaxLength(300) @IsSafeLink(300) linkUrl?: string;
+  @IsOptional() @IsUUID() linkSellerId?: string | null;
+  @IsOptional() @IsUUID() linkCampaignId?: string | null;
+  @IsOptional() @IsUUID() mediaId?: string | null;
+  @IsOptional() @IsString() @MaxLength(300) @IsSafeLink(300) linkUrl?: string | null;
   @IsOptional() @IsUrl({ protocols: ['https', 'http'], require_protocol: true }) imageUrl?: string | null;
   @IsOptional() @IsHexColor() colour?: string;
   @IsOptional() @IsEnum(BannerPlacement) placement?: BannerPlacement;

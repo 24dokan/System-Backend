@@ -17,9 +17,11 @@ export class MediaService {
     if (problem) throw new BadRequestException(problem);
     const ext = (dto.filename.split('.').pop() ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase();
     // Originals are never overwritten: every upload gets its own key.
-    const storageKey = `sellers/${user.sellerId}/original/${randomUUID()}${ext ? `.${ext}` : ''}`;
+    // Staff uploads (banner pictures) belong to no seller, so they are kept apart.
+    const owner = user.sellerId ?? null;
+    const storageKey = `${owner ? `sellers/${owner}` : 'house'}/original/${randomUUID()}${ext ? `.${ext}` : ''}`;
     const media = await this.prisma.media.create({
-      data: { sellerId: user.sellerId!, kind: ALLOWED[dto.mimeType].kind, storageKey, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes },
+      data: { sellerId: owner, kind: ALLOWED[dto.mimeType].kind, storageKey, mimeType: dto.mimeType, sizeBytes: dto.sizeBytes },
     });
     const target = await this.storage.presignUpload(storageKey, dto.mimeType, dto.sizeBytes);
     return { id: media.id, uploadUrl: target.url, method: target.method, headers: target.headers, expiresInSeconds: 600 };
@@ -59,12 +61,25 @@ export class MediaService {
     const media = await this.prisma.media.findUnique({ where: { id } });
     if (!media || !media.uploaded) throw new NotFoundException('Picture not found');
     const live = { status: { in: ['APPROVED' as const, 'PENDING_REVISION' as const] }, seller: { status: 'APPROVED' as const } };
-    const [onProduct, onSeller, asShare] = await Promise.all([
+    const [onProduct, onSeller, asShare, onBanner] = await Promise.all([
       this.prisma.productMedia.count({ where: { mediaId: id, product: live } }),
       this.prisma.seller.count({ where: { OR: [{ logoMediaId: id }, { bannerMediaId: id }, { shareImageMediaId: id }], status: 'APPROVED' } }),
       this.prisma.product.count({ where: { shareImageMediaId: id, ...live } }),
+      this.prisma.banner.count({ where: { mediaId: id, isActive: true } }),
     ]);
-    if (!onProduct && !onSeller && !asShare) throw new NotFoundException('Picture not found');
+    if (!onProduct && !onSeller && !asShare && !onBanner) throw new NotFoundException('Picture not found');
+    return { url: await this.storage.presignDownload(media.storageKey) };
+  }
+
+  /**
+   * A picture the marketing team may look at while making a banner: one of the house uploads, or one
+   * already on a banner. It never reaches into a seller's own files.
+   */
+  async houseDownloadUrl(id: string) {
+    const media = await this.prisma.media.findUnique({ where: { id } });
+    if (!media || !media.uploaded) throw new NotFoundException('Picture not found');
+    const onBanner = media.sellerId === null ? 1 : await this.prisma.banner.count({ where: { mediaId: id } });
+    if (!onBanner) throw new NotFoundException('Picture not found');
     return { url: await this.storage.presignDownload(media.storageKey) };
   }
 

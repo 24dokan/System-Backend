@@ -955,7 +955,7 @@ async function main() {
 
   // Banners, campaigns and ad bookings
   const bn = async (title: string, subtitle: string, colour: string, placement: 'HOME_TOP' | 'HOME_MIDDLE' | 'CATEGORY' | 'SIDEBAR', extra: object = {}) =>
-    prisma.banner.create({ data: { title, subtitle, colour, placement, linkUrl: '/', ...extra } });
+    prisma.banner.create({ data: { title, subtitle, colour, placement, ...extra } });
   const bHome = await bn('Free shipping over RM80', 'On orders from any seller this month', '#0f766e', 'HOME_TOP', { position: 1, startsAt: ago(10), endsAt: ahead(20), clicks: 412 });
   const bMid = await bn('New: Nur Beauty skin care', 'Fresh arrivals from a top seller', '#be185d', 'HOME_MIDDLE', { position: 1, clicks: 138 });
   const bSoon = await bn('12.12 sale preview', 'Get ready for the biggest sale of the year', '#7c3aed', 'HOME_TOP', { position: 2, startsAt: ahead(5), endsAt: ahead(12) });
@@ -967,6 +967,9 @@ async function main() {
   await camp('Raya email push', 'EMAIL', 'ENDED', 80000, 92000, { startsAt: ago(30), endsAt: ago(14), goal: 'Reactivate lapsed shoppers', notes: 'Spent over budget because of extra design work.' });
   await camp('12.12 sale', 'PROMOTION', 'DRAFT', 500000, 0, { startsAt: ahead(5), endsAt: ahead(12), bannerId: bSoon.id });
   await camp('Influencer partners', 'AFFILIATE', 'ACTIVE', 150000, 41000, { startsAt: ago(20), goal: 'Find new shoppers' });
+  // What a banner opens when it is clicked: one goes to a store, one to a campaign.
+  await prisma.banner.update({ where: { id: bMid.id }, data: { linkSellerId: sellerIds.NB } });
+  await prisma.banner.update({ where: { id: bHome.id }, data: { linkCampaignId: cShip.id } });
   let adNo = 0;
   const book = async (sellerKey: string | null, placement: 'HOME_TOP' | 'HOME_MIDDLE' | 'CATEGORY' | 'SIDEBAR', from: Date, to: Date, price: number, status: any, extra: object = {}) =>
     prisma.adBooking.create({ data: { code: `AD-${String(++adNo).padStart(4, '0')}`, sellerId: sellerKey ? sellerIds[sellerKey] : null, placement, startsAt: from, endsAt: to, priceMinor: price, status, ...extra } });
