@@ -3,10 +3,9 @@ export const REQUIRED_FIELDS = [
   ['contactFirstName', 'First name'], ['contactLastName', 'Last name'], ['idNumber', 'I.C./Passport no.'],
   ['contactEmail', 'Contact email'], ['contactPhone', 'Contact phone'],
   ['legalName', 'Company legal name'], ['companyAddress', 'Company address'], ['country', 'Country'], ['city', 'City'],
-  ['postcode', 'Postcode'], ['womanOwned', 'Woman-owned business'], ['malaysianOwned', 'Malaysian-owned business'],
+  ['postcode', 'Postcode'], ['womanOwned', 'Woman-owned business'], ['localOwned', 'Turkish-owned business'],
   ['bankName', 'Bank name'], ['bankAccountName', 'Bank account owner name'], ['bankAccountNumber', 'Bank account number'],
-  ['stockedInMalaysia', 'Products stored in Malaysia'], ['cartSystem', 'Online shopping system used now'],
-  ['tinNumber', 'Company TIN number'], ['einvoiceContactName', 'E-invoice contact person'], ['einvoiceEmail', 'E-invoice email'],
+  ['stockedLocally', 'Products stored in Turkey'], ['cartSystem', 'Online shopping system used now'],
 ] as const;
 
 export type ProfileField = (typeof REQUIRED_FIELDS)[number][0];
@@ -32,10 +31,17 @@ export const PROFILE_OPTIONS = {
   cartSystems: ['None', 'EasyStore', 'Shopify', 'WooCommerce', 'Wix', 'Other'],
   titles: ['Mr.', 'Mrs.', 'Ms.'],
   productCounts: ['Fewer than 30 products', 'More than 30 products', 'More than 100 products', 'More than 1,000 products'],
-  countries: ['Malaysia', 'Singapore', 'Other'],
+  countries: ['Turkey', 'Other'],
+  /** The 81 provinces of Turkey. */
   states: [
-    'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Perak', 'Perlis', 'Pulau Pinang', 'Sabah', 'Sarawak',
-    'Selangor', 'Terengganu', 'Wilayah Persekutuan Kuala Lumpur', 'Wilayah Persekutuan Labuan', 'Wilayah Persekutuan Putrajaya',
+    'Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara', 'Antalya', 'Ardahan', 'Artvin',
+    'Aydın', 'Balıkesir', 'Bartın', 'Batman', 'Bayburt', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa',
+    'Çanakkale', 'Çankırı', 'Çorum', 'Denizli', 'Diyarbakır', 'Düzce', 'Edirne', 'Elazığ', 'Erzincan', 'Erzurum',
+    'Eskişehir', 'Gaziantep', 'Giresun', 'Gümüşhane', 'Hakkâri', 'Hatay', 'Iğdır', 'Isparta', 'İstanbul', 'İzmir',
+    'Kahramanmaraş', 'Karabük', 'Karaman', 'Kars', 'Kastamonu', 'Kayseri', 'Kilis', 'Kırıkkale', 'Kırklareli',
+    'Kırşehir', 'Kocaeli', 'Konya', 'Kütahya', 'Malatya', 'Manisa', 'Mardin', 'Mersin', 'Muğla', 'Muş', 'Nevşehir',
+    'Niğde', 'Ordu', 'Osmaniye', 'Rize', 'Sakarya', 'Samsun', 'Şanlıurfa', 'Siirt', 'Sinop', 'Sivas', 'Şırnak',
+    'Tekirdağ', 'Tokat', 'Trabzon', 'Tunceli', 'Uşak', 'Van', 'Yalova', 'Yozgat', 'Zonguldak',
   ],
 };
 

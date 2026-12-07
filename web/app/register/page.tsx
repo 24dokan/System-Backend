@@ -3,7 +3,7 @@
  * Public seller sign-up. Reached from the Become a seller page by picking a package, so the chosen
  * package arrives as ?package=<id>.
  *
- * Four steps of details (individual, company and bank, store, e-invoicing), then how the seller will pay,
+ * Three steps of details (individual, company and bank, store), then how the seller will pay,
  * then what happens next with the bank details. The account is only created when the payment step is
  * submitted, because the bank details come from an endpoint that needs a seller login to read.
  */
@@ -38,15 +38,15 @@ function Register() {
 
   const [packages, setPackages] = useState<Pkg[] | null>(null);
   /** 1 to 4 are the details, 5 is how to pay, 6 is the finished screen. */
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [method, setMethod] = useState<'BANK' | 'ONLINE'>('BANK');
   const [bank, setBank] = useState<Bank>(null);
   const [problem, setProblem] = useState('');
   /** True when the account was made but asking for the package did not go through. */
   const [planFailed, setPlanFailed] = useState(false);
 
-  // Everything the four steps ask. Names match the seller profile fields on the server.
-  const [f, setF] = useState<Record<string, any>>({ country: 'Malaysia' });
+  // Everything the three steps ask. Names match the seller profile fields on the server.
+  const [f, setF] = useState<Record<string, any>>({ country: 'Turkey' });
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const yes = (k: string, v: boolean) => setF({ ...f, [k]: v });
 
@@ -79,17 +79,14 @@ function Register() {
       need('city', 'City'); need('postcode', 'Postcode'); need('bankName', 'Bank name');
       need('bankAccountName', 'Account owner name'); need('bankAccountNumber', 'Account number');
       if (typeof f.womanOwned !== 'boolean') e.womanOwned = 'Answer yes or no.';
-      if (typeof f.malaysianOwned !== 'boolean') e.malaysianOwned = 'Answer yes or no.';
+      if (typeof f.localOwned !== 'boolean') e.localOwned = 'Answer yes or no.';
     }
     if (step === 3) {
       need('cartSystem', 'The shopping system you use now');
-      if (typeof f.stockedInMalaysia !== 'boolean') e.stockedInMalaysia = 'Answer yes or no.';
+      // "Other" is only an answer once they say which one.
+      if (f.cartSystem === 'Other' && blank('cartSystemOther')) e.cartSystemOther = 'Tell us which system you use.';
+      if (typeof f.stockedLocally !== 'boolean') e.stockedLocally = 'Answer yes or no.';
       if (!blank('techContactEmail') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.techContactEmail).trim())) e.techContactEmail = 'That does not look like an email address.';
-    }
-    if (step === 4) {
-      need('tinNumber', 'Company TIN number'); need('einvoiceContactName', 'E-invoice contact person');
-      if (blank('einvoiceEmail')) e.einvoiceEmail = 'E-invoice email is needed.';
-      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.einvoiceEmail).trim())) e.einvoiceEmail = 'That does not look like an email address.';
     }
     return e;
   };
@@ -128,13 +125,13 @@ function Register() {
       setStep(6);
     });
 
-  if (step === 6) return <Done chosen={chosen} bank={bank} method={method} planFailed={planFailed} />;
+  if (step === 5) return <Done chosen={chosen} bank={bank} method={method} planFailed={planFailed} />;
 
-  const next = (to: 2 | 3 | 4 | 5) => () => {
+  const next = (to: 2 | 3 | 4) => () => {
     if (Object.keys({ ...faults(step), ...serverFault }).length) { setShown(true); return; }
     setProblem(''); setShown(false); setServerFault({}); setStep(to); window.scrollTo({ top: 0 });
   };
-  const back = (to: 1 | 2 | 3 | 4) => () => { setShown(false); setStep(to); window.scrollTo({ top: 0 }); };
+  const back = (to: 1 | 2 | 3) => () => { setShown(false); setStep(to); window.scrollTo({ top: 0 }); };
   const T = (k: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <input className={`input ${bad[k] ? 'input-bad' : ''}`} aria-invalid={!!bad[k]} value={f[k] ?? ''} onChange={set(k)} {...props} />
   );
@@ -148,7 +145,7 @@ function Register() {
       ))}
     </div>
   );
-  const nav = (backTo: 1 | 2 | 3 | 4 | null, nextTo: 2 | 3 | 4 | 5, label = 'Next') => (
+  const nav = (backTo: 1 | 2 | 3 | null, nextTo: 2 | 3 | 4, label = 'Next') => (
     <>
       <Problems list={Object.values(bad)} />
       <div className="mt-6 flex gap-2">
@@ -198,11 +195,11 @@ function Register() {
                 <L label="Type of seller">{P('sellerType', PROFILE_OPTIONS.sellerTypes)}</L><div />
                 <L label="Company address *" error={bad.companyAddress} full><textarea className={`input min-h-[72px] ${bad.companyAddress ? 'input-bad' : ''}`} value={f.companyAddress ?? ''} onChange={set('companyAddress')} /></L>
                 <L label="Country *" error={bad.country}>{P('country', PROFILE_OPTIONS.countries)}</L>
-                <L label="State / province">{f.country === 'Malaysia' ? P('state', PROFILE_OPTIONS.states) : T('state')}</L>
+                <L label="State / province">{f.country === 'Turkey' ? P('state', PROFILE_OPTIONS.states) : T('state')}</L>
                 <L label="City *" error={bad.city}>{T('city')}</L>
                 <L label="Postcode *" error={bad.postcode}>{T('postcode')}</L>
                 <L label="Woman-owned business? *" hint="Counts as woman-owned if women hold more than 60% of shares" error={bad.womanOwned}>{YN('womanOwned')}</L>
-                <L label="Malaysian-owned business? *" error={bad.malaysianOwned}>{YN('malaysianOwned')}</L>
+                <L label="Turkish-owned business? *" error={bad.localOwned}>{YN('localOwned')}</L>
               </div>
               <h3 className="mt-7 border-t border-slate-200 pt-5 font-semibold text-slate-900">Bank account</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -223,8 +220,14 @@ function Register() {
                 <L label="Store website">{T('storeUrl', { placeholder: 'https://' })}</L>
                 <L label="Main product category">{T('productCategory')}</L>
                 <L label="How many products does your store have?">{P('productCountRange', PROFILE_OPTIONS.productCounts)}</L>
-                <L label="Online shopping system you use now *" error={bad.cartSystem}>{P('cartSystem', PROFILE_OPTIONS.cartSystems)}</L>
-                <L label="Are your products stored in Malaysia? *" error={bad.stockedInMalaysia} full>{YN('stockedInMalaysia')}</L>
+                <L label="Online shopping system you use now *" error={bad.cartSystem}>
+                  {P('cartSystem', PROFILE_OPTIONS.cartSystems)}
+                  {f.cartSystem === 'Other' && (
+                    <input className={`input mt-2 ${bad.cartSystemOther ? 'input-bad' : ''}`} autoFocus value={f.cartSystemOther ?? ''}
+                      onChange={set('cartSystemOther')} placeholder="Which one do you use?" />
+                  )}
+                </L>
+                <L label="Are your products stored in Turkey? *" error={bad.stockedLocally} full>{YN('stockedLocally')}</L>
               </div>
               <h3 className="mt-7 border-t border-slate-200 pt-5 font-semibold text-slate-900">Technical contact</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -233,24 +236,11 @@ function Register() {
                 <L label="Email" error={bad.techContactEmail}>{T('techContactEmail', { type: 'email' })}</L>
                 <L label="Mobile">{T('techContactMobile')}</L>
               </div>
-              {nav(2, 4)}
+              {nav(2, 4, 'Next: payment')}
             </>
           )}
 
           {step === 4 && (
-            <>
-              <h2 className="text-lg font-semibold text-slate-900">E-invoicing information</h2>
-              <p className="mt-1 text-sm text-slate-600">Used to send you e-invoices for the commission we charge.</p>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <L label="Company TIN number *" error={bad.tinNumber} full>{T('tinNumber')}</L>
-                <L label="E-invoice contact person *" error={bad.einvoiceContactName}>{T('einvoiceContactName')}</L>
-                <L label="E-invoice email *" error={bad.einvoiceEmail}>{T('einvoiceEmail', { type: 'email' })}</L>
-              </div>
-              {nav(3, 5, 'Next: payment')}
-            </>
-          )}
-
-          {step === 5 && (
             <>
               <h2 className="text-lg font-semibold text-slate-900">How you will pay</h2>
               <p className="mt-1 text-sm text-slate-600">Nothing is charged now. We show you the details after your account is approved.</p>
@@ -297,9 +287,9 @@ function Register() {
   );
 }
 
-/** The numbered circles from the design: four steps of details, then payment. */
+/** The numbered circles from the design: three steps of details, then payment. */
 function Steps({ step }: { step: number }) {
-  const names = ['Individual Information', 'Store Company Information', 'Store Information', 'E-invoicing Information', 'Payment'];
+  const names = ['Individual Information', 'Store Company Information', 'Store Information', 'Payment'];
   return (
     <ol className="mt-6 flex items-start">
       {names.map((n, i) => {
@@ -369,14 +359,14 @@ function Done({ chosen, bank, method, planFailed }: { chosen: Pkg | null; bank: 
   return (
     <div className="mx-auto max-w-2xl px-4 py-12 md:px-8">
       <div className="card p-6">
-        <h1 className="text-2xl font-bold text-slate-900">Your account is open</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Your account is open and is waiting for approval</h1>
         <p className="mt-2 text-slate-600">
           You are signed in. {chosen && !chosen.isContactUs ? <>We have noted that you want the <strong>{chosen.name}</strong> package.</> : null}
         </p>
 
         {planFailed && (
           <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-            Your account is open, but we could not record the package you picked. Please choose it again under Plan in your seller portal.
+            Your account is open and is waiting for approval, but we could not record the package you picked. Please choose it again under Plan in your seller portal.
           </p>
         )}
 

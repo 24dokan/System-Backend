@@ -121,7 +121,7 @@ type SellerSpec = {
 const SELLERS: SellerSpec[] = [
   {
     key: 'NB', name: 'Nur Beauty', slug: 'nur-beauty', email: 'nur@example.com', colour: '#c2477a', pkg: 'Gold', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
-    person: ['Nurul', 'Aziz'], legal: 'Nur Beauty Enterprise (Demo)', city: 'Shah Alam', state: 'Selangor', postcode: '40150', address: '18 Jalan Kristal 7/3, Seksyen 7', bank: 'Demo Bank Berhad',
+    person: ['Nurul', 'Aziz'], legal: 'Nur Beauty Enterprise (Demo)', city: 'Ankara', state: 'İstanbul', postcode: '40150', address: 'Atatürk Cad. No 78', bank: 'Demo Bank Berhad',
     products: [
       { key: 'NB-HFC', name: 'Hydrating Face Cream', category: 'Skincare', description: 'Lightweight daily moisturiser with hyaluronic acid. Suitable for all skin types.', options: [['Size', ['30ml', '50ml']]], price: 3990, prices: { 'NB-HFC-30ML': 3990, 'NB-HFC-50ML': 5990 }, stock: 30, demand: 3, features: { Brand: 'Nur Beauty', 'Country of origin': 'Malaysia', Ingredients: 'Aqua, glycerin, sodium hyaluronate' } },
       { key: 'NB-DSS', name: 'Daily Sunscreen SPF50', category: 'Skincare', description: 'Broad spectrum, no white cast, water resistant for 40 minutes.', price: 4500, stock: 15, demand: 2, features: { Brand: 'Nur Beauty', 'Country of origin': 'Korea' } },
@@ -134,7 +134,7 @@ const SELLERS: SellerSpec[] = [
   },
   {
     key: 'UT', name: 'Urban Threads', slug: 'urban-threads', email: 'urban@example.com', colour: '#2f5d8a', pkg: 'Gold', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
-    person: ['Daniel', 'Wong'], legal: 'Urban Threads Sdn Bhd (Demo)', city: 'Petaling Jaya', state: 'Selangor', postcode: '46350', address: '7 Jalan 13/6, Seksyen 13', bank: 'Sample Bank Malaysia',
+    person: ['Daniel', 'Wong'], legal: 'Urban Threads Ltd. Şti. (Demo)', city: 'İstanbul', state: 'İstanbul', postcode: '46350', address: 'Atatürk Cad. No 67', bank: 'Sample Bank Türkiye',
     products: [
       { key: 'UT-LOS', name: 'Linen Overshirt', category: 'Men Clothing', description: 'Relaxed fit overshirt in washed linen.', options: [['Size', ['M', 'L']], ['Colour', ['Beige', 'Navy']]], price: 15900, stock: 8, demand: 1.5, features: { Material: 'Linen', 'Care instructions': 'Machine wash cold' } },
       { key: 'UT-TEE', name: 'Cotton Tee', category: 'Men Clothing', description: '100% combed cotton crew neck.', options: [['Size', ['S', 'M', 'L', 'XL']]], price: 4990, stock: 20, demand: 3, features: { Material: 'Cotton' } },
@@ -147,7 +147,7 @@ const SELLERS: SellerSpec[] = [
   },
   {
     key: 'KC', name: 'Kopi Corner', slug: 'kopi-corner', email: 'kopi@example.com', colour: '#8a5a2b', pkg: 'Silver', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
-    person: ['Ahmad', 'Faizal'], legal: 'Kopi Corner Trading (Demo)', city: 'Ipoh', state: 'Perak', postcode: '30300', address: '22 Jalan Sultan Iskandar', bank: 'Demo Bank Berhad',
+    person: ['Ahmad', 'Faizal'], legal: 'Kopi Corner Trading (Demo)', city: 'Antalya', state: 'Antalya', postcode: '30300', address: 'Atatürk Cad. No 20', bank: 'Demo Bank Berhad',
     products: [
       { key: 'KC-CBP', name: 'Cold Brew Pack', category: 'Beverages', description: 'Smooth cold brew, ready to drink.', options: [['Pack size', ['6 bottles', '12 bottles']]], price: 4800, prices: { 'KC-CBP-6BOT': 4800, 'KC-CBP-12BOT': 8900 }, stock: 15, demand: 2.5, features: { 'Country of origin': 'Malaysia', Weight: '1.8 kg' } },
       { key: 'KC-KOB', name: 'Kopi O Beans 250g', category: 'Beverages', description: 'Dark roast beans, 250g bag.', price: 3200, stock: 30, demand: 3, features: { Weight: '250 g', 'Country of origin': 'Malaysia' } },
@@ -157,7 +157,7 @@ const SELLERS: SellerSpec[] = [
   },
   {
     key: 'LS', name: 'Little Sprouts', slug: 'little-sprouts', email: 'sprouts@example.com', colour: '#3f9a5b', pkg: 'Silver', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
-    person: ['Mei', 'Lin'], legal: 'Little Sprouts Baby Co. (Demo)', city: 'George Town', state: 'Penang', postcode: '10450', address: '5 Lorong Burma', bank: 'Sample Bank Malaysia',
+    person: ['Mei', 'Lin'], legal: 'Little Sprouts Baby Co. (Demo)', city: 'İzmir', state: 'İzmir', postcode: '10450', address: 'Atatürk Cad. No 84', bank: 'Sample Bank Türkiye',
     products: [
       { key: 'LS-OBW', name: 'Organic Baby Wash', category: 'Baby care', description: 'Tear free wash for newborns.', options: [['Size', ['200ml', '500ml']]], price: 2490, prices: { 'LS-OBW-500ML': 4590 }, stock: 15, demand: 2, features: { Ingredients: 'Coco glucoside, aloe vera' } },
       { key: 'LS-BMS', name: 'Bamboo Muslin Swaddle', category: 'Baby care', description: 'Breathable bamboo muslin, 120 x 120 cm.', options: [['Colour', ['White', 'Green', 'Yellow']]], price: 3590, stock: 8, demand: 1.5, features: { Material: 'Bamboo' } },
@@ -167,7 +167,7 @@ const SELLERS: SellerSpec[] = [
   },
   {
     key: 'GL', name: 'Gadget Lab', slug: 'gadget-lab', email: 'gadget@example.com', colour: '#4b4f9e', pkg: 'Platinum', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
-    person: ['Ravi', 'Kumar'], legal: 'Gadget Lab Technologies Sdn Bhd (Demo)', city: 'Cyberjaya', state: 'Selangor', postcode: '63000', address: '3 Persiaran Multimedia', bank: 'Demo Bank Berhad',
+    person: ['Ravi', 'Kumar'], legal: 'Gadget Lab Technologies Ltd. Şti. (Demo)', city: 'Cyberjaya', state: 'İstanbul', postcode: '63000', address: 'Atatürk Cad. No 45', bank: 'Demo Bank Berhad',
     products: [
       { key: 'GL-CHG', name: 'USB-C Fast Charger 20W', category: 'Phone accessories', description: 'Compact 20W wall charger.', price: 3900, stock: 10, demand: 2.5, features: { Brand: 'Gadget Lab', Warranty: '12 months' } },
       { key: 'GL-WEB', name: 'Wireless Earbuds', category: 'Audio', description: 'Bluetooth 5.3 earbuds with charging case.', options: [['Colour', ['Black', 'White']]], price: 12900, stock: 10, demand: 2, features: { Brand: 'Gadget Lab', Warranty: '12 months' } },
@@ -179,7 +179,7 @@ const SELLERS: SellerSpec[] = [
   },
   {
     key: 'RL', name: 'Rumah Living', slug: 'rumah-living', email: 'rumah@example.com', colour: '#b07a3b', pkg: 'Gold', status: 'APPROVED', sub: 'ACTIVE', profile: 'full',
-    person: ['Siti', 'Hajar'], legal: 'Rumah Living Home Store (Demo)', city: 'Johor Bahru', state: 'Johor', postcode: '81200', address: '10 Jalan Harmonium 23/4', bank: 'Sample Bank Malaysia',
+    person: ['Siti', 'Hajar'], legal: 'Rumah Living Home Store (Demo)', city: 'Bursa', state: 'Bursa', postcode: '81200', address: 'Atatürk Cad. No 13', bank: 'Sample Bank Türkiye',
     products: [
       { key: 'RL-CMS', name: 'Ceramic Mug Set', category: 'Kitchen', description: 'Set of four stoneware mugs.', options: [['Colour', ['White', 'Grey']]], price: 6900, stock: 8, demand: 1.5, features: { Material: 'Ceramic' } },
       { key: 'RL-LCC', name: 'Linen Cushion Cover', category: 'Decor', description: '45 x 45 cm, hidden zip.', options: [['Colour', ['Beige', 'Grey']]], price: 3500, stock: 12, demand: 1.5, features: { Material: 'Linen' } },
@@ -190,17 +190,17 @@ const SELLERS: SellerSpec[] = [
   {
     key: 'GE', name: 'Glow Express', slug: 'glow-express', email: 'glow@example.com', colour: '#d0703a', pkg: 'Silver', status: 'SUSPENDED', sub: 'ACTIVE', profile: 'full',
     statusReason: 'Several orders were shipped late in the last month. Please contact us to agree a plan before selling again.',
-    person: ['Farah', 'Iskandar'], legal: 'Glow Express (Demo)', city: 'Kuantan', state: 'Pahang', postcode: '25200', address: '14 Jalan Beserah', bank: 'Demo Bank Berhad',
+    person: ['Farah', 'Iskandar'], legal: 'Glow Express (Demo)', city: 'Kuantan', state: 'Pahang', postcode: '25200', address: 'Atatürk Cad. No 27', bank: 'Demo Bank Berhad',
     products: [{ key: 'GE-LTN', name: 'Glow Lip Tint', category: 'Makeup', description: 'Sheer tint with a dewy finish.', price: 2500, stock: 8, demand: 0.6 }],
   },
   {
     key: 'BB', name: 'Batik Bloom', slug: 'batik-bloom', email: 'batik@example.com', colour: '#7a3fa0', pkg: 'Gold', status: 'APPROVED', sub: 'AWAITING_PAYMENT', profile: 'partial',
-    person: ['Aisyah', 'Rahim'], legal: 'Batik Bloom (Demo)', city: 'Kota Bharu', state: 'Kelantan', postcode: '15000', address: '2 Jalan Hospital', bank: 'Sample Bank Malaysia',
+    person: ['Aisyah', 'Rahim'], legal: 'Batik Bloom (Demo)', city: 'Konya', state: 'Konya', postcode: '15000', address: 'Atatürk Cad. No 69', bank: 'Sample Bank Türkiye',
     products: [{ key: 'BB-SSF', name: 'Batik Silk Scarf', category: 'Accessories', description: 'Hand drawn batik on silk. Draft.', price: 18900, status: 'DRAFT' }],
   },
   {
     key: 'SB', name: 'Sweet Basket', slug: 'sweet-basket', email: 'sweet@example.com', colour: '#c9a227', pkg: 'Silver', status: 'PENDING', sub: 'PENDING_APPROVAL', profile: 'none',
-    person: ['Grace', 'Tan'], legal: 'Sweet Basket Bakery (Demo)', city: 'Melaka', state: 'Melaka', postcode: '75000', address: '9 Jalan Hang Jebat', bank: 'Demo Bank Berhad',
+    person: ['Grace', 'Tan'], legal: 'Sweet Basket Bakery (Demo)', city: 'Gaziantep', state: 'Gaziantep', postcode: '75000', address: 'Atatürk Cad. No 51', bank: 'Demo Bank Berhad',
     products: [],
   },
 ];
@@ -211,22 +211,22 @@ const SELLERS: SellerSpec[] = [
  */
 /** Two extra sellers for every main category. They list the generated products (20 or more in every leaf category). */
 const CATALOGUE_SELLERS: [main: string, name: string, colour: string, person: [string, string], city: string, state: string][] = [
-  ['Electronics', 'Volt Avenue', '#1f6feb', ['Hariz', 'Lim'], 'Kuala Lumpur', 'Kuala Lumpur'],
-  ['Electronics', 'Circuit Corner', '#0b7285', ['Siva', 'Raj'], 'Cyberjaya', 'Selangor'],
-  ["Women's Fashion", 'Bunga Atelier', '#d6336c', ['Aisyah', 'Karim'], 'Shah Alam', 'Selangor'],
-  ["Women's Fashion", 'Pearl & Thread', '#9c36b5', ['Mei', 'Chan'], 'Ipoh', 'Perak'],
-  ["Men's Fashion", 'Kapten Menswear', '#364fc7', ['Farid', 'Hamzah'], 'Johor Bahru', 'Johor'],
-  ["Men's Fashion", 'Rustic Gent', '#5c3d2e', ['Kevin', 'Ong'], 'Georgetown', 'Penang'],
-  ['Beauty & Health', 'Glow Pharmacy', '#e8590c', ['Siti', 'Noor'], 'Petaling Jaya', 'Selangor'],
-  ['Beauty & Health', 'Herbal Hearth', '#2b8a3e', ['Grace', 'Teo'], 'Melaka', 'Melaka'],
-  ['Baby & Toys', 'Little Sprout', '#f08c00', ['Farah', 'Idris'], 'Subang Jaya', 'Selangor'],
-  ['Baby & Toys', 'Toy Tortoise', '#12b886', ['Daniel', 'Yap'], 'Seremban', 'Negeri Sembilan'],
-  ['Sports & Outdoors', 'Rimba Outfitters', '#2f9e44', ['Azlan', 'Mat'], 'Kuantan', 'Pahang'],
-  ['Sports & Outdoors', 'Pacer Sports', '#e03131', ['Jason', 'Koh'], 'Kota Kinabalu', 'Sabah'],
-  ['Food & Drink', 'Kedai Kopi Mak', '#8d6e63', ['Mak', 'Cik'], 'Alor Setar', 'Kedah'],
-  ['Food & Drink', 'Snack Station', '#fd7e14', ['Ravi', 'Nair'], 'Klang', 'Selangor'],
-  ['Home & Living', 'Teduh Home', '#868e96', ['Nadia', 'Rosli'], 'Putrajaya', 'Putrajaya'],
-  ['Home & Living', 'Anyam Living', '#a9814a', ['Lina', 'Foo'], 'Kuching', 'Sarawak'],
+  ['Electronics', 'Volt Avenue', '#1f6feb', ['Hariz', 'Lim'], 'İstanbul', 'İstanbul'],
+  ['Electronics', 'Circuit Corner', '#0b7285', ['Siva', 'Raj'], 'Ankara', 'Ankara'],
+  ["Women's Fashion", 'Bunga Atelier', '#d6336c', ['Aisyah', 'Karim'], 'İzmir', 'İzmir'],
+  ["Women's Fashion", 'Pearl & Thread', '#9c36b5', ['Mei', 'Chan'], 'Bursa', 'Bursa'],
+  ["Men's Fashion", 'Kapten Menswear', '#364fc7', ['Farid', 'Hamzah'], 'Antalya', 'Antalya'],
+  ["Men's Fashion", 'Rustic Gent', '#5c3d2e', ['Kevin', 'Ong'], 'Konya', 'Konya'],
+  ['Beauty & Health', 'Glow Pharmacy', '#e8590c', ['Siti', 'Noor'], 'Gaziantep', 'Gaziantep'],
+  ['Beauty & Health', 'Herbal Hearth', '#2b8a3e', ['Grace', 'Teo'], 'Adana', 'Adana'],
+  ['Baby & Toys', 'Little Sprout', '#f08c00', ['Farah', 'Idris'], 'Kayseri', 'Kayseri'],
+  ['Baby & Toys', 'Toy Tortoise', '#12b886', ['Daniel', 'Yap'], 'Mersin', 'Mersin'],
+  ['Sports & Outdoors', 'Rimba Outfitters', '#2f9e44', ['Azlan', 'Mat'], 'Eskişehir', 'Eskişehir'],
+  ['Sports & Outdoors', 'Pacer Sports', '#e03131', ['Jason', 'Koh'], 'Trabzon', 'Trabzon'],
+  ['Food & Drink', 'Kedai Kopi Mak', '#8d6e63', ['Mak', 'Cik'], 'Denizli', 'Denizli'],
+  ['Food & Drink', 'Snack Station', '#fd7e14', ['Ravi', 'Nair'], 'Samsun', 'Samsun'],
+  ['Home & Living', 'Teduh Home', '#868e96', ['Nadia', 'Rosli'], 'Sakarya', 'Sakarya'],
+  ['Home & Living', 'Anyam Living', '#a9814a', ['Lina', 'Foo'], 'İstanbul', 'İstanbul'],
 ];
 const CATALOGUE_SELLER_KEYS = CATALOGUE_SELLERS.map((_, i) => `CS${String(i + 1).padStart(2, '0')}`);
 CATALOGUE_SELLERS.forEach(([, name, colour, person, city, state], i) => {
@@ -358,7 +358,7 @@ async function main() {
       data: {
         name: s.name, slug: s.slug, status: s.status, statusReason: s.statusReason, createdAt: ago(s.key === 'KC' ? 480 : joined),
         metaTitle: s.status === 'APPROVED' ? `${s.name} | Official store on 24Dokan` : null,
-        metaDescription: s.status === 'APPROVED' ? `Shop ${s.name} on 24Dokan. Fast delivery across Malaysia from our own warehouses.` : null,
+        metaDescription: s.status === 'APPROVED' ? `Shop ${s.name} on 24Dokan. Fast delivery across Turkey from our own warehouses.` : null,
       },
     });
     sellerIds[s.key] = seller.id;
@@ -376,12 +376,12 @@ async function main() {
         data: {
           sellerId: seller.id,
           contactFirstName: s.person[0], contactLastName: s.person[1], idNumber: full ? `900${sellerIndex}0${sellerIndex}-14-${n}` : null,
-          contactEmail: s.email, contactPhone: `+60 12-000 ${n}`,
-          legalName: s.legal, sstNumber: full ? `W10-0000-${n}0000` : null, sellerType: 'Company', companyAddress: s.address, country: 'Malaysia', state: s.state, city: s.city, postcode: s.postcode,
-          womanOwned: ['Nurul', 'Mei', 'Siti', 'Farah', 'Aisyah', 'Grace'].includes(s.person[0]), malaysianOwned: true,
+          contactEmail: s.email, contactPhone: `+90 532 000 00${n}`,
+          legalName: s.legal, sstNumber: full ? `W10-0000-${n}0000` : null, sellerType: 'Company', companyAddress: s.address, country: 'Turkey', state: s.state, city: s.city, postcode: s.postcode,
+          womanOwned: ['Nurul', 'Mei', 'Siti', 'Farah', 'Aisyah', 'Grace'].includes(s.person[0]), localOwned: true,
           bankName: full ? s.bank : null, bankAddress: full ? `${s.city}, ${s.state}` : null, bankAccountName: full ? s.legal : null, bankAccountNumber: full ? `0000${n}${sellerIndex}0000` : null,
-          storeUrl: `https://${s.slug}.example.com`, productCategory: s.products[0]?.category ?? 'Other', productCountRange: '11-50', stockedInMalaysia: true, cartSystem: pick(['Shopify', 'WooCommerce', 'None']),
-          techContactTitle: 'Mr/Ms', techContactName: `${s.person[0]} ${s.person[1]}`, techContactEmail: s.email, techContactMobile: `+60 12-000 ${n}`,
+          storeUrl: `https://${s.slug}.example.com`, productCategory: s.products[0]?.category ?? 'Other', productCountRange: '11-50', stockedLocally: true, cartSystem: pick(['Shopify', 'WooCommerce', 'None']),
+          techContactTitle: 'Mr.', techContactName: `${s.person[0]} ${s.person[1]}`, techContactEmail: s.email, techContactMobile: `+90 532 000 00${n}`,
           tinNumber: full ? `C${n}0000${sellerIndex}0` : null, einvoiceContactName: full ? `${s.person[0]} ${s.person[1]}` : null, einvoiceEmail: full ? s.email : null,
           completedAt: full ? ago(joined - 1) : null,
         },
@@ -484,9 +484,9 @@ async function main() {
   await prisma.optionDefinitionValue.create({ data: { definitionId: vibe.id, value: 'Cosy', valueKey: 'cosy', status: 'REJECTED', requestedBySellerId: sellerIds.RL } });
 
   // ---------- warehouses ----------
-  const kl = await prisma.warehouse.create({ data: { code: 'KL', name: 'KL Main Warehouse', city: 'Shah Alam', address: 'Lot 5, Jalan Industri 2, 40000 Shah Alam, Selangor', contact: 'Hafiz, 03-0000 1111', createdAt: ago(90) } });
-  const pg = await prisma.warehouse.create({ data: { code: 'PG', name: 'Penang Hub', city: 'Bayan Lepas', address: '12 Jalan Perindustrian, 11900 Bayan Lepas', contact: 'Aiman, 04-000 2222', createdAt: ago(90) } });
-  await prisma.warehouse.create({ data: { code: 'JB', name: 'Johor Bahru Hub', city: 'Johor Bahru', address: 'Opening next year', isActive: false, createdAt: ago(20) } });
+  const kl = await prisma.warehouse.create({ data: { code: 'KL', name: 'KL Main Warehouse', city: 'Ankara', address: 'Atatürk Cad. No 17', contact: 'Hafiz, 03-0000 1111', createdAt: ago(90) } });
+  const pg = await prisma.warehouse.create({ data: { code: 'PG', name: 'Penang Hub', city: 'Bayan Lepas', address: 'Atatürk Cad. No 49', contact: 'Aiman, 04-000 2222', createdAt: ago(90) } });
+  await prisma.warehouse.create({ data: { code: 'JB', name: 'Johor Bahru Hub', city: 'Bursa', address: 'Atatürk Cad. No 15', isActive: false, createdAt: ago(20) } });
 
   // Shelf for each variation: one letter per seller, numbered within the seller.
   const shelfOf: Record<string, string> = {};
@@ -533,12 +533,12 @@ async function main() {
   };
 
   const customers: [string, string, string][] = [
-    ['Aina Rahman', '012-000 1001', '12 Jalan Bunga Raya, 50300 Kuala Lumpur'], ['Tan Wei Ming', '019-000 1002', '8 Lorong Cempaka, 10450 George Town, Penang'],
-    ['Nurul Huda', '017-000 1003', '45 Jalan Setia 3, 81100 Johor Bahru'], ['Daniel Lee', '016-000 1004', '3 Persiaran Hijau, 47500 Subang Jaya'],
-    ['Siti Aminah', '013-000 1005', '22 Jalan Pantai, 88000 Kota Kinabalu'], ['Arjun Nair', '011-000 1006', '17 Jalan Ampang, 50450 Kuala Lumpur'],
-    ['Lim Hui Min', '012-000 1007', '6 Jalan Tun Abdul Razak, 30100 Ipoh'], ['Hafizah Omar', '019-000 1008', '29 Jalan Kenari, 43300 Seri Kembangan'],
-    ['Chong Kar Wai', '016-000 1009', '88 Jalan Bukit Bintang, 55100 Kuala Lumpur'], ['Priya Devi', '017-000 1010', '4 Lorong Delima, 11700 Gelugor, Penang'],
-    ['Muhammad Irfan', '013-000 1011', '15 Jalan Sri Pinang, 93200 Kuching'], ['Wong Mei Ling', '011-000 1012', '31 Jalan Melaka Raya, 75000 Melaka'],
+    ['Aina Rahman', '+90 512 000 1001', 'Atatürk Cad. No 1, 34000 İstanbul'], ['Tan Wei Ming', '+90 519 000 1002', 'İstiklal Cad. No 2, 34137 Ankara'],
+    ['Nurul Huda', '+90 517 000 1003', 'Cumhuriyet Cad. No 3, 34274 İzmir'], ['Daniel Lee', '+90 516 000 1004', 'Bağdat Cad. No 4, 34411 Bursa'],
+    ['Siti Aminah', '+90 513 000 1005', 'Gazi Bulvarı No 5, 34548 Antalya'], ['Arjun Nair', '+90 511 000 1006', 'Barbaros Bulvarı No 6, 34685 Konya'],
+    ['Lim Hui Min', '+90 512 000 1007', 'Atatürk Cad. No 7, 34822 Gaziantep'], ['Hafizah Omar', '+90 519 000 1008', 'İstiklal Cad. No 8, 34959 Adana'],
+    ['Chong Kar Wai', '+90 516 000 1009', 'Cumhuriyet Cad. No 9, 35096 Kayseri'], ['Priya Devi', '+90 517 000 1010', 'Bağdat Cad. No 10, 35233 Mersin'],
+    ['Muhammad Irfan', '+90 513 000 1011', 'Gazi Bulvarı No 11, 35370 Eskişehir'], ['Wong Mei Ling', '+90 511 000 1012', 'Barbaros Bulvarı No 12, 35507 Trabzon'],
   ];
   const sources = ['SHOPEE', 'SHOPEE', 'SHOPEE', 'LAZADA', 'LAZADA', 'TIKTOK', 'TIKTOK', 'STOREFRONT'];
   const sellerWeight: Record<string, number> = { NB: 3, UT: 2.5, KC: 3, LS: 1.5, GL: 2.5, RL: 1.5, GE: 0.4 };
@@ -878,12 +878,12 @@ async function main() {
     prisma.userGroup.create({ data: { name: 'Staff & friends', description: 'Team and family accounts', isActive: false } }),
   ]);
   const NAMES = ['Aisyah Rahman', 'Wei Jie Tan', 'Priya Nair', 'Farid Ismail', 'Siti Nurhaliza', 'Kumar Rajan', 'Michelle Lim', 'Hakim Zulkifli', 'Jasmine Wong', 'Arjun Singh', 'Nadia Hamid', 'Daniel Lee', 'Fatimah Yusof', 'Ravi Chandran', 'Chloe Ng', 'Izzat Karim', 'Mei Ting Goh', 'Syafiq Aziz', 'Deepa Menon', 'Alvin Chong', 'Zara Abdullah', 'Benjamin Ooi', 'Lina Mokhtar', 'Haziq Omar', 'Sharon Teo', 'Imran Shah', 'Yuki Tanaka', 'Amirul Hakim', 'Grace Lau', 'Naufal Rosli'];
-  const CITIES = ['Kuala Lumpur', 'Petaling Jaya', 'Penang', 'Johor Bahru', 'Ipoh', 'Kuching', 'Kota Kinabalu', 'Shah Alam', 'Melaka'];
+  const CITIES = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Konya', 'Gaziantep', 'Adana', 'Kayseri'];
   const shoppers: { id: string; email: string; name: string }[] = [];
   for (const [i, name] of NAMES.entries()) {
     const email = `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@mail.example.com`;
     const c = await prisma.customer.create({ data: {
-      email, name, passwordHash: hash, phone: `01${between(1, 9)}-${between(2000000, 9999999)}`, city: pick(CITIES), createdAt: ago(between(2, 90)),
+      email, name, passwordHash: hash, phone: `+90 5${between(30, 55)} ${between(100, 999)} ${between(1000, 9999)}`, city: pick(CITIES), createdAt: ago(between(2, 90)),
       lastSeenAt: chance(0.8) ? ago(between(0, 20)) : null, marketingOptIn: chance(0.6), isActive: i !== 13,
       groupId: i % 7 === 0 ? groupRows[1].id : i % 11 === 0 ? groupRows[2].id : chance(0.7) ? groupRows[0].id : null,
       notes: i === 3 ? 'Prefers WhatsApp over phone calls.' : null,
@@ -892,11 +892,11 @@ async function main() {
   }
 
   // Give every shopper an address, and turn a slice of the existing orders into storefront orders they placed themselves.
-  const STATES = ['Kuala Lumpur', 'Selangor', 'Penang', 'Johor', 'Perak', 'Sarawak', 'Sabah', 'Selangor', 'Melaka'];
+  const STATES = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Konya', 'Gaziantep', 'Adana', 'Kayseri'];
   for (const [i, c] of shoppers.entries()) {
     const k = i % CITIES.length;
     await prisma.customerAddress.create({ data: {
-      customerId: c.id, recipient: c.name, phone: `012-${between(2000000, 9999999)}`, line1: `${between(1, 99)}, Jalan Demo ${between(1, 30)}`, line2: chance(0.4) ? `Taman Contoh ${between(1, 9)}` : null,
+      customerId: c.id, recipient: c.name, phone: `+90 5${between(30, 55)} ${between(100, 999)} ${between(1000, 9999)}`, line1: `Atatürk Cad. No ${between(1, 99)}`, line2: chance(0.4) ? `Daire ${between(1, 9)}` : null,
       city: CITIES[k], state: STATES[k], postcode: String(between(10000, 98000)), isDefault: true,
     } });
   }
@@ -1042,7 +1042,7 @@ async function main() {
 
   // ---------- the rest of the catalogue: at least 20 products in every leaf category ----------
   const PER_LEAF = 20;
-  const COUNTRIES = ['Malaysia', 'China', 'Japan', 'Korea', 'Vietnam', 'Thailand'];
+  const COUNTRIES = ['Turkey', 'China', 'Germany', 'Italy', 'Vietnam', 'India'];
   const catalogueUsers: Record<string, string> = {};
   const covers = new Map<string, string>();
   const libraryDone = new Set<string>();

@@ -11,11 +11,10 @@ import { useAuth } from '@/lib/auth';
 const yn = (v: any) => (v === true ? 'Yes' : v === false ? 'No' : '—');
 const SECTIONS: [string, [string, string, boolean?][]][] = [
   ['Contact person', [['contactFirstName', 'First name'], ['contactLastName', 'Last name'], ['idNumber', 'I.C. / Passport no.'], ['contactEmail', 'Email'], ['contactPhone', 'Phone']]],
-  ['Company', [['legalName', 'Legal name'], ['sstNumber', 'SST no.'], ['sellerType', 'Type of seller'], ['companyAddress', 'Address'], ['city', 'City'], ['state', 'State'], ['postcode', 'Postcode'], ['country', 'Country'], ['womanOwned', 'Woman-owned', true], ['malaysianOwned', 'Malaysian-owned', true]]],
+  ['Company', [['legalName', 'Legal name'], ['sstNumber', 'SST no.'], ['sellerType', 'Type of seller'], ['companyAddress', 'Address'], ['city', 'City'], ['state', 'State'], ['postcode', 'Postcode'], ['country', 'Country'], ['womanOwned', 'Woman-owned', true], ['localOwned', 'Turkish-owned', true]]],
   ['Bank account', [['bankName', 'Bank'], ['bankAccountName', 'Account owner'], ['bankAccountNumber', 'Account number'], ['bankAddress', 'Bank address']]],
-  ['Store', [['storeUrl', 'Website'], ['productCategory', 'Main category'], ['productCountRange', 'Products'], ['cartSystem', 'Shopping system now'], ['stockedInMalaysia', 'Stored in Malaysia', true]]],
+  ['Store', [['storeUrl', 'Website'], ['productCategory', 'Main category'], ['productCountRange', 'Products'], ['cartSystem', 'Shopping system now'], ['cartSystemOther', 'Which system'], ['stockedLocally', 'Stored in Turkey', true]]],
   ['Technical contact', [['techContactTitle', 'Title'], ['techContactName', 'Name'], ['techContactEmail', 'Email'], ['techContactMobile', 'Mobile']]],
-  ['E-invoicing', [['tinNumber', 'TIN'], ['einvoiceContactName', 'Contact person'], ['einvoiceEmail', 'Email']]],
 ];
 
 export default function SellerProfileView() {

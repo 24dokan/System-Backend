@@ -21,7 +21,7 @@ export class UpdateProfileDto {
   @IsOptional() @IsString() @MaxLength(short) city?: string | null;
   @IsOptional() @IsString() @MaxLength(20) postcode?: string | null;
   @IsOptional() @IsBoolean() womanOwned?: boolean | null;
-  @IsOptional() @IsBoolean() malaysianOwned?: boolean | null;
+  @IsOptional() @IsBoolean() localOwned?: boolean | null;
 
   @IsOptional() @IsString() @MaxLength(short) bankName?: string | null;
   @IsOptional() @IsString() @MaxLength(long) bankAddress?: string | null;
@@ -31,8 +31,10 @@ export class UpdateProfileDto {
   @IsOptional() @IsUrl() @MaxLength(300) storeUrl?: string | null;
   @IsOptional() @IsString() @MaxLength(short) productCategory?: string | null;
   @IsOptional() @IsIn(PROFILE_OPTIONS.productCounts) productCountRange?: string | null;
-  @IsOptional() @IsBoolean() stockedInMalaysia?: boolean | null;
+  @IsOptional() @IsBoolean() stockedLocally?: boolean | null;
   @IsOptional() @IsIn(PROFILE_OPTIONS.cartSystems) cartSystem?: string | null;
+  /** What they typed after choosing "Other" in the list above. */
+  @IsOptional() @IsString() @MaxLength(60) cartSystemOther?: string | null;
 
   @IsOptional() @IsIn(PROFILE_OPTIONS.titles) techContactTitle?: string | null;
   @IsOptional() @IsString() @MaxLength(short) techContactName?: string | null;

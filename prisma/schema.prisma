@@ -118,7 +118,8 @@ model SellerProfile {
   city           String?
   postcode       String?
   womanOwned     Boolean?
-  malaysianOwned Boolean?
+  /// Owned by people of the country the marketplace operates in (Turkey).
+  localOwned Boolean?
 
   // bank account
   bankName          String?
@@ -130,8 +131,11 @@ model SellerProfile {
   storeUrl          String?
   productCategory   String?
   productCountRange String?
-  stockedInMalaysia Boolean?
+  /// Goods are held in the country the marketplace operates in, rather than shipped from abroad.
+  stockedLocally Boolean?
   cartSystem        String?
+  /// What they typed when the list did not have their shopping system.
+  cartSystemOther   String?
 
   // technical contact
   techContactTitle  String?

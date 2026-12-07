@@ -81,10 +81,10 @@ export default function StoreProfile() {
           <Field label="Company legal name *">{b.text('legalName')}</Field><Field label="SST registration no.">{b.text('sstNumber')}</Field>
           <Field label="Type of seller">{b.pick('sellerType', opt.sellerTypes)}</Field><div />
           <div className="sm:col-span-2"><Field label="Company address *">{b.area('companyAddress')}</Field></div>
-          <Field label="Country *">{b.pick('country', opt.countries)}</Field><Field label="State / province">{p.country === 'Malaysia' ? b.pick('state', opt.states) : b.text('state')}</Field>
+          <Field label="Country *">{b.pick('country', opt.countries)}</Field><Field label="State / province">{p.country === 'Turkey' ? b.pick('state', opt.states) : b.text('state')}</Field>
           <Field label="City *">{b.text('city')}</Field><Field label="Postcode *">{b.text('postcode')}</Field>
           <Field label="Woman-owned business? *" hint="Counts as woman-owned if women hold more than 60% of shares">{b.yesNo('womanOwned')}</Field>
-          <Field label="Malaysian-owned business? *">{b.yesNo('malaysianOwned')}</Field>
+          <Field label="Turkish-owned business? *">{b.yesNo('localOwned')}</Field>
         </div></Card>
 
         <Card title="Bank account"><div className="grid gap-4 sm:grid-cols-2">
@@ -96,8 +96,11 @@ export default function StoreProfile() {
         <Card title="Store information"><div className="grid gap-4 sm:grid-cols-2">
           <Field label="Store website">{b.text('storeUrl', { placeholder: 'https://' })}</Field><Field label="Main product category">{b.text('productCategory')}</Field>
           <Field label="How many products does your store have?">{b.pick('productCountRange', opt.productCounts)}</Field>
-          <Field label="Online shopping system you use now *">{b.pick('cartSystem', opt.cartSystems)}</Field>
-          <Field label="Are your products stored in Malaysia? *">{b.yesNo('stockedInMalaysia')}</Field>
+          <Field label="Online shopping system you use now *">
+            {b.pick('cartSystem', opt.cartSystems)}
+            {p.cartSystem === 'Other' && <div className="mt-2">{b.text('cartSystemOther', { placeholder: 'Which one do you use?' })}</div>}
+          </Field>
+          <Field label="Are your products stored in Turkey? *">{b.yesNo('stockedLocally')}</Field>
         </div></Card>
 
         <Card title="Technical contact"><div className="grid gap-4 sm:grid-cols-2">
@@ -105,10 +108,6 @@ export default function StoreProfile() {
           <Field label="Email">{b.text('techContactEmail', { type: 'email' })}</Field><Field label="Mobile">{b.text('techContactMobile')}</Field>
         </div></Card>
 
-        <Card title="E-invoicing"><div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Company TIN number *">{b.text('tinNumber')}</Field><Field label="E-invoice contact person *">{b.text('einvoiceContactName')}</Field>
-          <Field label="E-invoice email *">{b.text('einvoiceEmail', { type: 'email' })}</Field>
-        </div></Card>
         <div className="flex justify-end"><button className="btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
         <SeoCard path="/api/seo/store" />
       </div>

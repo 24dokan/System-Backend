@@ -40,7 +40,7 @@ export function stockLabel(available: number): { state: 'in' | 'low' | 'out'; te
 export interface AddressParts { recipient: string; phone: string; line1: string; line2?: string | null; city: string; state: string; postcode: string }
 export const addressText = (a: AddressParts) => [a.line1, a.line2, `${a.postcode} ${a.city}`, a.state].filter((x) => x && String(x).trim()).join('\n');
 
-/** Malaysian postcodes are 5 digits. */
+/** Turkish postcodes are 5 digits. */
 export const validPostcode = (p: string) => /^\d{5}$/.test(p.trim());
 
 /** Merges a guest basket into the saved one: same variation adds up, capped per line. */
