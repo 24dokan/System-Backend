@@ -68,3 +68,9 @@ export class LifecycleQuery extends PageQuery {
   @IsOptional() @IsIn([...PAYOUT_STAGES, 'ALL']) stage?: string;
   @IsOptional() @Matches(CURRENCY) currency?: string;
 }
+
+/** What the marketplace earns, by month. Dates are Malaysian calendar days; left out = the last twelve months. */
+export class IncomeQuery {
+  @IsOptional() @Matches(DAY) from?: string;
+  @IsOptional() @Matches(DAY) to?: string;
+}

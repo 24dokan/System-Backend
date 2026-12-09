@@ -6,10 +6,12 @@ import { paging } from '../common/paging';
 import { toCsv } from '../import-export/csv.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { orderFor, sortRows } from '../common/sorting';
+import { CurrencyService } from '../currency/currency.service';
 import { BASE_CURRENCY } from '../currency/currency.rules';
 import { NotificationsService } from '../notifications/notifications.service';
 import { endOfMalaysianDay, settlementTotals } from './commission.rules';
-import { BalancesQuery, CancelSettlementDto, CommissionQuery, CreateSettlementDto, LifecycleQuery, PayDto, PreviewQuery, SettlementQuery } from './dto/accounting.dto';
+import { BalancesQuery, CancelSettlementDto, CommissionQuery, CreateSettlementDto, IncomeQuery, LifecycleQuery, PayDto, PreviewQuery, SettlementQuery } from './dto/accounting.dto';
+import { buildIncome } from './income.rules';
 import { HOLD_DAYS, PAYOUT_STAGES, PayoutStage, STAGE_INFO, dueAt, payableBefore, shippedRange, stageOf } from './payout.rules';
 
 const startOfMalaysianDay = (day: string) => new Date(`${day}T00:00:00.000+08:00`);
@@ -37,7 +39,58 @@ const LIFECYCLE_SORTS = {
  */
 @Injectable()
 export class AccountingService {
-  constructor(private prisma: PrismaService, private notifications: NotificationsService) {}
+  constructor(private prisma: PrismaService, private notifications: NotificationsService, private currencies: CurrencyService) {}
+
+  // ---------- what the marketplace earns ----------
+
+  /**
+   * The marketplace's own income, apart from what it owes sellers: package fees (confirmed bank transfers from sellers)
+   * and the commission kept on shipped orders. Package fees are never part of a payout.
+   */
+  async income(q: IncomeQuery) {
+    const today = new Date(Date.now() + 8 * 3600_000);
+    const from = q.from ?? new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 11, 1)).toISOString().slice(0, 10);
+    const to = q.to ?? today.toISOString().slice(0, 10);
+    if (from > to) throw new BadRequestException('The start date is after the end date');
+    if ((Date.parse(to) - Date.parse(from)) / 86400_000 > 731) throw new BadRequestException('Choose a range of at most two years');
+    const start = startOfMalaysianDay(from), end = endOfMalaysianDay(to);
+
+    const [payments, commission, rates] = await Promise.all([
+      this.prisma.subscriptionPayment.findMany({
+        where: { confirmedAt: { gte: start, lte: end } }, orderBy: { confirmedAt: 'desc' },
+        include: { subscription: { select: { package: { select: { name: true } }, seller: { select: { id: true, name: true } } } } },
+      }),
+      this.prisma.$queryRaw<{ month: string; minor: number; orders: number }[]>`
+        SELECT to_char("shippedAt" + interval '8 hours', 'YYYY-MM') AS month,
+               COALESCE(SUM("commissionMinor"), 0)::int AS minor, COUNT(*)::int AS orders
+        FROM "Order"
+        WHERE status = 'SHIPPED' AND currency = ${BASE_CURRENCY} AND "shippedAt" >= ${start} AND "shippedAt" <= ${end}
+        GROUP BY 1`,
+      this.currencies.rates(),
+    ]);
+    const built = buildIncome(from, to, payments, commission.map((c) => ({ month: c.month, minor: c.minor })), rates);
+
+    const byPackage = new Map<string, { package: string; payments: number; baseMinor: number }>();
+    for (const p of payments) {
+      const base = built.converted.get(p.id);
+      if (base === undefined) continue;
+      const name = p.subscription.package.name;
+      const row = byPackage.get(name) ?? { package: name, payments: 0, baseMinor: 0 };
+      row.payments++; row.baseMinor += base;
+      byPackage.set(name, row);
+    }
+    return {
+      from, to, currency: BASE_CURRENCY,
+      totals: { ...built.totals, packagePayments: payments.length - built.unconverted, commissionOrders: commission.reduce((n, c) => n + c.orders, 0) },
+      months: built.months,
+      byPackage: [...byPackage.values()].sort((a, b) => b.baseMinor - a.baseMinor),
+      payments: payments.slice(0, 200).map((p) => ({
+        id: p.id, confirmedAt: p.confirmedAt, seller: p.subscription.seller.name, sellerId: p.subscription.seller.id, package: p.subscription.package.name,
+        amountMinor: p.amountMinor, currency: p.currency, baseMinor: built.converted.get(p.id) ?? null, reference: p.reference,
+      })),
+      unconverted: built.unconverted,
+    };
+  }
 
   // ---------- balances ----------
 

@@ -54,6 +54,7 @@ const ADMIN_NAV: Group[] = [
   { title: 'Accounting', items: [
     { href: '/admin/accounting', label: 'Payouts due (by lifecycle or vendor)', perm: 'accounting.view' }, { href: '/admin/settlements', label: 'Payout records', perm: 'accounting.view' },
     { href: '/admin/completed-payments', label: 'Completed payments', perm: 'accounting.view' }, { href: '/admin/commission', label: 'Commission per order', perm: 'accounting.view' },
+    { href: '/admin/income', label: 'Platform income', perm: 'accounting.view' },
   ] },
   { title: 'Reports', items: [{ href: '/admin/reports', label: 'Sales reports', perm: 'reports.view' }, { href: '/admin/discrepancies', label: 'Discrepancies', perm: 'reports.view' }] },
   { title: 'Settings', items: [{ href: '/admin/packages', label: 'Packages', perm: 'packages.manage' }, { href: '/admin/bank', label: 'Bank details', perm: 'bank.manage' }, { href: '/admin/currencies', label: 'Currencies', perm: 'currency.manage' }] },

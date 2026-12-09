@@ -3,13 +3,14 @@ import { Response } from 'express';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { AdminPermission, Permission, Roles } from '../common/roles.decorator';
 import { AccountingService } from './accounting.service';
-import { BalancesQuery, CancelSettlementDto, CommissionQuery, CreateSettlementDto, LifecycleQuery, PayDto, PreviewQuery, SettlementQuery } from './dto/accounting.dto';
+import { BalancesQuery, CancelSettlementDto, CommissionQuery, CreateSettlementDto, IncomeQuery, LifecycleQuery, PayDto, PreviewQuery, SettlementQuery } from './dto/accounting.dto';
 
 @Controller()
 export class AccountingController {
   constructor(private accounting: AccountingService) {}
 
   // ----- admin -----
+  @Permission('accounting.view') @Get('accounting/income') income(@Query() q: IncomeQuery) { return this.accounting.income(q); }
   @Permission('accounting.view') @Get('accounting/balances') balances(@Query() q: BalancesQuery) { return this.accounting.balances(q); }
   /** Vendors with the amount in each payout stage (holding, coming soon, due, late, in a payout, paid). */
   @Permission('accounting.view') @Get('accounting/vendors') vendors(@Query() q: BalancesQuery) { return this.accounting.vendors(q); }
