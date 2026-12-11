@@ -15,8 +15,14 @@ STAMP="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
 mkdir -p "$DIR"
 
 FILE="$DIR/db-${STAMP}.sql.gz"
-# The dump is made inside the database container, so the server itself needs no database tools.
-docker compose -f docker-compose.prod.yml exec -T db pg_dump -U dokan system_backend --no-owner --no-privileges | gzip -9 > "$FILE.partial"
+if grep -qE '^COMPOSE_PROFILES=.*local-db' .env 2>/dev/null; then
+  # The dump is made inside the database container, so the server itself needs no database tools.
+  docker compose -f docker-compose.prod.yml exec -T db pg_dump -U dokan system_backend --no-owner --no-privileges | gzip -9 > "$FILE.partial"
+else
+  # A managed database: dump it over the network with a throwaway container. Prisma-only options are not valid for pg_dump.
+  URL="$(grep -E '^DATABASE_URL=' .env | head -n1 | cut -d= -f2- | sed -E 's/([?&])sslaccept=[^&]*&?/\1/; s/[?&]$//')"
+  docker run --rm postgres:16 pg_dump "$URL" --no-owner --no-privileges | gzip -9 > "$FILE.partial"
+fi
 mv "$FILE.partial" "$FILE"
 echo "Database backed up: $FILE ($(du -h "$FILE" | cut -f1))"
 

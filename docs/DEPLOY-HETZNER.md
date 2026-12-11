@@ -2,7 +2,7 @@
 
 One server runs everything in Docker: the database, the API, the website and the proxy that handles HTTPS.
 Pictures are kept in a folder on the same server. The same steps work on any plain Linux VPS (Hostinger, netcup,
-OVH, a DigitalOcean droplet); only the first section changes.
+OVH); only the first section changes. For DigitalOcean, see [DEPLOY-DIGITALOCEAN.md](DEPLOY-DIGITALOCEAN.md), which builds on this one.
 
 Rough cost, checked December 2026: **about €20–26 a month** for the server (the cheap CX/CAX plans have been sold out
 since mid-2026, so the plan to pick is **CPX22**, 2 vCPU / 4 GB / 80 GB, about €20 with its IPv4 address), plus about €4 for
@@ -103,9 +103,13 @@ Two small files, both in `/opt/24dokan`. Make the secrets on the server, and don
 **`.env`** is read by Docker Compose. The public-facing proxy is only ever given the domain from it:
 
 ```bash
-printf 'DOMAIN=shop.yourdomain.com\nDB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+PW=$(openssl rand -hex 24)
+printf 'DOMAIN=shop.yourdomain.com\nCOMPOSE_PROFILES=local-db\nDB_PASSWORD=%s\nDATABASE_URL=postgresql://dokan:%s@db:5432/system_backend\n' "$PW" "$PW" > .env
 chmod 600 .env
 ```
+
+`COMPOSE_PROFILES=local-db` is what switches the database container on. (With a managed database you leave it out and set
+`DATABASE_URL` to the provider's address; see the DigitalOcean guide.)
 
 **`.env.production`** holds everything else the API needs:
 
@@ -198,7 +202,7 @@ stops with an error. The site is down for roughly 10–20 seconds while containe
 | A container keeps restarting | `docker compose -f docker-compose.prod.yml logs api --tail=100` |
 | No certificate, site on plain http | `docker compose -f docker-compose.prod.yml logs caddy`. Nearly always the A record, or the firewall not allowing 80 and 443 |
 | API will not start | Read the first lines of its log. A secrets problem names the field |
-| `password authentication failed` | `DB_PASSWORD` in `.env` was changed after the database was first created. Put the old one back, or reset it inside the database with `ALTER USER dokan PASSWORD 'new'` |
+| `password authentication failed` | The password in `.env` was changed after the database was first created. Put the old one back (in both `DB_PASSWORD` and `DATABASE_URL`), or reset it inside the database with `ALTER USER dokan PASSWORD 'new'` |
 | Pictures will not upload | `/opt/24dokan-data/media` must be owned by `1000:1000` (check with `ls -ld /opt/24dokan-data/media`) |
 | Build dies with "Killed" | Out of memory. Run `docker system prune -a` and rebuild, or add 2 GB of swap: `fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` (as root) |
 | Disk filling up | `df -h`, then `docker system prune -a`. It keeps the database and pictures |

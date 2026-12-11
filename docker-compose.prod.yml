@@ -3,15 +3,20 @@
 # from the internet; the API reaches it by name on the private network.
 #
 # Two env files sit next to this one:
-#   .env             DOMAIN and DB_PASSWORD, which compose reads itself (the proxy only ever sees DOMAIN)
+#   .env             what compose reads itself: DOMAIN, DATABASE_URL, and (database on this server) DB_PASSWORD and
+#                    COMPOSE_PROFILES=local-db. The proxy only ever sees DOMAIN.
 #   .env.production  everything else the API needs (secrets, first admin, storage)
+#
+# Database on this server: .env has COMPOSE_PROFILES=local-db, which switches the `db` service on.
+# Managed database (DigitalOcean, AWS RDS, ...): leave COMPOSE_PROFILES out and set DATABASE_URL to the provider's address.
 services:
   db:
     image: postgres:16
+    profiles: ["local-db"]
     restart: always
     environment:
       POSTGRES_USER: dokan
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Put DB_PASSWORD in .env next to this file}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
       POSTGRES_DB: system_backend
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -28,15 +33,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
-      # Built here from the one password, so it cannot disagree with the database's own.
-      DATABASE_URL: postgresql://dokan:${DB_PASSWORD}@db:5432/system_backend
+      DATABASE_URL: ${DATABASE_URL:?Put DATABASE_URL in .env next to this file}
       STORAGE_LOCAL_DIR: /app/storage
     volumes:
       # A folder on the server (not a hidden docker volume), so it is easy to see, back up and move.
       - /opt/24dokan-data/media:/app/storage
     expose: ["3000"]
     depends_on:
-      db: { condition: service_healthy }
+      # Absent when a managed database is used instead (the `local-db` profile is off).
+      db: { condition: service_healthy, required: false }
 
   web:
     build: ./web
