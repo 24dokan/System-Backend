@@ -7,6 +7,7 @@ import { ListLayout, PagerBar, PanelField, Table, qs, useDebounced, useQuerySear
 import { OrderBadge, STATUS_LABEL, orderNo } from '@/components/orders';
 import { useAuth } from '@/lib/auth';
 import { date } from '@/lib/format';
+import { withBase } from '@/lib/base';
 
 const STAGES = ['PACKED', 'WAITING_PICKUP', 'SHIPPED'];
 const COURIERS = ['J&T Express', 'Pos Laju', 'Ninja Van', 'Flash Express', 'DHL eCommerce', 'City-Link'];
@@ -34,7 +35,7 @@ export default function Shipments() {
     <>
       <PageHeader title="Shipments" subtitle="Parcels that are packed, waiting for the courier, or on their way."
         actions={<>
-          <button className="btn-secondary" disabled={!picked.length} onClick={() => window.open(`/admin/shipments/print?ids=${picked.join(',')}`, '_blank')}>Print packing slips ({picked.length})</button>
+          <button className="btn-secondary" disabled={!picked.length} onClick={() => window.open(withBase(`/admin/shipments/print?ids=${picked.join(',')}`), '_blank')}>Print packing slips ({picked.length})</button>
           {canShip && <button className="btn-primary" disabled={!readyIds.length} onClick={() => setShip(true)}>Hand to courier ({readyIds.length})</button>}
         </>} />
       <div className="mb-3 flex flex-wrap gap-2">

@@ -2,12 +2,13 @@
 # Writes .env and .env.production for a single-server install (database on the droplet).
 # Every secret is generated here, on the server. Nothing is printed except the first admin password, once.
 #
-#   bash scripts/make-env.sh you@yourcompany.com [app.24dokan.com]
+#   bash scripts/make-env.sh you@yourcompany.com [app.24dokan.com] [/exporters]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 EMAIL="${1:-}"
 DOMAIN="${2:-app.24dokan.com}"
+BASE_PATH="${3:-}"   # only when the site is served under a path, e.g. /exporters
 if [ -z "$EMAIL" ]; then
   echo "Usage: bash scripts/make-env.sh admin@yourcompany.com [domain]"
   exit 1
@@ -22,6 +23,7 @@ secret() { openssl rand -base64 48 | tr '+/' '-_' | tr -d '=\n'; }
 PW=$(openssl rand -hex 24)
 printf 'DOMAIN=%s\nCOMPOSE_PROFILES=local-db\nDB_PASSWORD=%s\nDATABASE_URL=postgresql://dokan:%s@db:5432/system_backend\n' \
   "$DOMAIN" "$PW" "$PW" > .env
+[ -n "$BASE_PATH" ] && printf 'BASE_PATH=%s\n' "$BASE_PATH" >> .env
 chmod 600 .env
 
 cp .env.production.example .env.production

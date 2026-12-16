@@ -8,6 +8,7 @@ import { Badge, Card, PageHeader, Spinner, useLoad } from '@/components/ui';
 import { dayOf } from '@/components/marketing';
 import { PLACEMENT } from '@/components/marketing';
 import { storeApi } from '@/lib/store';
+import { withBase } from '@/lib/base';
 
 type Tab = 'banners' | 'campaigns' | 'stores';
 
@@ -50,7 +51,7 @@ function Campaigns() {
         <div key={c.id}>
           <button className="block w-full text-left" onClick={() => setOpen(c.id)}><BannerBox b={c.banner ?? { title: c.name, subtitle: c.goal, colour: '#475569' }} /></button>
           <div className="mt-1 flex items-center gap-2 text-sm"><span className="font-medium text-slate-800">{c.name}</span><Badge tone={c.status === 'ACTIVE' ? 'green' : c.status === 'DRAFT' ? 'gray' : 'amber'}>{c.status.toLowerCase()}</Badge>
-            {c.status === 'ACTIVE' && <a className="ml-auto" href={`/campaigns/${c.id}`} target="_blank" rel="noreferrer">Open on the shop</a>}</div>
+            {c.status === 'ACTIVE' && <a className="ml-auto" href={withBase(`/campaigns/${c.id}`)} target="_blank" rel="noreferrer">Open on the shop</a>}</div>
         </div>
       ))}
     </div>
@@ -66,7 +67,7 @@ function Stores() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2"><select className="input w-auto min-w-[16rem]" value={slug} onChange={(e) => setSlug(e.target.value)} aria-label="Store"><option value="">Choose a store…</option>{rows.map((s) => <option key={s.id} value={s.slug}>{s.name}</option>)}</select>
-        {slug && <a href={`/stores/${slug}`} target="_blank" rel="noreferrer">Open on the shop</a>}</div>
+        {slug && <a href={withBase(`/stores/${slug}`)} target="_blank" rel="noreferrer">Open on the shop</a>}</div>
       {slug && (one.data ? <><StoreHeaderCard s={one.data} /><p className="text-sm text-slate-500">Sellers edit the banner picture and about text themselves in Store profile. A store with no live products does not appear on the shop.</p></> : one.error ? <p className="text-amber-700">{one.error}</p> : <Spinner />)}
     </div>
   );

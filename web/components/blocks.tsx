@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Grid, Pic, ProductCard, usePictureUrl } from '@/components/store';
 import { storeApi } from '@/lib/store';
+import { withBase } from '@/lib/base';
 
 // Draws the blocks of a page built in Admin > Website. The server sends each block with its data.
 // `preview` is used by the admin: it also shows switched-off blocks and banners that are not live, with a label.
@@ -129,7 +130,7 @@ export function WidgetFrame({ w }: { w: { html: string; css: string; js: string;
         // credentials: 'omit' is the part that matters: even if the address check above were ever got
         // round, the request carries no login, so a widget can only ever read what a passer-by can.
         try {
-          const r = await fetch(m.path, { credentials: 'omit' });
+          const r = await fetch(withBase(m.path), { credentials: 'omit' });
           reply(r.ok ? { ok: true, data: await r.json() } : { ok: false, error: `Request failed (${r.status})` });
         } catch { reply({ ok: false, error: 'Network error' }); }
       } else if (m.t === 'go' && typeof m.path === 'string' && /^\/[^/\\]/.test(m.path)) router.push(m.path);

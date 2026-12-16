@@ -2,6 +2,7 @@
 import { setActing } from './acting';
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
 import { api, logout as endSession, mightBeSignedIn, setTokens } from './api';
+import { withBase } from './base';
 
 /** The person signing up, collected by the public seller form so they do not type it again later. */
 export type SellerContact = { contactFirstName?: string; contactLastName?: string; contactPhone?: string; /** Company, bank, store and e-invoicing details from the longer sign-up form. */ profile?: Record<string, unknown> };
@@ -48,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout: () => {
       // Ends every session of this person on the server, not only this browser.
       setActing(null);
-      endSession().finally(() => { setUser(null); window.location.href = '/login'; });
+      endSession().finally(() => { setUser(null); window.location.href = withBase('/login'); });
     },
   };
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

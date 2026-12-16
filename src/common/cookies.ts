@@ -27,22 +27,36 @@ export function readCookie(req: Request, name: string): string | undefined {
   return undefined;
 }
 
+/**
+ * Where the site lives on its address: '' normally, '/exporters' when it is served under a path such as
+ * https://24dokan.com/exporters. Set BASE_PATH to change it. Always starts with "/" and never ends with one.
+ */
+export function basePath(value: string | undefined = process.env.BASE_PATH): string {
+  const v = (value ?? '').trim().replace(/^\/+|\/+$/g, '');
+  return v ? `/${v}` : '';
+}
+
 export interface CookieOptions {
+  /** Overrides BASE_PATH. Mostly for tests. */
+  basePath?: string;
   /** Adds Secure, so the cookie only travels over HTTPS. On in production. */
   secure?: boolean;
   /** How long the browser keeps it, in seconds. Match JWT_REFRESH_TTL. */
   maxAgeSeconds?: number;
 }
 
+const apiPath = (o: CookieOptions) => `${o.basePath !== undefined ? basePath(o.basePath) : basePath()}/api`;
+
 /**
  * Builds the Set-Cookie line.
- * Path is /api, so the cookie is only sent to this API and not to every page of the website.
+ * Path is /api (behind the base path, when there is one), so the cookie is only sent to this API and not to
+ * every page of the website.
  * SameSite=Strict means another site cannot make the browser send it, which is what stops cross-site request forgery here.
  */
 export function refreshCookie(name: string, value: string, options: CookieOptions = {}): string {
   const bits = [
     `${name}=${encodeURIComponent(value)}`,
-    'Path=/api',
+    `Path=${apiPath(options)}`,
     'HttpOnly',
     'SameSite=Strict',
     `Max-Age=${Math.max(0, Math.floor(options.maxAgeSeconds ?? 7 * 24 * 60 * 60))}`,
@@ -53,7 +67,7 @@ export function refreshCookie(name: string, value: string, options: CookieOption
 
 /** Builds the Set-Cookie line that removes the cookie. */
 export function clearRefreshCookie(name: string, options: CookieOptions = {}): string {
-  const bits = [`${name}=`, 'Path=/api', 'HttpOnly', 'SameSite=Strict', 'Max-Age=0'];
+  const bits = [`${name}=`, `Path=${apiPath(options)}`, 'HttpOnly', 'SameSite=Strict', 'Max-Age=0'];
   if (options.secure) bits.push('Secure');
   return bits.join('; ');
 }

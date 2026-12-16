@@ -33,6 +33,7 @@ seller with no package, a shopper with an address). It can be run at any time an
 
 ## Deployment
 One server running everything in Docker: **[docs/DEPLOY-HETZNER.md](docs/DEPLOY-HETZNER.md)** (Hetzner, or any plain Linux VPS) or **[docs/DEPLOY-DIGITALOCEAN.md](docs/DEPLOY-DIGITALOCEAN.md)** (same steps, with an optional managed database).
+To serve the site under a path of another domain (`https://24dokan.com/exporters`) instead of its own address, see **[docs/DEPLOY-PATH.md](docs/DEPLOY-PATH.md)**.
 The earlier AWS plan (RDS + S3) is kept in [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md); it needs the `db` service removed from `docker-compose.prod.yml` and a `DATABASE_URL` set instead.
 Put new code live with `./scripts/deploy.sh` on the server.
 

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, Field, useAction } from '@/components/ui';
 import Thumb from '@/components/Thumb';
+import { withBase } from '@/lib/base';
 
 async function uploadImage(file: File): Promise<string> {
   const slot = await api<any>('/api/media/upload-url', { body: { filename: file.name, mimeType: file.type, sizeBytes: file.size } });
@@ -36,7 +37,7 @@ export default function StorePageCard({ seller, onSaved }: { seller: any; onSave
   const [about, setAbout] = useState<string>(seller.about ?? '');
   const patch = (body: object, msg?: string) => run(() => api('/api/sellers/me', { method: 'PATCH', body }), msg);
   return (
-    <Card title="Your public store page" actions={seller.status === 'APPROVED' && <a className="btn-secondary btn-sm" href={`/stores/${seller.slug}`} target="_blank" rel="noreferrer">View my store page</a>}>
+    <Card title="Your public store page" actions={seller.status === 'APPROVED' && <a className="btn-secondary btn-sm" href={withBase(`/stores/${seller.slug}`)} target="_blank" rel="noreferrer">View my store page</a>}>
       <div className="grid gap-4 p-4 sm:grid-cols-2">
         <ImageSlot label="Banner picture" hint="A wide picture across the top. About 1600 x 400 pixels works well." wide mediaId={seller.bannerMediaId} onPicked={async (id) => { if (await patch({ bannerMediaId: id }, 'Banner saved') !== undefined) onSaved(); }} />
         <ImageSlot label="Logo" hint="Square, at least 200 x 200 pixels." mediaId={seller.logoMediaId} onPicked={async (id) => { if (await patch({ logoMediaId: id }, 'Logo saved') !== undefined) onSaved(); }} />

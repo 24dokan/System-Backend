@@ -35,6 +35,8 @@ services:
       PORT: "3000"
       DATABASE_URL: ${DATABASE_URL:?Put DATABASE_URL in .env next to this file}
       STORAGE_LOCAL_DIR: /app/storage
+      # Same value as the website's: the sign-in cookie and the picture links sit under it.
+      BASE_PATH: ${BASE_PATH:-}
     volumes:
       # A folder on the server (not a hidden docker volume), so it is easy to see, back up and move.
       - /opt/24dokan-data/media:/app/storage
@@ -50,6 +52,8 @@ services:
         # The browser only ever talks to the website; it forwards /api to the API container.
         # Next.js fixes this address when it builds, so it is given here and not at run time.
         API_URL: http://api:3000
+        # From .env. Empty = the site lives at the root of its address; "/exporters" = https://your-domain/exporters.
+        BASE_PATH: ${BASE_PATH:-}
     restart: always
     environment:
       NODE_ENV: production
@@ -64,6 +68,9 @@ services:
     # Only the domain name. This container faces the internet, so it is never given the secrets.
     environment:
       DOMAIN: ${DOMAIN:?Put DOMAIN=your-domain in .env next to this file}
+      # Only needed when another server forwards visitors here (the /exporters set-up): its address, so that the real
+      # visitor address is kept for the login limits. Leave it out otherwise.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

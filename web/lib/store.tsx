@@ -3,6 +3,7 @@
 // so being logged in to the shop never touches the back office, and the other way round.
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api';
+import { withBase } from './base';
 
 const GUEST_CART = 'dokan_cart';
 const REF = 'dokan_ref';
@@ -30,7 +31,7 @@ export const forgetShopperToken = () => { accessToken = null; noteSignedIn(false
 let refreshing: Promise<boolean> | null = null;
 /** Asks for a new access token. The refresh token travels as the cookie, so nothing is sent in the body. */
 async function refresh(): Promise<boolean> {
-  refreshing ??= fetch('/api/store/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  refreshing ??= fetch(withBase('/api/store/auth/refresh'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     .then(async (r) => {
       if (!r.ok) { forgetShopperToken(); return false; }
       const t = (await r.json()) as Tokens;
@@ -46,7 +47,7 @@ async function send(path: string, method: string, body: unknown, token?: string)
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  try { return await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  try { return await fetch(withBase(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new ApiError('Cannot reach the shop right now. Please try again.', 0); }
 }
 

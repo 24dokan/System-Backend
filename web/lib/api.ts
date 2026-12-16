@@ -1,5 +1,6 @@
 // Thin fetch wrapper: attaches the token, refreshes it once on 401, and turns errors into readable messages.
 import { getActing } from './acting';
+import { sitePath, withBase } from './base';
 
 /**
  * Not a token: just a note that this browser may hold a sign-in cookie, so the app knows whether
@@ -52,7 +53,7 @@ export class ApiError extends Error {
 let refreshing: Promise<boolean> | null = null;
 /** Asks for a new access token. The refresh token travels as the cookie, so nothing is sent in the body. */
 export async function refresh(): Promise<boolean> {
-  refreshing ??= fetch('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  refreshing ??= fetch(withBase('/api/auth/refresh'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     .then(async (r) => { if (!r.ok) { setTokens(null); return false; } setTokens(await r.json()); return true; })
     .catch(() => false)
     .finally(() => { refreshing = null; });
@@ -72,14 +73,14 @@ async function send(path: string, opts: ApiOpts, token?: string) {
   if (token) headers.Authorization = `Bearer ${token}`;
   // An administrator can act for a seller: either asked for on this call, or on the seller screens. Sign-in routes never carry it.
   if (typeof window !== 'undefined' && !path.startsWith('/api/auth/')) {
-    const acting = opts.as ?? (window.location.pathname.startsWith('/seller') ? getActing()?.id : null);
+    const acting = opts.as ?? (sitePath(window.location.pathname).startsWith('/seller') ? getActing()?.id : null);
     if (acting) headers['X-Acting-Seller'] = acting;
   }
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.body); }
   try {
-    return await fetch(path, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body });
+    return await fetch(withBase(path), { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body });
   } catch {
     throw new ApiError('Cannot reach the web server. Is "npm run dev" still running in the web folder?', 0);
   }
@@ -92,7 +93,7 @@ async function request(path: string, opts: ApiOpts = {}) {
   if (res.status === 401 && !isAuthRoute && mightBeSignedIn() && (await refresh())) res = await send(path, opts, accessToken ?? undefined);
   if (res.status === 401 && !isAuthRoute) {
     setTokens(null);
-    if (typeof window !== 'undefined') window.location.href = '/login';
+    if (typeof window !== 'undefined') window.location.href = withBase('/login');
   }
   if (!res.ok) {
     let msg = res.status >= 500

@@ -5,6 +5,7 @@
  */
 import { ReactNode, createContext, useContext, useEffect, useState } from 'react';
 import { Rate, baseMoney, chooseCurrency, convert, currentCurrency, inCurrency, saveRates } from '@/lib/format';
+import { withBase } from '@/lib/base';
 
 const View = createContext<{ code: string; pick: (c: string) => void; drawn: number }>({ code: 'MYR', pick: () => {}, drawn: 0 });
 
@@ -34,7 +35,7 @@ export function Repaint({ children }: { children: ReactNode }) {
 export function useActiveCurrencies() {
   const [list, setList] = useState<Rate[]>([]);
   useEffect(() => {
-    fetch('/api/currencies/active')
+    fetch(withBase('/api/currencies/active'))
       .then((r) => (r.ok ? r.json() : []))
       .then((rows: Rate[]) => { if (Array.isArray(rows) && rows.length) { saveRates(rows); setList(rows); } })
       .catch(() => {});

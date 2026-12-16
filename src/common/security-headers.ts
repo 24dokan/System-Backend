@@ -21,7 +21,9 @@ export interface HeaderOptions {
 }
 
 export function securityHeaders(options: HeaderOptions = {}) {
-  const hsts = `max-age=${options.hstsSeconds ?? 63072000}; includeSubDomains`;
+  // No includeSubDomains: when the site is served under a path of a bigger domain (24dokan.com/exporters),
+  // this header would otherwise make browsers force HTTPS on every other subdomain of that domain too.
+  const hsts = `max-age=${options.hstsSeconds ?? 63072000}`;
   return (req: Request, res: Response, next: NextFunction) => {
     const path = req.path || req.url || '';
     const isDocs = path === '/docs' || path.startsWith('/docs/') || path.startsWith('/docs-json');

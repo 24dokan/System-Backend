@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Badge, Card, PageHeader, Spinner, useLoad } from '@/components/ui';
+import { withBase } from '@/lib/base';
 
 const TONE: Record<string, string> = { GET: 'green', POST: 'blue', PUT: 'amber', PATCH: 'amber', DELETE: 'red' };
 
@@ -42,7 +43,7 @@ export default function DevKit() {
                   <div className="mt-2 space-y-2 pl-1">
                     {e.params && <div className="text-slate-600"><b>Inputs:</b> {e.params}</div>}
                     {e.example && <pre className="overflow-x-auto rounded bg-slate-900 p-3 text-xs text-slate-100">{JSON.stringify(e.example, null, 2)}</pre>}
-                    {e.method === 'GET' && e.auth === 'public' && !e.path.includes(':') && <button className="btn-secondary btn-sm" onClick={async () => { const r = await fetch(e.path); alert((await r.text()).slice(0, 1500)); }}>Try it</button>}
+                    {e.method === 'GET' && e.auth === 'public' && !e.path.includes(':') && <button className="btn-secondary btn-sm" onClick={async () => { const r = await fetch(withBase(e.path)); alert((await r.text()).slice(0, 1500)); }}>Try it</button>}
                   </div>
                 )}
               </div>

@@ -8,6 +8,7 @@ import { BLOCK_INFO, BlockFields, describe } from '@/components/builder';
 import { PageView } from '@/components/blocks';
 import { flattenCategories } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
+import { withBase } from '@/lib/base';
 
 export default function Builder() {
   const { id } = useParams<{ id: string }>();
@@ -54,7 +55,7 @@ export default function Builder() {
     <>
       <PageHeader title={d.title} subtitle={`${d.isHome ? 'Home page' : url} · ${blocks.length} block${blocks.length === 1 ? '' : 's'}`}
         actions={<div className="flex items-center gap-2"><Badge tone={live ? 'green' : 'gray'}>{live ? 'Published' : 'Draft'}</Badge>
-          {live && <a className="btn-secondary" href={url} target="_blank" rel="noreferrer">View on the shop</a>}
+          {live && <a className="btn-secondary" href={withBase(url)} target="_blank" rel="noreferrer">View on the shop</a>}
           {manage && !d.isHome && <button className="btn-primary" disabled={busy} onClick={async () => { if (await run(() => api(`/api/website/pages/${id}`, { method: 'PATCH', body: { status: live ? 'DRAFT' : 'PUBLISHED' } }), live ? 'Page unpublished' : 'Page published')) refresh(); }}>{live ? 'Unpublish' : 'Publish'}</button>}
         </div>} />
       <div className="grid gap-4 xl:grid-cols-[26rem_1fr]">

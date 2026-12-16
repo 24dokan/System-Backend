@@ -4,6 +4,7 @@ import { dirname, resolve, sep } from 'path';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 import { ConfigService } from '@nestjs/config';
+import { basePath } from '../common/cookies';
 import { StorageService, UploadTarget } from './storage.service';
 
 /**
@@ -33,7 +34,8 @@ export class LocalStorage extends StorageService {
     super();
     this.root = resolve(config.get('STORAGE_LOCAL_DIR') || './storage');
     this.secret = signingSecret(config);
-    this.base = (config.get<string>('STORAGE_PUBLIC_URL') || '').replace(/\/$/, ''); // '' = same host (relative links)
+    // '' = same host (relative links). Under a base path (BASE_PATH=/exporters) the links start with it.
+    this.base = (config.get<string>('STORAGE_PUBLIC_URL') || basePath(config.get<string>('BASE_PATH'))).replace(/\/$/, '');
   }
 
   /** Absolute path for a key. Throws if the key tries to leave the storage folder. */

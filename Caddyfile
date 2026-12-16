@@ -1,5 +1,13 @@
 # Caddy gets a certificate from Let's Encrypt on first start and renews it by itself.
-# DOMAIN comes from .env.production; point the domain's A record at this server before starting.
+# DOMAIN comes from .env; point the domain's A record at this server before starting.
+{
+	servers {
+		# Whoever may tell us the real visitor address. Normally only this machine. If another server forwards visitors
+		# here (24dokan.com/exporters), set TRUSTED_PROXIES in .env to that server's address.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1}
+	}
+}
+
 {$DOMAIN} {
 	encode gzip
 	# Everything goes to the website, which forwards /api to the API itself.
