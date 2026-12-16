@@ -29,7 +29,8 @@ chmod 600 .env.production
 for K in JWT_ACCESS_SECRET JWT_REFRESH_SECRET MEDIA_SIGNING_SECRET; do
   sed -i "s|^$K=.*|$K=$(secret)|" .env.production
 done
-ADMIN_PW=$(openssl rand -base64 18 | tr '+/' '-_' | tr -d '=\n')
+# 20 letters and digits, with the look-alikes (0 O o 1 l I i) left out, so it can be read off a screen.
+ADMIN_PW=$(LC_ALL=C tr -dc 'A-HJ-NP-Za-hj-km-np-z2-9' </dev/urandom | head -c 20 || true)
 sed -i "s|^SEED_ADMIN_EMAIL=.*|SEED_ADMIN_EMAIL=$EMAIL|; s|^SEED_ADMIN_PASSWORD=.*|SEED_ADMIN_PASSWORD=$ADMIN_PW|" .env.production
 
 echo
