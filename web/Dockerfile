@@ -4,8 +4,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-# Baked into the pages at build time; at run time the server reads it again from the environment.
-ENV NEXT_TELEMETRY_DISABLED=1
+# Next.js fixes the /api forwarding address when it builds, not when it starts, so the API's address on the
+# private network has to be known here. "api" is the service name in docker-compose.prod.yml.
+ARG API_URL=http://api:3000
+ENV API_URL=$API_URL NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:22-slim AS run

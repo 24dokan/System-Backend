@@ -44,13 +44,16 @@ services:
       db: { condition: service_healthy, required: false }
 
   web:
-    build: ./web
+    build:
+      context: ./web
+      args:
+        # The browser only ever talks to the website; it forwards /api to the API container.
+        # Next.js fixes this address when it builds, so it is given here and not at run time.
+        API_URL: http://api:3000
     restart: always
     environment:
       NODE_ENV: production
       PORT: "3001"
-      # The browser only ever talks to the website; it forwards /api to the API container.
-      API_URL: http://api:3000
     expose: ["3001"]
     depends_on: [api]
 

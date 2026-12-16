@@ -6,21 +6,6 @@ import { AuthPage } from '@/components/AuthForm';
 import { useAction } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 
-// TEMPORARY demo access: these two buttons are a shortcut while the UI is being shown around.
-// Normal staff sign-in is below them, and sellers can now sign themselves up at /register.
-// These buttons sign in to two accounts that already exist (the admin comes from the backend seed,
-// the demo seller is created the first time it is used). Override with NEXT_PUBLIC_DEMO_* in web/.env.local.
-const ADMIN = {
-  email: process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL || 'superadmin@example.com',
-  password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD || 'Demo#2026',
-};
-const SELLER = {
-  // Nur Beauty, an approved Gold seller created by `npm run seed:demo`.
-  email: process.env.NEXT_PUBLIC_DEMO_SELLER_EMAIL || 'nur@example.com',
-  password: process.env.NEXT_PUBLIC_DEMO_SELLER_PASSWORD || 'Demo#2026',
-  brand: 'Nur Beauty',
-};
-
 export default function Login() {
   const { login } = useAuth();
   const router = useRouter();
@@ -33,7 +18,6 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
   const go = async (fn: () => Promise<any>) => { const u = await run(fn); if (u) router.replace(u.role === 'ADMIN' ? '/admin' : u.role === 'SELLER' ? '/seller' : '/'); };
-  const asAdmin = () => go(() => login(ADMIN.email, ADMIN.password));
 
   /** Signs in, and switches to the second step when the account asks for a code. */
   const signIn = () =>
@@ -45,20 +29,14 @@ export default function Login() {
         throw e;
       }
     });
-  const asSeller = () => go(() => login(SELLER.email, SELLER.password));
 
   return (
     <AuthPage
       title="Sign in"
-      subtitle="Staff and sellers sign in here. The two buttons below open demo accounts for a look around."
+      subtitle="Staff and sellers sign in here."
       footer={<>New seller? <Link href="/become-a-seller" className="text-brand hover:underline">See the packages</Link> to sign up.</>}
     >
-      <div className="space-y-3">
-        <button className="btn-primary w-full" disabled={busy} onClick={asAdmin}>{busy ? 'Opening…' : 'Open the back office (Administrator)'}</button>
-        <button className="btn-secondary w-full" disabled={busy} onClick={asSeller}>{busy ? 'Opening…' : 'Open the seller portal (Demo Seller)'}</button>
-      </div>
-      <form className="mt-6 space-y-3 border-t border-slate-200 pt-5" onSubmit={(e) => { e.preventDefault(); signIn(); }}>
-        <div className="text-sm font-medium text-slate-700">Staff sign in</div>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); signIn(); }}>
         <input className="input" type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input className="input" type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {needsCode && (
