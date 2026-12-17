@@ -35,7 +35,7 @@ export default function Products() {
       </div>
       <Card className="!p-0">
         {loading || !data ? <Spinner /> : data.items.length === 0 ? <Empty>No products yet. <Link className="text-brand" href="/seller/products/new">Add your first product</Link></Empty> : (
-          <Table sort={sort} onSort={(f) => { toggle(f); setPage(1); }} head={[{ label: 'Code' }, { label: 'Product', sort: 'name' }, { label: 'Category', sort: 'category' }, { label: 'Variations', sort: 'variations' }, { label: 'Status', sort: 'status' }, { label: 'Created', sort: 'created' }]}>
+          <Table sort={sort} onSort={(f) => { toggle(f); setPage(1); }} head={['Code', { label: 'Product', sort: 'name' }, { label: 'Category', sort: 'category' }, { label: 'Variations', sort: 'variations' }, { label: 'Status', sort: 'status' }, { label: 'Created', sort: 'created' }]}>
               {data.items.map((p: any) => (
                 <tr key={p.id}>
                   <td className="px-4 py-3 font-mono text-xs text-slate-600">{p.code}</td>
