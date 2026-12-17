@@ -10,6 +10,7 @@ export default function NewProduct() {
   const { busy, run } = useAction();
   const { data: tree } = useLoad(() => api('/api/categories'));
   const [name, setName] = useState('');
+  const [code, setCode] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [description, setDescription] = useState('');
   if (!tree) return <Spinner />;
@@ -17,7 +18,7 @@ export default function NewProduct() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const p = await run(() => api('/api/products', { body: { name, categoryId, description: description || undefined } }));
+    const p = await run(() => api('/api/products', { body: { name, code: code.trim() || undefined, categoryId, description: description || undefined } }));
     if (p) router.push(`/seller/products/${p.id}`);
   };
   return (
@@ -26,6 +27,9 @@ export default function NewProduct() {
       <Card className="max-w-2xl">
         <form onSubmit={submit} className="space-y-4">
           <Field label="Product name"><input className="input" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
+          <Field label="Product code (optional)" hint="Leave empty and the next one is chosen for you (P0001, P0002...). Pictures are matched to products by this code.">
+            <input className="input font-mono uppercase" maxLength={30} value={code} onChange={(e) => setCode(e.target.value)} placeholder="P0001" />
+          </Field>
           <Field label="Category">
             <select className="input" required value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
               <option value="">Select a category…</option>

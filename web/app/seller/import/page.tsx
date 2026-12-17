@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { api, download } from '@/lib/api';
 import { currentCurrency } from '@/lib/format';
@@ -116,6 +117,9 @@ export default function ImportPage() {
         <p className="mb-3 text-sm text-slate-600">
           Choose all the pictures for this batch at once, or a whole folder. In the template&apos;s <code>images</code> column write the file names of each product&apos;s pictures, separated by
           <code> |</code>, for example <code>tshirt-front.jpg|tshirt-back.jpg</code>. The first one is the cover. Capital letters do not matter. Do this step before step 3.
+        </p>
+        <p className="mb-3 text-sm text-slate-600">
+          Easier: after the import, use <Link className="text-brand underline" href="/seller/pictures">Bulk pictures</Link>. Name each picture <code>imageName_productCode_position.jpg</code> and it is attached to the product with that code. The <code>product_key</code> you write in the file becomes the product&apos;s code.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <input ref={pictures} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={(e) => uploadPictures(e.target.files)} />

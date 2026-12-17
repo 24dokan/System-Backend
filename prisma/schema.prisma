@@ -301,6 +301,9 @@ model Product {
   id          String        @id @default(uuid())
   sellerId    String
   categoryId  String
+  /// What the seller calls this product ("P0001", "TSHIRT-1"). Unique among one seller's products, capitals only.
+  /// Bulk pictures are matched to products by it: imageName_productCode_position.jpg
+  code        String
   name        String
   description String?
   currency    String        @default("MYR") // currency the prices are entered in
@@ -323,6 +326,7 @@ model Product {
   revisions ProductRevision[]
   events    ApprovalEvent[]
 
+  @@unique([sellerId, code])
   @@index([sellerId, status])
 }
 

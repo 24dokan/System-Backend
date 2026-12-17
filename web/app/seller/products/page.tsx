@@ -18,7 +18,10 @@ export default function Products() {
 
   return (
     <>
-      <PageHeader title="My products" actions={<Link className="btn-primary" href="/seller/products/new">Add product</Link>} />
+      <PageHeader title="My products" actions={<>
+        <Link className="btn-secondary" href="/seller/pictures">Bulk pictures</Link>
+        <Link className="btn-primary" href="/seller/products/new">Add product</Link>
+      </>} />
       {plan.data && !plan.data.package && (
         <div className="mb-4 rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <b>No package yet.</b> You can write drafts, but a product can only be sent for review once a package is paid for and switched on.
@@ -32,9 +35,10 @@ export default function Products() {
       </div>
       <Card className="!p-0">
         {loading || !data ? <Spinner /> : data.items.length === 0 ? <Empty>No products yet. <Link className="text-brand" href="/seller/products/new">Add your first product</Link></Empty> : (
-          <Table sort={sort} onSort={(f) => { toggle(f); setPage(1); }} head={[{ label: 'Product', sort: 'name' }, { label: 'Category', sort: 'category' }, { label: 'Variations', sort: 'variations' }, { label: 'Status', sort: 'status' }, { label: 'Created', sort: 'created' }]}>
+          <Table sort={sort} onSort={(f) => { toggle(f); setPage(1); }} head={[{ label: 'Code' }, { label: 'Product', sort: 'name' }, { label: 'Category', sort: 'category' }, { label: 'Variations', sort: 'variations' }, { label: 'Status', sort: 'status' }, { label: 'Created', sort: 'created' }]}>
               {data.items.map((p: any) => (
                 <tr key={p.id}>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-600">{p.code}</td>
                   <td className="px-4 py-3"><Link className="font-medium text-brand hover:underline" href={`/seller/products/${p.id}`}>{p.name}</Link></td>
                   <td className="px-4 py-3">{p.category?.name}</td><td className="px-4 py-3">{p._count.skus}</td><td className="px-4 py-3"><StatusBadge status={p.status} /></td><td className="px-4 py-3 text-slate-500">{date(p.createdAt)}</td>
                 </tr>

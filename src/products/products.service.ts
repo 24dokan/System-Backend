@@ -8,6 +8,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   AddSkuDto, CreateProductDto, GenerateSkusDto, ListProductsQuery, SetOptionsDto, SetProductFeaturesDto, SetProductMediaDto, UpdateProductDto, UpdateSkuDto,
 } from './dto/products.dto';
+import { codeTaken, codeTakenError, freeCode } from './product-code';
+import { CODE_RULE, isValidCode, normalizeCode } from './product-code.rules';
 import { MAX_COMBINATIONS, cartesian, comboKey } from './sku-combinations';
 
 const FULL = {
@@ -74,10 +76,31 @@ export class ProductsService {
   async create(user: AuthUser, dto: CreateProductDto) {
     await this.assertSellerApproved(user.sellerId!);
     await this.assertCategory(dto.categoryId);
-    return this.prisma.product.create({
-      data: { ...dto, sellerId: user.sellerId! },
-      include: FULL,
-    });
+    const { code: wanted, ...rest } = dto;
+    if (wanted?.trim()) {
+      const code = this.checkedCode(wanted);
+      if (await codeTaken(this.prisma, user.sellerId!, code)) throw codeTakenError(code);
+      try {
+        return await this.prisma.product.create({ data: { ...rest, code, sellerId: user.sellerId! }, include: FULL });
+      } catch (e) {
+        if ((e as { code?: string }).code === 'P2002') throw codeTakenError(code); // someone else took it a moment ago
+        throw e;
+      }
+    }
+    // No code given: take the next free one. Two products created at the same moment may pick the same, so try again.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.prisma.product.create({ data: { ...rest, code: await freeCode(this.prisma, user.sellerId!), sellerId: user.sellerId! }, include: FULL });
+      } catch (e) {
+        if ((e as { code?: string }).code !== 'P2002' || attempt >= 4) throw e;
+      }
+    }
+  }
+
+  private checkedCode(raw: string): string {
+    const code = normalizeCode(raw);
+    if (!isValidCode(code)) throw new BadRequestException(`"${raw.trim()}" cannot be a product code. ${CODE_RULE}`);
+    return code;
   }
 
   async list(user: AuthUser, q: ListProductsQuery) {
@@ -89,6 +112,7 @@ export class ProductsService {
       ...(q.categoryId ? { categoryId: q.categoryId } : {}),
       ...(search ? { OR: [
         { name: { contains: search, mode: 'insensitive' as const } },
+        { code: { contains: search, mode: 'insensitive' as const } },
         { skus: { some: { code: { contains: search, mode: 'insensitive' as const } } } },
         ...(user.role === 'ADMIN' ? [{ seller: { name: { contains: search, mode: 'insensitive' as const } } }] : []),
       ] } : {}),
@@ -119,9 +143,21 @@ export class ProductsService {
   }
 
   async update(user: AuthUser, id: string, dto: UpdateProductDto) {
-    await this.getEditable(user, id);
+    const current = await this.getEditable(user, id);
     if (dto.categoryId) await this.assertCategory(dto.categoryId);
-    return this.prisma.product.update({ where: { id }, data: dto, include: FULL });
+    const { code: wanted, ...rest } = dto;
+    let code: string | undefined;
+    if (wanted !== undefined) {
+      if (!wanted.trim()) throw new BadRequestException('A product needs a code');
+      code = this.checkedCode(wanted);
+      if (code !== current.code && (await codeTaken(this.prisma, current.sellerId, code, id))) throw codeTakenError(code);
+    }
+    try {
+      return await this.prisma.product.update({ where: { id }, data: { ...rest, ...(code ? { code } : {}) }, include: FULL });
+    } catch (e) {
+      if (code && (e as { code?: string }).code === 'P2002') throw codeTakenError(code);
+      throw e;
+    }
   }
 
   async setFeatures(user: AuthUser, id: string, dto: SetProductFeaturesDto) {

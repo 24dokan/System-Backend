@@ -404,13 +404,14 @@ async function main() {
     }
 
     // products
+    let codeCount = 0;
     for (const p of s.products) {
       const status = p.status ?? 'APPROVED';
       const live = status === 'APPROVED' || status === 'PENDING_REVISION';
       const created = ago(Math.max(1, joined - between(3, 8)));
       const product = await prisma.product.create({
         data: {
-          sellerId: seller.id, categoryId: categories[p.category], name: p.name, description: p.description, status, receivable: live, createdAt: created,
+          sellerId: seller.id, code: `P${String(++codeCount).padStart(4, '0')}`, categoryId: categories[p.category], name: p.name, description: p.description, status, receivable: live, createdAt: created,
           seoSlug: live ? `${slugify(p.name)}-${s.slug}` : null,
           metaTitle: live ? `${p.name} | ${s.name}` : null,
           metaDescription: live ? p.description.slice(0, 150) : null,

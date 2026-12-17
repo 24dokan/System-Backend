@@ -81,14 +81,22 @@ function Details({ p, editable, tree, onSaved }: any) {
   const call = useApi();
   const { busy, run } = useAction();
   const [name, setName] = useState(p.name);
+  const [code, setCode] = useState(p.code ?? '');
   const [description, setDescription] = useState(p.description ?? '');
   const [categoryId, setCategoryId] = useState(p.categoryId);
   const cats = tree ? flattenCategories(tree) : [];
-  const save = async () => { if (await run(() => call(`/api/products/${p.id}`, { method: 'PATCH', body: { name, description, categoryId } }), 'Saved')) onSaved(); };
+  const save = async () => {
+    const body: any = { name, description, categoryId };
+    if (code.trim().toUpperCase() !== p.code) body.code = code;
+    if (await run(() => call(`/api/products/${p.id}`, { method: 'PATCH', body }), 'Saved')) onSaved();
+  };
   return (
     <Card title="Details">
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Name"><input className="input" disabled={!editable} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Product code" hint="Used to match pictures: name a picture  imageName_CODE_1.jpg  and it joins this product. Letters, digits and hyphens only.">
+          <input className="input font-mono uppercase" disabled={!editable} maxLength={30} value={code} onChange={(e) => setCode(e.target.value)} />
+        </Field>
         <Field label="Category">
           <select className="input" disabled={!editable} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             {cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

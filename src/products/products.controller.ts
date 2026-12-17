@@ -2,13 +2,22 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Roles, AdminPermission } from '../common/roles.decorator';
 import {
-  AddSkuDto, CreateProductDto, GenerateSkusDto, ListProductsQuery, SetOptionsDto, SetProductFeaturesDto, SetProductMediaDto, UpdateProductDto, UpdateSkuDto,
+  AddSkuDto, AssignPicturesDto, CheckPicturesDto, CreateProductDto, GenerateSkusDto, ListProductsQuery, SetOptionsDto, SetProductFeaturesDto, SetProductMediaDto, UpdateProductDto, UpdateSkuDto,
 } from './dto/products.dto';
+import { ProductPicturesService } from './product-pictures.service';
 import { ProductsService } from './products.service';
 
 @Controller('products')
 export class ProductsController {
-  constructor(private products: ProductsService) {}
+  constructor(private products: ProductsService, private pictures: ProductPicturesService) {}
+
+  /** Which product each picture file name points at. Nothing is saved. */
+  @Roles('SELLER') @Post('pictures/check')
+  checkPictures(@CurrentUser() u: AuthUser, @Body() dto: CheckPicturesDto) { return this.pictures.check(u, dto.filenames); }
+
+  /** Attaches uploaded pictures to products by the product code in their file names. */
+  @Roles('SELLER') @Post('pictures/assign')
+  assignPictures(@CurrentUser() u: AuthUser, @Body() dto: AssignPicturesDto) { return this.pictures.assign(u, dto.mediaIds); }
 
   @Roles('SELLER') @Post()
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateProductDto) { return this.products.create(u, dto); }

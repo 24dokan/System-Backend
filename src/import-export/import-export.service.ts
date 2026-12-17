@@ -6,6 +6,8 @@ import { BASE_CURRENCY, convertMinor } from '../currency/currency.rules';
 import { OptionsService } from '../options/options.service';
 import { LimitsService } from '../packages/limits.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { codeTaken, freeCode } from '../products/product-code';
+import { isValidCode, normalizeCode } from '../products/product-code.rules';
 import { missingFields } from '../sellers/profile.rules';
 import { decodeCsv, detectDelimiter, toCsv } from './csv.util';
 import {
@@ -89,12 +91,12 @@ export class ImportExportService {
       valid.push({ ...p, skus: converted });
     }
 
-    const created: { key: string; productId: string; skuCount: number; draft: boolean; pictureCount: number }[] = [];
+    const created: { key: string; code: string; productId: string; skuCount: number; draft: boolean; pictureCount: number }[] = [];
     for (const p of valid) {
       try {
         const reason = await this.createPending(sellerId, user.id, p, p.images.map((n) => pictures.get(n.toLowerCase())!));
         if (typeof reason === 'string') rejected.push({ key: p.key, rows: p.rows, errors: [reason] });
-        else created.push({ key: p.key, productId: reason.id, skuCount: p.skus.length, draft: reason.draft, pictureCount: p.images.length });
+        else created.push({ key: p.key, code: reason.code, productId: reason.id, skuCount: p.skus.length, draft: reason.draft, pictureCount: p.images.length });
       } catch (e) {
         if (e instanceof ForbiddenException) rejected.push({ key: p.key, rows: p.rows, errors: [e.message] });
         else {
@@ -132,11 +134,22 @@ export class ImportExportService {
   }
 
   /** Creates one imported product as PENDING. Returns the product, or a string explaining why it was refused. */
-  private async createPending(sellerId: string, actorId: string, p: ParsedProduct, mediaIds: string[]): Promise<{ id: string; draft: boolean } | string> {
+  private async createPending(sellerId: string, actorId: string, p: ParsedProduct, mediaIds: string[]): Promise<{ id: string; draft: boolean; code: string } | string> {
     // Explicit codes must be free. Missing ones are generated and made unique.
     const explicit = p.skus.map((s) => s.code).filter((c): c is string => !!c);
     const taken = new Set((await this.prisma.sku.findMany({ where: { code: { in: explicit } }, select: { code: true } })).map((s) => s.code));
     if (taken.size) return `sku_code already in use: ${[...taken].join(', ')}`;
+
+    // The product_key becomes the product's code when it can be one (letters, digits, hyphens) and is free.
+    // Otherwise the product gets the next automatic code, and the pictures are matched by that.
+    let productCode: string;
+    const keyAsCode = normalizeCode(p.key);
+    if (isValidCode(keyAsCode)) {
+      if (await codeTaken(this.prisma, sellerId, keyAsCode)) return `You already have a product with the code ${keyAsCode}. Use a different product_key, or change that product's code first.`;
+      productCode = keyAsCode;
+    } else {
+      productCode = await freeCode(this.prisma, sellerId);
+    }
 
     const used = new Set(explicit);
     const wanted = p.skus.map((s) => s.code ?? suggestCode(p.key, s.values));
@@ -166,7 +179,7 @@ export class ImportExportService {
     return this.prisma.$transaction(async (tx) => {
       const product = await tx.product.create({
         data: {
-          sellerId, categoryId: p.categoryId, name: p.name, description: p.description, status: draft ? 'DRAFT' : 'PENDING',
+          sellerId, code: productCode, categoryId: p.categoryId, name: p.name, description: p.description, status: draft ? 'DRAFT' : 'PENDING',
           media: { create: mediaIds.map((mediaId, position) => ({ mediaId, position })) },
           options: {
             create: options.map((o, position) => ({
@@ -187,7 +200,7 @@ export class ImportExportService {
         });
       }
       if (!draft) await tx.approvalEvent.create({ data: { productId: product.id, action: 'SUBMIT', actorId, reason: 'CSV import' } });
-      return { id: product.id, draft };
+      return { id: product.id, draft, code: productCode };
     });
   }
 
@@ -224,7 +237,7 @@ export class ImportExportService {
           return [i === 0 ? opt.name : '', own ? valueOf.get(own) : ''];
         }).flat();
         rows.push([
-          p.id, i === 0 ? p.name : '', i === 0 ? p.description ?? '' : '', i === 0 ? path(p.categoryId) : '',
+          p.code, i === 0 ? p.name : '', i === 0 ? p.description ?? '' : '', i === 0 ? path(p.categoryId) : '',
           ...optionCells, s.code, (convertMinor(s.priceMinor, BASE_CURRENCY, currency, rates) / 100).toFixed(2), currency,
           i === 0 ? p.media.map((m) => m.media.filename).filter(Boolean).join('|') : '',
         ]);

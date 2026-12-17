@@ -5,12 +5,15 @@ import {
 import { ProductStatus } from '@prisma/client';
 
 export class CreateProductDto {
+  /** Leave out to get the next free one (P0001, P0002, ...). */
+  @IsOptional() @IsString() @MaxLength(40) code?: string;
   @IsString() @MinLength(2) @MaxLength(200) name: string;
   @IsOptional() @IsString() @MaxLength(10000) description?: string;
   @IsUUID() categoryId: string;
 }
 
 export class UpdateProductDto {
+  @IsOptional() @IsString() @MaxLength(40) code?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(200) name?: string;
   @IsOptional() @IsString() @MaxLength(10000) description?: string;
   @IsOptional() @IsUUID() categoryId?: string;
@@ -68,4 +71,14 @@ export class ListProductsQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
   @IsOptional() @Matches(/^[A-Za-z][A-Za-z0-9]{0,30}:(asc|desc)$/) sort?: string;
+}
+
+/** Names of pictures the seller is about to upload, so the page can say which ones will find a product. */
+export class CheckPicturesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsString({ each: true }) @MaxLength(260, { each: true }) filenames: string[];
+}
+
+/** Pictures that were uploaded and confirmed; they are attached to products by the code in their file name. */
+export class AssignPicturesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsUUID(undefined, { each: true }) mediaIds: string[];
 }
