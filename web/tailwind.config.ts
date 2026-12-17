@@ -1,16 +1,18 @@
 import type { Config } from 'tailwindcss';
 
-// Change the brand colour in app/globals.css (--brand). The greys are warm and a little darker than Tailwind's own, so small text stays easy to read.
+// Change the brand colours in app/globals.css (--brand, --leaf). The greys lean towards the navy of the logo and are a little
+// darker than Tailwind's own, so small text stays easy to read (slate-400 and up pass contrast on white).
 const config: Config = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         slate: {
-          50: '#fbf7f5', 100: '#f5ede9', 200: '#e8dcd6', 300: '#d3c2ba', 400: '#85726b', 500: '#65544e',
-          600: '#50423d', 700: '#3d312d', 800: '#2b2220', 900: '#1c1513', 950: '#120d0c',
+          50: '#f6f7fb', 100: '#eceef6', 200: '#dde0ed', 300: '#c3c8dc', 400: '#6b7290', 500: '#586080',
+          600: '#444b69', 700: '#333954', 800: '#232842', 900: '#151a36', 950: '#0d1228',
         },
         brand: { DEFAULT: 'rgb(var(--brand) / <alpha-value>)', dark: 'rgb(var(--brand-dark) / <alpha-value>)', soft: 'rgb(var(--brand-soft) / <alpha-value>)' },
+        leaf: { DEFAULT: 'rgb(var(--leaf) / <alpha-value>)', dark: 'rgb(var(--leaf-dark) / <alpha-value>)', soft: 'rgb(var(--leaf-soft) / <alpha-value>)' },
       },
     },
   },

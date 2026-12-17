@@ -125,9 +125,9 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
 
   return (
     <header ref={bar} className="sticky top-0 z-40 shadow print:hidden">
-      <div className="bg-brand text-white"><div className="flex h-12 w-full items-center justify-between px-4 md:px-8">
+      <div className="bg-slate-900 text-white"><div className="flex h-12 w-full items-center justify-between px-4 md:px-8">
         <Link href={home} className="flex items-center gap-2 font-semibold text-white">
-          <span className="grid h-7 w-7 place-items-center rounded bg-white text-sm text-brand">24</span> Dokan
+          <span className="grid h-7 w-7 place-items-center rounded bg-brand text-sm text-white">24</span> Dokan
           <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
         </Link>
         <div className="flex items-center gap-3 text-sm">
