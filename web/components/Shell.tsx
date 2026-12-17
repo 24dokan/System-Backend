@@ -6,6 +6,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { Acting, getActing, setActing } from '@/lib/acting';
 import { useAuth } from '@/lib/auth';
+import { withBase } from '@/lib/base';
 import { Spinner } from './ui';
 
 type Item = { href: string; label: string; perm?: string };
@@ -126,8 +127,8 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
   return (
     <header ref={bar} className="sticky top-0 z-40 shadow print:hidden">
       <div className="bg-slate-900 text-white"><div className="flex h-12 w-full items-center justify-between px-4 md:px-8">
-        <Link href={home} className="flex items-center gap-2 font-semibold text-white">
-          <span className="grid h-7 w-7 place-items-center rounded bg-brand text-sm text-white">24</span> Dokan
+        <Link href={home} className="flex items-center gap-3 font-semibold text-white" aria-label="24Dokan">
+          <img src={withBase('/logo-light.png')} alt="24Dokan" width={112} height={24} className="h-6 w-auto" />
           <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
         </Link>
         <div className="flex items-center gap-3 text-sm">

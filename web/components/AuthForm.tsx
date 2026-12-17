@@ -1,12 +1,13 @@
 'use client';
 import { ReactNode } from 'react';
+import { withBase } from '@/lib/base';
 
 export function AuthPage({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
   return (
     <div className="grid min-h-screen place-items-center p-4">
       <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-2 text-2xl font-semibold">
-          <span className="grid h-9 w-9 place-items-center rounded bg-slate-900 text-base text-white">24</span> Dokan
+        <div className="mb-6 flex items-center justify-center">
+          <img src={withBase('/logo.png')} alt="24Dokan" width={216} height={46} className="h-11 w-auto" />
         </div>
         <div className="card p-6">
           <h1 className="text-xl font-semibold">{title}</h1>

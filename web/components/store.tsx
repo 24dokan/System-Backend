@@ -164,7 +164,7 @@ export function StoreFooter() {
   return (
     <footer className="mt-12 border-t border-slate-200 bg-white">
       <div className="w-full grid gap-6 px-4 md:px-8 py-8 text-sm text-slate-600 sm:grid-cols-3">
-        <div><div className="mb-2 text-base font-bold text-slate-900">24D<span className="text-brand">o</span>kan</div>Shop from many local sellers in one basket. Pay by cash on delivery or bank transfer.</div>
+        <div><div className="mb-2"><img src={withBase('/logo.png')} alt="24Dokan" width={140} height={30} className="h-7 w-auto" /></div>Shop from many local sellers in one basket. Pay by cash on delivery or bank transfer.</div>
         <div><div className="mb-2 font-semibold text-slate-800">Shopping</div>
           <ul className="space-y-1"><li><Link href="/shop">All products</Link></li><li><Link href="/account/orders">My orders</Link></li><li><Link href="/cart">Basket</Link></li><li><Link href="/campaigns">Campaigns</Link></li><li><Link href="/stores">Stores</Link></li></ul></div>
         <div><div className="mb-2 font-semibold text-slate-800">Sell with us</div>
