@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { storeApi, useCart, useCustomer } from '@/lib/store';
 import { money } from '@/lib/format';
+import { withBase } from '@/lib/base';
 
 // ---------- pictures ----------
 // Picture links are signed and expire, so keep them for a few minutes and share them between cards.
@@ -135,7 +136,7 @@ export function StoreHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
       <div className="w-full flex flex-wrap items-center gap-x-4 gap-y-2 px-4 md:px-8 py-3">
-        <Link href="/" className="text-xl font-bold text-slate-900">24D<span className="text-brand">o</span>kan</Link>
+        <Link href="/" aria-label="24Dokan home" className="shrink-0"><img src={withBase('/logo.png')} alt="24Dokan" width={168} height={36} className="h-9 w-auto" /></Link>
         <div className="order-3 flex w-full md:order-none md:w-auto md:flex-1"><SearchBox /></div>
         <nav className="ml-auto flex items-center gap-4 text-sm">
           <Link href="/become-a-seller" className="hidden text-slate-700 hover:text-brand lg:inline">Sell on 24Dokan</Link>
