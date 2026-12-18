@@ -74,3 +74,48 @@ export function ProductPicker({ value, onPick }: { value: any | null; onPick: (p
       render={(p) => <span className="flex items-center gap-3"><Thumb mediaId={p.media?.[0]?.mediaId} size={40} /><span>{p.name}<span className="block text-xs text-slate-400">{p.category?.name}</span></span></span>} />
   );
 }
+
+/**
+ * Tick many variations at once. Lists the seller's variations (filter by code or name), skips the ones already
+ * in the shipment, and hands the ticked ones back together.
+ */
+export function SkuMultiPicker({ sellerId, taken, onAdd }: { sellerId: string; taken: string[]; onAdd: (skus: any[]) => void }) {
+  const [q, setQ] = useState('');
+  const dq = useDebounced(q, 250);
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [err, setErr] = useState('');
+  const [ticked, setTicked] = useState<Record<string, any>>({});
+  useEffect(() => {
+    let live = true;
+    setRows(null); setErr('');
+    api(`/api/skus/search${qs({ q: dq, sellerId, limit: 200 })}`).then((r: any[]) => live && setRows(r)).catch((e) => live && setErr(e?.message || 'Search failed'));
+    return () => { live = false; };
+  }, [dq, sellerId]);
+  const shown = (rows ?? []).filter((r) => !taken.includes(r.id));
+  const picked = Object.values(ticked);
+  const toggle = (r: any) => setTicked((t) => { const n = { ...t }; if (n[r.id]) delete n[r.id]; else n[r.id] = r; return n; });
+  const allShown = shown.length > 0 && shown.every((r) => ticked[r.id]);
+  const toggleAll = () => setTicked((t) => { const n = { ...t }; shown.forEach((r) => { if (allShown) delete n[r.id]; else n[r.id] = r; }); return n; });
+  return (
+    <div className="rounded-md border border-slate-200 p-3">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <input className="input max-w-xs" placeholder="Search by SKU or product name" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" className="btn-secondary btn-sm" disabled={!shown.length} onClick={toggleAll}>{allShown ? 'Untick all shown' : `Tick all shown (${shown.length})`}</button>
+        <button type="button" className="btn-primary btn-sm" disabled={!picked.length} onClick={() => { onAdd(picked); setTicked({}); }}>Add {picked.length || ''} selected</button>
+      </div>
+      <div className="max-h-72 overflow-auto rounded-md border border-slate-100">
+        {err ? <div className="p-3 text-sm text-red-600">Search failed: {err}</div>
+          : rows === null ? <div className="p-3 text-sm text-slate-400">Loading…</div>
+          : !shown.length ? <div className="p-3 text-sm text-slate-500">{rows.length ? 'Everything found is already in this shipment.' : 'Nothing found. Only approved products with active variations can be chosen.'}</div>
+          : shown.map((r) => (
+            <label key={r.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-0 hover:bg-slate-50">
+              <input type="checkbox" checked={!!ticked[r.id]} onChange={() => toggle(r)} />
+              <Thumb mediaId={r.coverMediaId} size={32} />
+              <span className="flex-1"><span className="font-mono">{r.code}</span> · {r.product}{r.variation ? `, ${r.variation}` : ''}</span>
+              <span className="text-xs text-slate-400">{r.available} available</span>
+            </label>
+          ))}
+      </div>
+    </div>
+  );
+}

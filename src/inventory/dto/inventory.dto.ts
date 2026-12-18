@@ -43,6 +43,8 @@ export class SkuSearchQuery {
   @IsOptional() @IsUUID() sellerId?: string;
   @IsOptional() @IsUUID() warehouseId?: string;
   @IsOptional() @IsString() @MaxLength(100) q?: string;
+  /** How many to return. Default 20; the shipment form asks for more so many can be ticked at once. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
 }
 
 export enum AdjustReasonDto { COUNT = 'COUNT', LOST = 'LOST', DAMAGED = 'DAMAGED', EXPIRED = 'EXPIRED', OTHER = 'OTHER' }

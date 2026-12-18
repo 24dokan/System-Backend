@@ -32,7 +32,7 @@ export function Pic({ id, className = '', alt = '', fit = false }: { id?: string
   useEffect(() => { setUrl(null); setFailed(false); if (id) pictureUrl(id).then(setUrl).catch(() => setFailed(true)); }, [id]);
   if (!id || failed) return <div className={`grid place-items-center bg-slate-100 text-xs text-slate-400 ${className}`}>No photo</div>;
   if (!url) return <div className={`animate-pulse bg-slate-100 ${className}`} />;
-  if (fit) return <div className={`grid place-items-center ${className}`}><img src={url} alt={alt} className="h-auto max-h-full w-auto max-w-full object-contain" /></div>;
+  if (fit) return <div className={`grid place-items-center ${className}`}><img src={url} alt={alt} className="max-h-full max-w-full object-contain" /></div>;
   return <img src={url} alt={alt} className={`object-cover ${className}`} loading="lazy" />;
 }
 
@@ -50,8 +50,8 @@ export function ProductCard({ p }: { p: any }) {
   const off = p.compareAtMinor ? Math.round((1 - p.priceMinor / p.compareAtMinor) * 100) : 0;
   return (
     <Link href={`/p/${p.slug || p.id}`} className="group block overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:shadow-md">
-      <div className="relative aspect-square overflow-hidden bg-slate-100">
-        <Pic id={p.mediaId} alt={p.name} className="h-full w-full transition group-hover:scale-105" />
+      <div className="relative aspect-square overflow-hidden bg-white">
+        <Pic id={p.mediaId} alt={p.name} fit className="h-full w-full bg-white p-2 transition group-hover:scale-105" />
         {off > 0 && <span className="absolute left-2 top-2 rounded bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">-{off}%</span>}
         {!p.inStock && <span className="absolute inset-x-0 bottom-0 bg-slate-900/70 py-1 text-center text-xs text-white">Sold out</span>}
       </div>

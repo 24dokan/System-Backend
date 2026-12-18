@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Badge, Card, Field, Modal, PageHeader, useAction, useLoad } from '@/components/ui';
 import { Pager, Paged, Table, qs } from '@/components/inventory';
-import { SkuPicker } from '@/components/pickers';
+import { SkuMultiPicker } from '@/components/pickers';
 import { useAuth } from '@/lib/auth';
 
 const tone: Record<string, string> = { EXPECTED: 'amber', RECEIVED: 'green', CANCELLED: 'gray' };
@@ -56,10 +56,11 @@ function Create({ onClose, onDone }: { onClose: () => void; onDone: () => void }
   const [warehouseId, setWarehouseId] = useState('');
   const [expectedDate, setDate] = useState('');
   const [note, setNote] = useState('');
-  const [lines, setLines] = useState<{ sku: any | null; qty: string }[]>([{ sku: null, qty: '' }]);
+  const [lines, setLines] = useState<{ sku: any; qty: string }[]>([]);
+  const [allQty, setAllQty] = useState('');
   const sellerList: any[] = Array.isArray(sellers.data) ? sellers.data : sellers.data?.rows ?? sellers.data?.items ?? [];
   const setLine = (i: number, p: any) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
-  const ok = sellerId && warehouseId && expectedDate && lines.every((l) => l.sku && Number(l.qty) >= 1);
+  const ok = sellerId && warehouseId && expectedDate && lines.length > 0 && lines.every((l) => l.sku && Number(l.qty) >= 1);
   const save = async () => {
     const body = { sellerId, warehouseId, expectedDate, note: note || undefined, lines: lines.map((l) => ({ skuId: l.sku.id, expectedQty: Number(l.qty) })) };
     if (await run(() => api('/api/inbound', { method: 'POST', body }), 'Shipment created')) onDone();
@@ -68,18 +69,33 @@ function Create({ onClose, onDone }: { onClose: () => void; onDone: () => void }
     <Modal title="New inbound shipment" onClose={onClose} wide>
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-3">
-          <Field label="Seller"><select className="input" value={sellerId} onChange={(e) => { setSellerId(e.target.value); setLines([{ sku: null, qty: '' }]); }}><option value="">Choose</option>{sellerList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <Field label="Seller"><select className="input" value={sellerId} onChange={(e) => { setSellerId(e.target.value); setLines([]); }}><option value="">Choose</option>{sellerList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
           <Field label="Warehouse"><select className="input" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}><option value="">Choose</option>{warehouses.data?.filter((w) => w.isActive).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
           <Field label="Expected on"><input type="date" className="input" value={expectedDate} onChange={(e) => setDate(e.target.value)} /></Field>
         </div>
-        {sellerId && lines.map((l, i) => (
-          <div key={i} className="flex items-start gap-2">
-            <div className="flex-1"><SkuPicker sellerId={sellerId} value={l.sku} onPick={(s) => setLine(i, { sku: s })} /></div>
-            <input className="input w-24" placeholder="Qty" inputMode="numeric" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
-            {lines.length > 1 && <button className="btn-secondary btn-sm mt-1.5" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Remove</button>}
+        {sellerId && (
+          <div className="space-y-3">
+            <div className="text-sm font-medium text-slate-700">Add variations (tick as many as you like)</div>
+            <SkuMultiPicker sellerId={sellerId} taken={lines.map((l) => l.sku.id)} onAdd={(skus) => setLines((ls) => [...ls, ...skus.map((sku) => ({ sku, qty: allQty }))])} />
+            {lines.length > 0 && (
+              <>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-slate-600">{lines.length} in this shipment. Same quantity for all:</span>
+                  <input className="input w-24" placeholder="Qty" inputMode="numeric" value={allQty} onChange={(e) => setAllQty(e.target.value)} />
+                  <button type="button" className="btn-secondary btn-sm" disabled={!Number(allQty)} onClick={() => setLines((ls) => ls.map((l) => ({ ...l, qty: allQty })))}>Apply to all</button>
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => setLines([])}>Clear list</button>
+                </div>
+                {lines.map((l, i) => (
+                  <div key={l.sku.id} className="flex items-center gap-2 text-sm">
+                    <span className="flex-1"><span className="font-mono">{l.sku.code}</span> · {l.sku.product}{l.sku.variation ? `, ${l.sku.variation}` : ''}</span>
+                    <input className="input w-24" placeholder="Qty" inputMode="numeric" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
+                    <button className="btn-secondary btn-sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Remove</button>
+                  </div>
+                ))}
+              </>
+            )}
           </div>
-        ))}
-        {sellerId && <button className="btn-secondary btn-sm" onClick={() => setLines((ls) => [...ls, { sku: null, qty: '' }])}>Add another variation</button>}
+        )}
         <Field label="Note"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         <div className="flex gap-2"><button className="btn-primary" disabled={busy || !ok} onClick={save}>Create shipment</button><button className="btn-secondary" onClick={onClose}>Cancel</button></div>
       </div>

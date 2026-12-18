@@ -24,7 +24,7 @@ export default function CartPage() {
             <ul className="divide-y divide-slate-100">
               {g.items.map((i: any) => (
                 <li key={i.skuId} className="flex gap-3 p-4">
-                  <Link href={`/p/${i.slug || i.productId}`}><Pic id={i.mediaId} className="h-20 w-20 shrink-0 rounded" /></Link>
+                  <Link href={`/p/${i.slug || i.productId}`}><Pic id={i.mediaId} fit className="h-20 w-20 shrink-0 rounded border border-slate-100 bg-white" /></Link>
                   <div className="min-w-0 flex-1">
                     <Link href={`/p/${i.slug || i.productId}`} className="line-clamp-2 text-sm text-slate-800">{i.productName}</Link>
                     {i.variation && <div className="text-xs text-slate-500">{i.variation}</div>}

@@ -85,7 +85,7 @@ export class InventoryService {
         isActive: true, product: { status: { in: ['APPROVED', 'PENDING_REVISION'] }, ...(q.sellerId ? { sellerId: q.sellerId } : {}) },
         ...(q.q ? { OR: [{ code: { contains: q.q, mode: 'insensitive' } }, { product: { name: { contains: q.q, mode: 'insensitive' } } }] } : {}),
       },
-      take: 20, orderBy: { code: 'asc' },
+      take: q.limit ?? 20, orderBy: { code: 'asc' },
       include: { product: { select: { name: true, sellerId: true, media: { select: { mediaId: true }, orderBy: { position: 'asc' }, take: 1 } } }, values: { include: { optionValue: { include: { option: true } } } }, stockLevels: q.warehouseId ? { where: { warehouseId: q.warehouseId } } : true },
     });
     return skus.map((s) => ({
