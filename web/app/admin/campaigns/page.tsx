@@ -7,6 +7,8 @@ import { Tile } from '@/components/accounting';
 import { dayOf } from '@/components/marketing';
 import { useAuth } from '@/lib/auth';
 import { fromMinor, money, toMinor } from '@/lib/format';
+import Thumb from '@/components/Thumb';
+import { qs, useDebounced } from '@/components/inventory';
 
 const CHANNEL: Record<string, string> = { EMAIL: 'Email', BANNER: 'Banner', SOCIAL: 'Social media', PROMOTION: 'Promotion', AFFILIATE: 'Affiliates', OTHER: 'Other' };
 const STATUS: Record<string, [string, string]> = { DRAFT: ['gray', 'Draft'], ACTIVE: ['green', 'Running'], ENDED: ['blue', 'Ended'] };
@@ -18,6 +20,7 @@ export default function Campaigns() {
   const list = useLoad<any>(() => api(`/api/campaigns${status ? `?status=${status}` : ''}`), [status]);
   const { busy, run } = useAction();
   const [edit, setEdit] = useState<any>(null);
+  const [picking, setPicking] = useState<any>(null);
   const d = list.data;
   const del = async (c: any) => { if (confirm(`Delete "${c.name}"?`) && (await run(() => api(`/api/campaigns/${c.id}`, { method: 'DELETE' }), 'Campaign deleted'))) list.reload(); };
   return (
@@ -35,11 +38,12 @@ export default function Campaigns() {
               <td className="px-4 py-3">{c.startsAt || c.endsAt ? `${dayOf(c.startsAt) || '?'} to ${dayOf(c.endsAt) || 'open'}` : '-'}</td>
               <td className="px-4 py-3"><Badge tone={STATUS[c.status][0]}>{STATUS[c.status][1]}</Badge></td>
               <td className="px-4 py-3">{c.usedPercent === null ? <span className="text-slate-400">No budget</span> : <span className={c.usedPercent > 100 ? 'font-medium text-red-700' : ''}>{money(c.spentMinor)} of {money(c.budgetMinor)} ({c.usedPercent}%)</span>}</td>
-              <td className="px-4 py-3 text-right whitespace-nowrap">{manage && <><button className="btn-secondary btn-sm mr-2" onClick={() => setEdit(c)}>Edit</button><button className="btn-secondary btn-sm" disabled={busy} onClick={() => del(c)}>Delete</button></>}</td>
+              <td className="px-4 py-3 text-right whitespace-nowrap"><button className="btn-secondary btn-sm mr-2" onClick={() => setPicking(c)}>Products</button>{manage && <><button className="btn-secondary btn-sm mr-2" onClick={() => setEdit(c)}>Edit</button><button className="btn-secondary btn-sm" disabled={busy} onClick={() => del(c)}>Delete</button></>}</td>
             </tr>
           ))}
         </Table>
       </Card>
+      {picking && <CampaignProducts c={picking} manage={manage} onClose={() => setPicking(null)} />}
       {edit && <CampaignForm c={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); list.reload(); }} />}
     </>
   );
@@ -73,6 +77,65 @@ function CampaignForm({ c, onClose, onDone }: { c: any; onClose: () => void; onD
         {bad && <p className="text-sm text-red-600 md:col-span-2">Check the dates and money amounts.</p>}
       </div>
       <div className="mt-5 flex justify-end gap-2"><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={busy || f.name.trim().length < 2 || !!bad} onClick={go}>Save campaign</button></div>
+    </Modal>
+  );
+}
+
+/** Choose the products shown on a campaign page. Tick from the left, order on the right. */
+function CampaignProducts({ c, manage, onClose }: { c: any; manage: boolean; onClose: () => void }) {
+  const { busy, run } = useAction();
+  const current = useLoad<any[]>(() => api(`/api/campaigns/${c.id}/products`));
+  const [chosen, setChosen] = useState<any[] | null>(null);
+  const [q, setQ] = useState('');
+  const dq = useDebounced(q, 250);
+  const found = useLoad<any>(() => api(`/api/products${qs({ status: 'APPROVED', search: dq, pageSize: 50 })}`), [dq]);
+  const [ticked, setTicked] = useState<Record<string, any>>({});
+  const list = chosen ?? current.data ?? [];
+  const taken = new Set(list.map((p) => p.id));
+  const shown: any[] = (found.data?.items ?? []).filter((p: any) => !taken.has(p.id));
+  const card = (p: any) => ({ id: p.id, name: p.name, code: p.code, seller: p.seller?.name ?? '', mediaId: p.media?.[0]?.mediaId ?? null });
+  const move = (i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setChosen(n); };
+  const picked = Object.values(ticked);
+  const save = async () => { if (await run(() => api(`/api/campaigns/${c.id}/products`, { method: 'PUT', body: { productIds: list.map((p) => p.id) } }), 'Campaign products saved')) onClose(); };
+  return (
+    <Modal title={`Products in "${c.name}"`} onClose={onClose} wide>
+      <p className="mb-3 text-sm text-slate-500">These are the products shoppers see on the campaign page, in this order. With none chosen, the page shows whatever is on sale.</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {manage && (
+          <div>
+            <div className="mb-2 flex flex-wrap gap-2">
+              <input className="input flex-1" placeholder="Search approved products" value={q} onChange={(e) => setQ(e.target.value)} />
+              <button className="btn-primary btn-sm" disabled={!picked.length} onClick={() => { setChosen([...list, ...picked.map(card)]); setTicked({}); }}>Add {picked.length || ''} selected</button>
+            </div>
+            <div className="max-h-80 overflow-auto rounded-md border border-slate-200">
+              {!found.data ? <div className="p-3 text-sm text-slate-400">Loading…</div> : !shown.length ? <div className="p-3 text-sm text-slate-500">No more approved products found.</div> : shown.map((p: any) => (
+                <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-0 hover:bg-slate-50">
+                  <input type="checkbox" checked={!!ticked[p.id]} onChange={() => setTicked((t) => { const n = { ...t }; if (n[p.id]) delete n[p.id]; else n[p.id] = p; return n; })} />
+                  <Thumb mediaId={p.media?.[0]?.mediaId} size={32} />
+                  <span className="flex-1">{p.name}<span className="block text-xs text-slate-400">{p.code}</span></span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        <div>
+          <div className="mb-2 text-sm font-medium text-slate-700">On the campaign page ({list.length})</div>
+          <div className="max-h-80 overflow-auto rounded-md border border-slate-200">
+            {!list.length ? <div className="p-3 text-sm text-slate-500">Nothing chosen yet.</div> : list.map((p, i) => (
+              <div key={p.id} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-sm last:border-0">
+                <Thumb mediaId={p.mediaId} size={32} />
+                <span className="flex-1">{p.name}<span className="block text-xs text-slate-400">{p.code}{p.seller ? ` · ${p.seller}` : ''}</span></span>
+                {manage && <>
+                  <button className="btn-secondary btn-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
+                  <button className="btn-secondary btn-sm" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
+                  <button className="btn-secondary btn-sm" onClick={() => setChosen(list.filter((x) => x.id !== p.id))}>Remove</button>
+                </>}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mt-5 flex justify-end gap-2"><button className="btn-secondary" onClick={onClose}>{manage ? 'Cancel' : 'Close'}</button>{manage && <button className="btn-primary" disabled={busy || chosen === null} onClick={save}>Save products</button>}</div>
     </Modal>
   );
 }

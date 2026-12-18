@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Permission } from '../common/roles.decorator';
 import { BannersService } from './banners.service';
 import { MediaService } from '../media/media.service';
 import { CampaignsService } from './campaigns.service';
-import { BannerDto, BannerQuery, BookingDto, BookingQuery, BookingStatusUpdateDto, CampaignDto, CampaignQuery, FilterDto, NewsletterDto, SubscriberDto, SubscriberQuery, UpdateBannerDto, UpdateCampaignDto, UpdateFilterDto, UpdateNewsletterDto } from './dto/marketing.dto';
+import { BannerDto, BannerQuery, BookingDto, BookingQuery, BookingStatusUpdateDto, CampaignDto, CampaignProductsDto, CampaignQuery, FilterDto, NewsletterDto, SubscriberDto, SubscriberQuery, UpdateBannerDto, UpdateCampaignDto, UpdateFilterDto, UpdateNewsletterDto } from './dto/marketing.dto';
 import { FiltersService } from './filters.service';
 import { NewslettersService } from './newsletters.service';
 
@@ -50,6 +50,8 @@ export class MarketingController {
   @Permission('marketing.view') @Get('campaigns') campaignList(@Query() q: CampaignQuery) { return this.campaigns.list(q); }
   @Permission('marketing.manage') @Post('campaigns') campaignCreate(@CurrentUser() u: AuthUser, @Body() dto: CampaignDto) { return this.campaigns.create(u, dto); }
   @Permission('marketing.manage') @Patch('campaigns/:id') campaignUpdate(@Param('id', uuid()) id: string, @Body() dto: UpdateCampaignDto) { return this.campaigns.update(id, dto); }
+  @Permission('marketing.view') @Get('campaigns/:id/products') campaignProducts(@Param('id', uuid()) id: string) { return this.campaigns.products(id); }
+  @Permission('marketing.manage') @Put('campaigns/:id/products') campaignSetProducts(@Param('id', uuid()) id: string, @Body() dto: CampaignProductsDto) { return this.campaigns.setProducts(id, dto.productIds); }
   @Permission('marketing.manage') @Delete('campaigns/:id') @HttpCode(204) campaignDelete(@Param('id', uuid()) id: string) { return this.campaigns.remove(id); }
 
   // ad bookings

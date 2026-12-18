@@ -1,6 +1,6 @@
 import { BannerPlacement, BookingStatus, CampaignChannel, CampaignStatus, FilterKind } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsEnum, IsHexColor, IsInt, IsISO8601, IsOptional, IsString, IsUUID, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsEnum, IsHexColor, IsInt, IsISO8601, IsOptional, IsString, IsUUID, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { IsSafeLink } from '../../common/validators';
 import { PageQuery } from '../../common/paging';
 
@@ -76,6 +76,10 @@ export class UpdateNewsletterDto {
 
 // ----- campaigns and bookings
 export class CampaignQuery { @IsOptional() @IsEnum(CampaignStatus) status?: CampaignStatus; }
+export class CampaignProductsDto {
+  /** The products on the campaign page, in the order shoppers see them. An empty list clears the choice. */
+  @IsArray() @ArrayMaxSize(200) @IsUUID(undefined, { each: true }) productIds: string[];
+}
 export class CampaignDto {
   @IsString() @MinLength(2) @MaxLength(120) name: string;
   @IsOptional() @IsEnum(CampaignChannel) channel?: CampaignChannel;

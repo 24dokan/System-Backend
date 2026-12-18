@@ -229,7 +229,9 @@ export class CatalogService {
     const now = new Date();
     const running = !!c && c.status === 'ACTIVE' && (!c.startsAt || c.startsAt <= now) && (!c.endsAt || c.endsAt > now);
     if (!c || (!running && !preview)) throw new NotFoundException('This campaign is not running');
-    const products = await this.byRule({ source: 'SALE', limit: 24 });
+    // Staff-chosen products come first and in their order; with none chosen, the page shows what is on sale.
+    const chosen = await this.prisma.campaignProduct.findMany({ where: { campaignId: id }, orderBy: { position: 'asc' }, select: { productId: true } });
+    const products = chosen.length ? await this.byIds(chosen.map((x) => x.productId)) : await this.byRule({ source: 'SALE', limit: 24 });
     return { id: c.id, name: c.name, goal: c.goal, status: c.status, startsAt: c.startsAt, endsAt: c.endsAt, running, banner: this.bannerOut(c.banner), products };
   }
 

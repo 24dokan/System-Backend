@@ -231,7 +231,7 @@ The shop lives in the same Next.js app as the back office. Public pages are at t
 
 **Dev kit.** `GET /api/website/devkit` returns the shop API reference, block settings and widget notes, shown at Admin > Website > Dev kit next to the Swagger page (`/docs`). The reference is hand-written in `src/website/devkit.ts` and must be updated when routes change. Any page's layout can be read, copied and (with `website.code`) replaced as JSON.
 
-**Store pages and campaigns.** Sellers set a banner picture, logo and about text in Store profile (`Seller.bannerMediaId`, `Seller.about`; pictures must be the seller's own uploads). `/stores` and `/stores/<slug>` show them. `/campaigns` lists campaigns that are Active and inside their dates; a campaign page shows its banner and the products on sale. The category bar in the header shows all top-level categories with sub-categories in a drop-down.
+**Store pages and campaigns.** Sellers set a banner picture, logo and about text in Store profile (`Seller.bannerMediaId`, `Seller.about`; pictures must be the seller's own uploads). `/stores` and `/stores/<slug>` show them. `/campaigns` lists campaigns that are Active and inside their dates; a campaign page shows its banner and the products staff chose for it (`CampaignProduct`, set from Campaigns > Products, ordered, approved products only). With none chosen it shows the products on sale. The category bar in the header shows all top-level categories with sub-categories in a drop-down.
 
 ## Category tree and demo catalogue
 

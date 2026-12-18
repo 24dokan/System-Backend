@@ -44,6 +44,31 @@ export class CampaignsService {
     return this.prisma.campaign.update({ where: { id }, data: { ...dto, startsAt: toDate(dto.startsAt), endsAt: toDate(dto.endsAt), updatedAt: new Date() } });
   }
 
+  /** The products staff chose for this campaign, in order. */
+  async products(id: string) {
+    await this.get(id);
+    const rows = await this.prisma.campaignProduct.findMany({
+      where: { campaignId: id }, orderBy: { position: 'asc' },
+      include: { product: { select: { id: true, name: true, code: true, status: true, seller: { select: { name: true } }, media: { select: { mediaId: true }, orderBy: { position: 'asc' }, take: 1 } } } },
+    });
+    return rows.map((r) => ({ id: r.product.id, name: r.product.name, code: r.product.code, status: r.product.status, seller: r.product.seller.name, mediaId: r.product.media[0]?.mediaId ?? null }));
+  }
+
+  /** Replaces the whole list. Only approved products can be chosen; the order given is kept. */
+  async setProducts(id: string, ids: string[]) {
+    await this.get(id);
+    const unique = [...new Set(ids)];
+    if (unique.length) {
+      const ok = await this.prisma.product.count({ where: { id: { in: unique }, status: 'APPROVED' } });
+      if (ok !== unique.length) throw new BadRequestException('Only approved products can be added to a campaign');
+    }
+    await this.prisma.$transaction([
+      this.prisma.campaignProduct.deleteMany({ where: { campaignId: id } }),
+      this.prisma.campaignProduct.createMany({ data: unique.map((productId, position) => ({ campaignId: id, productId, position })) }),
+    ]);
+    return this.products(id);
+  }
+
   /** A campaign with bookings cannot be deleted; end it instead. */
   async remove(id: string) {
     await this.get(id);
