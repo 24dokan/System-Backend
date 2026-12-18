@@ -77,7 +77,16 @@ export default function ProductPage() {
         </div>
         <div className="space-y-4">
           <h1 className="text-2xl font-semibold text-slate-900">{d.name}</h1>
-          <div className="text-sm text-slate-500">Sold by <Link href={`/stores/${d.seller.slug}`}>{d.seller.name}</Link></div>
+          <Link href={`/stores/${d.seller.slug}`} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-brand">
+            {d.seller.logoMediaId
+              ? <Pic id={d.seller.logoMediaId} className="h-10 w-10 shrink-0 rounded-full" />
+              : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-semibold text-slate-600">{d.seller.name.slice(0, 1).toUpperCase()}</span>}
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-slate-500">Sold by</span>
+              <span className="block truncate text-sm font-medium text-slate-900">{d.seller.name}</span>
+            </span>
+            <span className="shrink-0 text-sm font-medium text-brand">Visit store &rarr;</span>
+          </Link>
           {sku ? <Price now={sku.priceMinor} was={sku.compareAtMinor} big /> : <Price now={cheapest.priceMinor} was={cheapest.compareAtMinor} from big />}
           {d.options.map((o: any) => (
             <div key={o.id}>
