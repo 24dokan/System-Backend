@@ -81,7 +81,7 @@ export default function ImportZip() {
         for (const path of paths) {
           const shown = path.split('/').slice(2).join('/');
           const parsed = folderFile(path, product.code);
-          if (!parsed.ok) { row.problems.push(`${shown}: ${parsed.problem}`); continue; }
+          if ('problem' in parsed) { row.problems.push(`${shown}: ${parsed.problem}`); continue; }
           if (taken.has(parsed.position)) { row.problems.push(`${shown}: another picture already has position ${parsed.position}`); continue; }
           const blob = await find(entries, path).read();
           taken.add(parsed.position);
