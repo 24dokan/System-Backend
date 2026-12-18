@@ -56,7 +56,7 @@ export default function ProductPage() {
         <div>
           {/* Arrows sit over the picture so a shopper can step through the photos without the thumbnails. */}
           <div className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <Pic id={d.media[photo]} alt={d.name} className="h-full w-full" />
+            <Pic id={d.media[photo]} alt={d.name} fit className="h-full w-full" />
             {d.media.length > 1 && (
               <>
                 <button type="button" onClick={() => setPhoto((photo - 1 + d.media.length) % d.media.length)} aria-label="Previous photo"

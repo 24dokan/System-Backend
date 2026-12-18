@@ -25,12 +25,14 @@ export function usePictureUrl(id?: string | null) {
   return url;
 }
 
-export function Pic({ id, className = '', alt = '' }: { id?: string | null; className?: string; alt?: string }) {
+/** `fit` shows the whole picture at its own size (never enlarged past it), centred, so small photos stay sharp instead of being stretched to fill the box. */
+export function Pic({ id, className = '', alt = '', fit = false }: { id?: string | null; className?: string; alt?: string; fit?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setUrl(null); setFailed(false); if (id) pictureUrl(id).then(setUrl).catch(() => setFailed(true)); }, [id]);
   if (!id || failed) return <div className={`grid place-items-center bg-slate-100 text-xs text-slate-400 ${className}`}>No photo</div>;
   if (!url) return <div className={`animate-pulse bg-slate-100 ${className}`} />;
+  if (fit) return <div className={`grid place-items-center ${className}`}><img src={url} alt={alt} className="h-auto max-h-full w-auto max-w-full object-contain" /></div>;
   return <img src={url} alt={alt} className={`object-cover ${className}`} loading="lazy" />;
 }
 
