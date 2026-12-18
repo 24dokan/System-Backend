@@ -15,7 +15,7 @@ type Group = { title?: string; items: Item[] };
 const SELLER_NAV: Group[] = [
   { items: [{ href: '/seller', label: 'Dashboard' }] },
   { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/security', label: 'Your sign-in' }, { href: '/seller/team', label: 'Team logins' }, { href: '/seller/notifications', label: 'Notifications' }] },
-  { title: 'Products', items: [{ href: '/seller/products', label: 'My products' }, { href: '/seller/pictures', label: 'Bulk pictures' }, { href: '/seller/import-zip', label: 'Import a zip' }, { href: '/seller/promotions', label: 'Promotions' }, { href: '/seller/import', label: 'Import / export' }] },
+  { title: 'Products', items: [{ href: '/seller/products', label: 'My products' }, { href: '/seller/pictures', label: 'Bulk pictures' }, { href: '/seller/promotions', label: 'Promotions' }, { href: '/seller/import', label: 'Import / export' }] },
   { title: 'Orders & stock', items: [{ href: '/seller/orders', label: 'My orders' }, { href: '/seller/stock', label: 'My stock' }] },
   { title: 'Money', items: [{ href: '/seller/earnings', label: 'Earnings & payouts' }, { href: '/seller/commission', label: 'Commission per order' }, { href: '/seller/reports', label: 'Sales report' }] },
 ];

@@ -115,12 +115,12 @@ export class ApprovalService {
     return { products, revisions, page, pageSize };
   }
 
-  async approve(admin: AuthUser, productId: string) {
+  async approve(admin: AuthUser, productId: string, notify = true) {
     const p = await this.prisma.product.findUnique({ where: { id: productId } });
     if (!p) throw new NotFoundException('Product not found');
     // receivable: only approved products can be received into stock (used by inventory, area 1D).
     await this.prisma.$transaction((tx) => this.transition(tx, productId, 'APPROVE', 'APPROVE', admin.id, p.status, { receivable: true }));
-    await this.notifications.notify(p.sellerId, { kind: 'PRODUCT_APPROVED', title: `"${p.name}" was approved`, body: 'It can now be sold and received into stock.', link: `/seller/products/${p.id}` });
+    if (notify) await this.notifications.notify(p.sellerId, { kind: 'PRODUCT_APPROVED', title: `"${p.name}" was approved`, body: 'It can now be sold and received into stock.', link: `/seller/products/${p.id}` });
     return this.prisma.product.findUnique({ where: { id: productId } });
   }
 
@@ -133,7 +133,38 @@ export class ApprovalService {
   }
 
   /** Applies the proposed changes and puts the product back to APPROVED, all in one transaction. */
-  async approveRevision(admin: AuthUser, revisionId: string) {
+  /**
+   * Approves many at once. Each one is decided on its own, so one that cannot be approved (already decided,
+   * seller's profile incomplete, package limit) is reported and the rest still go through.
+   * Each seller gets one notification for the batch instead of one per product.
+   */
+  async bulkApprove(admin: AuthUser, productIds: string[], revisionIds: string[]) {
+    const approved = { products: 0, revisions: 0 };
+    const failed: { id: string; name: string; kind: 'product' | 'revision'; reason: string }[] = [];
+    const perSeller = new Map<string, { products: number; revisions: number }>();
+    const bump = (sellerId: string, k: 'products' | 'revisions') => {
+      const e = perSeller.get(sellerId) ?? { products: 0, revisions: 0 }; e[k]++; perSeller.set(sellerId, e);
+    };
+    const reason = (e: unknown) => (e instanceof Error ? e.message : 'Could not be approved');
+
+    for (const id of [...new Set(productIds)]) {
+      const p = await this.prisma.product.findUnique({ where: { id }, select: { name: true, sellerId: true } });
+      try { await this.approve(admin, id, false); approved.products++; bump(p!.sellerId, 'products'); }
+      catch (e) { failed.push({ id, name: p?.name ?? id, kind: 'product', reason: reason(e) }); }
+    }
+    for (const id of [...new Set(revisionIds)]) {
+      const r = await this.prisma.productRevision.findUnique({ where: { id }, select: { product: { select: { name: true, sellerId: true } } } });
+      try { await this.approveRevision(admin, id, false); approved.revisions++; bump(r!.product.sellerId, 'revisions'); }
+      catch (e) { failed.push({ id, name: r?.product.name ?? id, kind: 'revision', reason: reason(e) }); }
+    }
+    for (const [sellerId, n] of perSeller) {
+      const parts = [n.products && `${n.products} new product${n.products === 1 ? '' : 's'} approved`, n.revisions && `${n.revisions} change${n.revisions === 1 ? '' : 's'} approved`].filter(Boolean);
+      await this.notifications.notify(sellerId, { kind: 'PRODUCTS_APPROVED', title: parts.join(', '), body: 'Approved products can now be sold and received into stock.', link: '/seller/products' });
+    }
+    return { approved, failed };
+  }
+
+  async approveRevision(admin: AuthUser, revisionId: string, notify = true) {
     const rev = await this.prisma.productRevision.findUnique({ where: { id: revisionId }, include: { product: true } });
     if (!rev) throw new NotFoundException('Revision not found');
     if (rev.status !== 'PENDING') throw new ConflictException('Revision already decided');
@@ -152,7 +183,7 @@ export class ApprovalService {
         await tx.sku.updateMany({ where: { id: s.skuId, productId: rev.productId }, data: { priceMinor: s.priceMinor, isActive: s.isActive, ...(s.name !== undefined ? { name: s.name.trim() || null } : {}) } });
       }
     });
-    await this.notifications.notify(rev.product.sellerId, { kind: 'EDIT_APPROVED', title: `Your changes to "${rev.product.name}" are live`, link: `/seller/products/${rev.productId}` });
+    if (notify) await this.notifications.notify(rev.product.sellerId, { kind: 'EDIT_APPROVED', title: `Your changes to "${rev.product.name}" are live`, link: `/seller/products/${rev.productId}` });
     return this.prisma.product.findUnique({ where: { id: rev.productId } });
   }
 

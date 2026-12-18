@@ -27,3 +27,9 @@ export class QueueQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize?: number;
 }
+
+/** Ids picked in the review queue. At least one of the two lists must have something in it. */
+export class BulkApproveDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(300) @IsUUID(undefined, { each: true }) productIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(300) @IsUUID(undefined, { each: true }) revisionIds?: string[];
+}

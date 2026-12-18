@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Roles, AdminPermission, Permission } from '../common/roles.decorator';
 import { ApprovalService } from './approval.service';
-import { CreateRevisionDto, QueueQuery, RejectDto } from './dto/approval.dto';
+import { BulkApproveDto, CreateRevisionDto, QueueQuery, RejectDto } from './dto/approval.dto';
 
 @Controller()
 export class ApprovalController {
@@ -27,6 +27,13 @@ export class ApprovalController {
   // ----- admin -----
   @Permission('products.review') @Get('approval/queue')
   queue(@Query() q: QueueQuery) { return this.approval.queue(q.page, q.pageSize); }
+
+  @Permission('products.review') @Post('approval/bulk-approve') @HttpCode(200)
+  bulkApprove(@CurrentUser() u: AuthUser, @Body() dto: BulkApproveDto) {
+    const products = dto.productIds ?? [], revisions = dto.revisionIds ?? [];
+    if (!products.length && !revisions.length) throw new BadRequestException('Choose at least one product to approve');
+    return this.approval.bulkApprove(u, products, revisions);
+  }
 
   @Permission('products.review') @Post('approval/products/:id/approve') @HttpCode(200)
   approve(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.approval.approve(u, id); }
