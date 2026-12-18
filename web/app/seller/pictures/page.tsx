@@ -2,41 +2,15 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { MAX_PICTURE_BYTES, PICTURE_TYPES, sendPictures } from '@/lib/pictures';
 import { Card, PageHeader, useAction } from '@/components/ui';
 
-const PICTURE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
-const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 const BATCH = 500; // the server looks at this many names or pictures per request
 
 type Check = { filename: string; ok: boolean; code?: string; position?: number; productId?: string; productName?: string; problem?: string };
 type Row = Check & { file: File };
 
 const chunks = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
-
-/** Sends pictures three at a time: reserve a slot, upload straight to storage, confirm. Returns the ids that made it. */
-async function sendPictures(files: File[], onProgress: (done: number) => void) {
-  const ids: string[] = [];
-  const failed: { name: string; why: string }[] = [];
-  let next = 0, done = 0;
-  const worker = async () => {
-    while (next < files.length) {
-      const file = files[next++];
-      const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-      try {
-        const slot = await api<any>('/api/media/upload-url', { body: { filename: file.name, mimeType: PICTURE_TYPES[ext], sizeBytes: file.size } });
-        const res = await fetch(slot.uploadUrl, { method: slot.method, headers: slot.headers, body: file });
-        if (!res.ok) throw new Error(`the upload failed (${res.status})`);
-        await api(`/api/media/${slot.id}/confirm`, { method: 'POST' });
-        ids.push(slot.id);
-      } catch (e: any) {
-        failed.push({ name: file.name, why: e.message || 'the upload failed' });
-      }
-      onProgress(++done);
-    }
-  };
-  await Promise.all([worker(), worker(), worker()]);
-  return { ids, failed };
-}
 
 export default function BulkPictures() {
   const { busy, run } = useAction();

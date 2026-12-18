@@ -83,6 +83,10 @@ export default function ImportPage() {
     <>
       <PageHeader title="Import / export" subtitle="Add many products at once with a CSV file, pictures included." />
 
+      <p className="mb-4 rounded-md bg-slate-100 p-3 text-sm text-slate-600">
+        Have the CSV and the pictures together? <Link className="font-medium text-brand underline" href="/seller/import-zip">Import a zip</Link> does it all in one step.
+      </p>
+
       <Card title="1. Choose the currency of your prices">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label htmlFor="price-currency" className="text-slate-600">The prices in my file are in</label>

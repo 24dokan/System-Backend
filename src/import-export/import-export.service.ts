@@ -91,12 +91,12 @@ export class ImportExportService {
       valid.push({ ...p, skus: converted });
     }
 
-    const created: { key: string; code: string; productId: string; skuCount: number; draft: boolean; pictureCount: number }[] = [];
+    const created: { key: string; name: string; code: string; productId: string; skuCount: number; draft: boolean; pictureCount: number }[] = [];
     for (const p of valid) {
       try {
         const reason = await this.createPending(sellerId, user.id, p, p.images.map((n) => pictures.get(n.toLowerCase())!));
         if (typeof reason === 'string') rejected.push({ key: p.key, rows: p.rows, errors: [reason] });
-        else created.push({ key: p.key, code: reason.code, productId: reason.id, skuCount: p.skus.length, draft: reason.draft, pictureCount: p.images.length });
+        else created.push({ key: p.key, name: p.name, code: reason.code, productId: reason.id, skuCount: p.skus.length, draft: reason.draft, pictureCount: p.images.length });
       } catch (e) {
         if (e instanceof ForbiddenException) rejected.push({ key: p.key, rows: p.rows, errors: [e.message] });
         else {
