@@ -53,7 +53,7 @@ export function ProductCard({ p }: { p: any }) {
       <div className="relative aspect-square overflow-hidden bg-white">
         <Pic id={p.mediaId} alt={p.name} fit className="h-full w-full bg-white p-2 transition group-hover:scale-105" />
         {off > 0 && <span className="absolute left-2 top-2 rounded bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">-{off}%</span>}
-        {!p.inStock && <span className="absolute inset-x-0 bottom-0 bg-slate-900/70 py-1 text-center text-xs text-white">Sold out</span>}
+        {!p.inStock && <span className="absolute right-2 top-2 rounded bg-slate-900/75 px-1.5 py-0.5 text-xs font-medium text-white">Sold out</span>}
       </div>
       <div className="space-y-1 p-3">
         <div className="line-clamp-2 min-h-[2.5rem] text-sm text-slate-800">{p.name}</div>
