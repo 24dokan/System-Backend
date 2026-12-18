@@ -15,7 +15,8 @@ RUN npm run build
 FROM node:22-slim AS run
 WORKDIR /app
 ARG BASE_PATH=
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3001 BASE_PATH=$BASE_PATH
+# HOSTNAME=0.0.0.0: Docker sets HOSTNAME to the container id, and Next.js then listens only on that address, so the health check on 127.0.0.1 failed.
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3001 HOSTNAME=0.0.0.0 BASE_PATH=$BASE_PATH
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/public ./public
 COPY --from=build /app/.next/standalone ./
