@@ -101,9 +101,9 @@ export function moveItem<T>(list: T[], index: number, by: -1 | 1): T[] {
 export const DEFAULT_HOME: { type: BlockKind; title: string; config: Record<string, unknown> }[] = [
   { type: 'BANNERS', title: 'Top banners', config: { mode: 'PLACEMENT', placement: 'HOME_TOP', layout: 'TILES' } },
   { type: 'CATEGORIES', title: 'Shop by category', config: { ids: [], style: 'CHIPS' } },
-  { type: 'PRODUCTS', title: 'On sale now', config: { source: 'SALE', limit: 12, layout: 'GRID', seeAllUrl: '/shop?onSale=1' } },
+  { type: 'PRODUCTS', title: 'On sale now', config: { source: 'SALE', limit: 28, layout: 'GRID', seeAllUrl: '/shop?onSale=1' } },
   { type: 'BANNERS', title: 'Middle banners', config: { mode: 'PLACEMENT', placement: 'HOME_MIDDLE', layout: 'TILES' } },
-  { type: 'PRODUCTS', title: 'New arrivals', config: { source: 'NEW', limit: 12, layout: 'GRID', seeAllUrl: '/shop?sort=newest' } },
+  { type: 'PRODUCTS', title: 'New arrivals', config: { source: 'NEW', limit: 28, layout: 'GRID', seeAllUrl: '/shop?sort=newest' } },
 ];
 
 /** Widget code is saved as written, but limited in size. */

@@ -1,3 +1,4 @@
+import { ApprovalService } from '../approval/approval.service';
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
 import { AuthUser } from '../common/current-user.decorator';
@@ -14,11 +15,14 @@ import {
   COLUMNS, MAX_ROWS, OPTION_SLOTS, ParsedProduct, REQUIRED_COLUMNS, RejectedGroup, buildProducts, makeCategoryResolver, suggestCode,
 } from './import.parser';
 
+/** What one product of the file did to an existing product. */
+export interface UpdateOutcome { key: string; code: string; name: string; productId: string; changes: string[]; notes: string[]; pendingReview: boolean }
+
 @Injectable()
 export class ImportExportService {
   private log = new Logger(ImportExportService.name);
   constructor(
-    private prisma: PrismaService, private limits: LimitsService, private optionLibrary: OptionsService, private currencies: CurrencyService,
+    private prisma: PrismaService, private limits: LimitsService, private optionLibrary: OptionsService, private currencies: CurrencyService, private approval: ApprovalService,
   ) {}
 
   /** `currency` goes into every example row; `semicolons` is for spreadsheets that read a comma file as one column. */
@@ -74,10 +78,12 @@ export class ImportExportService {
     const rejected = parsed.rejected;
 
     // Pictures were uploaded before the file, so each name in the "images" column must match one of them.
-    const pictures = await this.findPictures(sellerId, parsed.valid.flatMap((p) => p.images));
+    // A product_key that matches one of the seller's own product codes updates that product instead of creating a new one.
+    const existing = await this.findExisting(sellerId, parsed.valid.map((p) => p.key));
+    const pictures = await this.findPictures(sellerId, parsed.valid.filter((p) => !existing.has(p.key)).flatMap((p) => p.images));
     const valid: ParsedProduct[] = [];
     for (const p of parsed.valid) {
-      const missing = p.images.filter((n) => !pictures.has(n.toLowerCase()));
+      const missing = existing.has(p.key) ? [] : p.images.filter((n) => !pictures.has(n.toLowerCase()));
       if (missing.length) {
         rejected.push({ key: p.key, rows: p.rows, errors: [`Picture not found: ${missing.join(', ')}. Upload the pictures first (step 2), using the same file names.`] });
         continue;
@@ -92,8 +98,18 @@ export class ImportExportService {
     }
 
     const created: { key: string; name: string; code: string; productId: string; skuCount: number; draft: boolean; pictureCount: number }[] = [];
+    const updated: UpdateOutcome[] = [];
+    let unchangedCount = 0;
     for (const p of valid) {
       try {
+        const found = existing.get(p.key);
+        if (found) {
+          const r = await this.updateExisting(user, found.id, p);
+          if (typeof r === 'string') rejected.push({ key: p.key, rows: p.rows, errors: [r] });
+          else if (!r.changes.length && !r.notes.length) unchangedCount++;
+          else updated.push(r);
+          continue;
+        }
         const reason = await this.createPending(sellerId, user.id, p, p.images.map((n) => pictures.get(n.toLowerCase())!));
         if (typeof reason === 'string') rejected.push({ key: p.key, rows: p.rows, errors: [reason] });
         else created.push({ key: p.key, name: p.name, code: reason.code, productId: reason.id, skuCount: p.skus.length, draft: reason.draft, pictureCount: p.images.length });
@@ -109,12 +125,90 @@ export class ImportExportService {
       rows: rows.length,
       priceCurrency,
       createdCount: created.length,
+      updatedCount: updated.length,
+      unchangedCount,
+      updated,
       // Products that use options still waiting for approval are saved as drafts instead of being sent for review.
       draftCount: created.filter((c) => c.draft).length,
       rejectedCount: rejected.length,
       created,
       rejected: rejected as RejectedGroup[],
     };
+  }
+
+  /** The seller's products whose code is one of the file's product_keys, by key as written in the file. */
+  private async findExisting(sellerId: string, keys: string[]) {
+    const byCode = new Map(keys.map((k) => [normalizeCode(k), k]));
+    const found = await this.prisma.product.findMany({ where: { sellerId, code: { in: [...byCode.keys()] } }, select: { id: true, code: true } });
+    return new Map(found.map((f) => [byCode.get(f.code)!, f]));
+  }
+
+  /**
+   * Updates a product that already exists: name, description, category, where its stock is kept, and the price of each
+   * variation. A draft or rejected product is changed directly. A live one gets a change request for the team to approve,
+   * exactly as if the seller had edited it on the product page. Pictures and new variations are not touched here.
+   */
+  private async updateExisting(user: AuthUser, productId: string, p: ParsedProduct): Promise<UpdateOutcome | string> {
+    const cur = await this.prisma.product.findUniqueOrThrow({
+      where: { id: productId },
+      include: { options: { orderBy: { position: 'asc' }, include: { values: true } }, skus: { include: { values: true } } },
+    });
+    if (cur.status === 'PENDING' || cur.status === 'PENDING_REVISION') {
+      return `${cur.code} is waiting for review. Wait until the team has decided, then import again.`;
+    }
+    const notes: string[] = [];
+    const changes: string[] = [];
+
+    // Which existing variation does each row of the file mean?
+    const valueText = new Map(cur.options.flatMap((o) => o.values.map((v) => [v.id, v.value.toLowerCase()] as const)));
+    const skuKey = (values: string[]) => values.map((v) => v.toLowerCase()).join('\u0000');
+    const valueFor = (s: (typeof cur.skus)[number], o: (typeof cur.options)[number]) => {
+      const v = s.values.find((x) => o.values.some((y) => y.id === x.optionValueId));
+      return v ? valueText.get(v.optionValueId) ?? '' : '';
+    };
+    const bySku = new Map(cur.skus.map((s) => [skuKey(cur.options.map((o) => valueFor(s, o))), s] as const));
+    const sameOptions = p.options.length === cur.options.length && p.options.every((o) => cur.options.some((c) => c.name.toLowerCase() === o.name.toLowerCase()));
+    const skuChanges: { skuId: string; priceMinor?: number }[] = [];
+    for (const row of p.skus) {
+      let match = row.code ? cur.skus.find((s) => s.code === row.code) : undefined;
+      if (!match && !cur.options.length && !p.options.length && cur.skus.length === 1) match = cur.skus[0];
+      if (!match && sameOptions) {
+        const ordered = cur.options.map((c) => row.values[p.options.findIndex((o) => o.name.toLowerCase() === c.name.toLowerCase())] ?? '');
+        match = bySku.get(skuKey(ordered));
+      }
+      if (!match) { notes.push(`Variation ${row.code ?? (row.values.join(' / ') || 'of the file')} was not found on ${cur.code}, so it was skipped. New variations are added on the product page.`); continue; }
+      if (match.priceMinor !== row.priceMinor) { skuChanges.push({ skuId: match.id, priceMinor: row.priceMinor }); changes.push(`price of ${match.code}`); }
+    }
+
+    const nameChanged = p.name !== cur.name, descChanged = p.description !== undefined && p.description !== (cur.description ?? '');
+    const catChanged = p.categoryId !== cur.categoryId;
+    if (nameChanged) changes.push('name');
+    if (descChanged) changes.push('description');
+    if (catChanged) changes.push('category');
+    const place = p.stockLocation !== cur.stockLocation && (p.stockLocationSet ?? false);
+    if (place) changes.push('where stock is kept');
+
+    let pendingReview = false;
+    if (nameChanged || descChanged || catChanged || skuChanges.length) {
+      if (cur.status === 'APPROVED') {
+        await this.approval.createRevision(user, productId, {
+          ...(nameChanged ? { name: p.name } : {}), ...(descChanged ? { description: p.description } : {}),
+          ...(catChanged ? { categoryId: p.categoryId } : {}),
+          ...(skuChanges.length ? { skus: skuChanges.map((c) => ({ ...c, isActive: cur.skus.find((s) => s.id === c.skuId)!.isActive })) } : {}),
+        });
+        pendingReview = true;
+      } else {
+        await this.prisma.$transaction(async (tx) => {
+          if (nameChanged || descChanged || catChanged) {
+            await tx.product.update({ where: { id: productId }, data: { ...(nameChanged ? { name: p.name } : {}), ...(descChanged ? { description: p.description } : {}), ...(catChanged ? { categoryId: p.categoryId } : {}) } });
+          }
+          for (const c of skuChanges) await tx.sku.update({ where: { id: c.skuId }, data: { priceMinor: c.priceMinor } });
+        });
+      }
+    }
+    // Where the stock is kept is not content, so it changes at once and needs no review.
+    if (place) await this.prisma.product.update({ where: { id: productId }, data: { stockLocation: p.stockLocation } });
+    return { key: p.key, code: cur.code, name: p.name, productId, changes, notes, pendingReview };
   }
 
   /** Finds the seller's uploaded pictures by file name, ignoring capitals. When a name was uploaded twice, the newest wins. */

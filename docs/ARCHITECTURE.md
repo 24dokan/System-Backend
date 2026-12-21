@@ -365,3 +365,6 @@ The store owner (the oldest login of a seller) can do everything. Every other lo
 - **Password change** is confirmed by an emailed link (60 minutes) when email is configured; the new password hash waits in `EmailToken.payload` until the link is used. Without email it applies at once, as before.
 - **Bulk reject** (`POST /api/approval/bulk-reject`) rejects ticked products and changes with one reason; each seller gets one notification.
 - **Two-step login** can be made compulsory per role with `REQUIRE_2FA=ADMIN` (or `ADMIN,SELLER`). Those people can still sign in but only reach the security page until it is on (`TwoFactorPolicyGuard`).
+
+- **Import updates.** A `product_key` that matches one of the seller's own product codes updates that product instead of creating one: name, description, category, `stock_location` (only when the cell is filled) and the price of each variation. Variations are matched by `sku_code`, or by their option values. A draft or rejected product changes directly; an approved one gets a revision for the team to approve (`ApprovalService.createRevision`); a product waiting for review is refused. Pictures and new variations are never touched by an update, and unmatched variations are reported as notes.
+- Migration `20261222120000_fill_home_blocks` raises product blocks showing 12 or fewer products to 28 so the home page is filled.

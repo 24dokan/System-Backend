@@ -74,6 +74,7 @@ export default function ImportExport() {
           </select>
           <span className="text-xs text-slate-400">A currency written on a row wins.</span>
         </div>
+        <p className="mb-4 rounded-md bg-slate-50 p-3 text-xs text-slate-600">Already have the product? A <b>product_key</b> that matches one of your product codes <b>updates</b> that product instead of creating a new one: name, description, category and the price of each variation. Changes to live products wait for the team to approve them. Pictures and new variations are not changed by an update.</p>
 
         <div className="flex flex-wrap items-center gap-3">
           <input ref={input} type="file" accept=".csv,.zip,text/csv,application/zip" className="hidden" onChange={(e) => choose(e.target.files?.[0])} />
@@ -160,9 +161,19 @@ function Result({ report }: { report: ImportReport }) {
   const imp = report.import;
   return (
     <div className="mt-5 border-t border-slate-100 pt-4">
-      <h3 className="mb-1 text-sm font-semibold text-slate-900">Result: {imp.createdCount} product{imp.createdCount === 1 ? '' : 's'} created, {imp.rejectedCount} rejected ({imp.rows} rows)</h3>
+      <h3 className="mb-1 text-sm font-semibold text-slate-900">Result: {imp.createdCount} created, {imp.updatedCount ?? 0} updated, {imp.unchangedCount ?? 0} already up to date, {imp.rejectedCount} rejected ({imp.rows} rows)</h3>
       <p className="mb-3 text-xs text-slate-500">Prices without their own currency were read as {imp.priceCurrency}. Imported products wait for review as pending. {imp.draftCount > 0 && `${imp.draftCount} use options the team has not approved yet and were saved as drafts. `}<Link className="text-brand underline" href="/seller/products">See your products</Link></p>
 
+      {(imp.updated ?? []).length > 0 && (
+        <div className="mb-4">
+          <div className="mb-1 text-sm font-medium text-emerald-700">Updated products</div>
+          {imp.updated.map((u: any) => (
+            <div key={u.productId} className="mb-2 rounded-md bg-emerald-50 p-3 text-sm"><span className="font-mono text-xs text-slate-500">{u.code}</span> <b>{u.name}</b>
+              {u.changes.length > 0 && <div className="text-emerald-900">Changed: {u.changes.join(', ')}.{u.pendingReview && ' These changes are waiting for the team to approve before they go live.'}</div>}
+              {u.notes.length > 0 && <ul className="mt-1 list-disc pl-5 text-amber-900">{u.notes.map((n: string, i: number) => <li key={i}>{n}</li>)}</ul>}</div>
+          ))}
+        </div>
+      )}
       {imp.rejected.length > 0 && (
         <div className="mb-4">
           <div className="mb-1 text-sm font-medium text-red-700">Rejected</div>

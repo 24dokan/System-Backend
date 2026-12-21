@@ -23,6 +23,8 @@ export interface ParsedProduct {
   images: string[];
   /** Where the stock is kept. Empty in the file means the 24Dokan warehouse. */
   stockLocation: 'PLATFORM' | 'OWN' | 'BOTH';
+  /** True when the file says where the stock is kept, so an update changes it only then. */
+  stockLocationSet?: boolean;
   rows: number[];
 }
 export interface ParseOptions {
@@ -212,7 +214,7 @@ export function buildProducts(rows: Record<string, string>[], resolve: CategoryR
         name: o.name,
         values: [...new Map(skus.map((s) => [s.values[idx].toLowerCase(), s.values[idx]])).values()],
       })),
-      skus, images, stockLocation: stockLocation ?? 'PLATFORM', rows: lineNos,
+      skus, images, stockLocation: stockLocation ?? 'PLATFORM', stockLocationSet: items.some((x) => !!x.r.stock_location), rows: lineNos,
     });
   }
 
