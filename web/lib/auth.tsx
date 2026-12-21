@@ -14,6 +14,8 @@ export type User = {
   superAdmin?: boolean; permissions?: string[];
   /** False until the person opens the link emailed to them. */
   emailVerified?: boolean;
+  /** True when two-step login is compulsory for this person and not on yet. */
+  twoFactorRequired?: boolean;
   /** Seller logins: what the store owner allowed. Missing means no limit is known (older server). */
   sellerPermissions?: string[];
 };
@@ -25,6 +27,8 @@ type Ctx = {
   login: (email: string, password: string, code?: string, recoveryCode?: string) => Promise<User>;
   registerSeller: (brandName: string, email: string, password: string, contact?: SellerContact) => Promise<User>;
   logout: () => void;
+  /** Asks the server again who this is, after something about the account changed (for example two-step login was turned on). */
+  refresh: () => Promise<User | null>;
 };
 const AuthCtx = createContext<Ctx>(null as any);
 export const useAuth = () => useContext(AuthCtx);
@@ -44,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const finish = async (tokens: any) => { setTokens(tokens); return (await loadMe())!; };
   const value: Ctx = {
-    user, loading,
+    user, loading, refresh: loadMe,
     can: (permission) => !!user && (user.superAdmin === true || (user.permissions ?? []).includes(permission)),
     login: async (email, password, code, recoveryCode) =>
       finish(await api('/api/auth/login', { body: { email, password, ...(code ? { code } : {}), ...(recoveryCode ? { recoveryCode } : {}) } })),

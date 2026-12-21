@@ -35,6 +35,7 @@ import { AuditModule } from './audit/audit.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { MailModule } from './mail/mail.module';
 import { SellerAccessGuard } from './team/seller-access.guard';
+import { TwoFactorPolicyGuard } from './identity/two-factor-policy.guard';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { ThrottleGuard } from './common/throttle';
 import { CommonModule } from './common/common.module';
@@ -77,6 +78,8 @@ import { ActingAsGuard } from './common/acting-as.guard';
     { provide: APP_GUARD, useClass: PermissionsGuard },
     // A seller's team logins only reach what the owner ticked.
     { provide: APP_GUARD, useClass: SellerAccessGuard },
+    // When two-step login is compulsory for a role, people who have not set it up can only reach sign-in and security.
+    { provide: APP_GUARD, useClass: TwoFactorPolicyGuard },
     { provide: APP_GUARD, useClass: ThrottleGuard },
     // Records every request that changes something.
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

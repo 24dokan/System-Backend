@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, Field, useAction } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 
 type Status = { enabled: boolean; pendingSetup: boolean; recoveryCodesLeft: number };
 type Setup = { secret: string; otpauthUrl: string };
 
 export function TwoFactorCard() {
+  const { refresh } = useAuth();
   const [status, setStatus] = useState<Status | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [password, setPassword] = useState('');
@@ -24,6 +26,7 @@ export function TwoFactorCard() {
   });
   const confirm = () => run(async () => {
     const r = await api<{ recoveryCodes: string[] }>('/api/auth/two-factor/confirm', { body: { code: code.trim() } });
+    await refresh();
     setCodes(r.recoveryCodes);
     setSetup(null);
     setCode('');
@@ -31,6 +34,7 @@ export function TwoFactorCard() {
   });
   const stop = () => run(async () => {
     await api('/api/auth/two-factor/stop', { body: { password, code: code.trim() } });
+    await refresh();
     setPassword('');
     setCode('');
     setCodes(null);

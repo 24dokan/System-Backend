@@ -1,3 +1,4 @@
+import { rolesRequiring2fa } from './two-factor-policy.guard';
 import { loadSellerAccess } from '../team/seller-access';
 import { ALL_SELLER_KEYS } from '../team/seller-permissions';
 import { EmailVerificationService } from '../mail/email-verification.service';
@@ -54,6 +55,8 @@ export class AuthService {
       name: row?.name ?? null,
       staffRole: row?.staffRole?.name ?? null,
       twoFactorEnabled: row?.twoFactorEnabled ?? false,
+      // True when the system makes two-step login compulsory for this role and it is not on yet.
+      twoFactorRequired: !(row?.twoFactorEnabled ?? false) && rolesRequiring2fa(this.config.get<string>('REQUIRE_2FA')).includes(user.actingAdminId ? 'ADMIN' : user.role),
       emailVerified: !!row?.emailVerifiedAt,
       // Sellers: what this login may do. Owners, and administrators working inside a store, may do everything.
       sellerPermissions: user.role === 'SELLER' ? (user.actingAdminId ? ALL_SELLER_KEYS : (await loadSellerAccess(this.prisma, user.id)).permissions) : undefined,
@@ -216,6 +219,7 @@ export class AuthService {
   async stopTwoFactor(userId: string, dto: StopTwoFactorDto) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     if (!user.twoFactorEnabled || !user.twoFactorSecret) throw new BadRequestException('Two-step login is not on for this account');
+    if (rolesRequiring2fa(this.config.get<string>('REQUIRE_2FA')).includes(user.role)) throw new ForbiddenException('Two-step login is compulsory for your account, so it cannot be switched off.');
     if (!(await argon2.verify(user.passwordHash, dto.password))) throw new BadRequestException('Your password is not right');
     if (!verifyTotp(user.twoFactorSecret, dto.code)) throw new BadRequestException('That code is not right');
     await this.prisma.$transaction(async (tx) => {

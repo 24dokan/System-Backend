@@ -82,7 +82,10 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
     else if (user.role !== role && !asSeller) router.replace(user.role === 'ADMIN' ? '/admin' : user.role === 'SELLER' ? '/seller' : '/');
   }, [user, loading, ready, role, router, asSeller]);
 
-  if (loading || !ready || !user || (user.role !== role && !asSeller)) return <Spinner />;
+  const securityPath = role === 'ADMIN' ? '/admin/security' : '/seller/security';
+  const mustSetUp2fa = !!user?.twoFactorRequired && path !== securityPath;
+  useEffect(() => { if (mustSetUp2fa) router.replace(securityPath); }, [mustSetUp2fa, securityPath, router]);
+  if (loading || !ready || !user || (user.role !== role && !asSeller) || mustSetUp2fa) return <Spinner />;
   const allNav = role === 'ADMIN' ? ADMIN_NAV : SELLER_NAV;
   // Staff only see the screens their role allows. Empty groups disappear.
   const nav = allNav.map((g) => ({ ...g, items: g.items.filter((it) => (!it.perm || can(it.perm)) && (!it.sperm || role !== 'SELLER' || !user.sellerPermissions || user.sellerPermissions.includes(it.sperm) || user.sellerPermissions.includes(it.sperm.replace('.view', '.edit')))) })).filter((g) => g.items.length);
@@ -101,6 +104,7 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
           </div>
         )}
         <TopBar role={role} user={user} onLogout={logout} nav={nav} active={active} />
+        {user.twoFactorRequired && <div className="bg-red-50 px-4 py-2 text-sm text-red-900 md:px-8">Two-step login is compulsory for your account. Turn it on below to keep working.</div>}
         {user.emailVerified === false && !asSeller && <VerifyBar email={user.email} />}
         <main className="w-full p-4 md:px-8 md:py-5"><Repaint>{children}</Repaint></main>
       </div>
