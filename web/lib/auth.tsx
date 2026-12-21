@@ -12,6 +12,8 @@ export type User = {
   email?: string; name?: string | null; staffRole?: string | null;
   /** Administrators only. Used to hide screens; the backend enforces the same rules. */
   superAdmin?: boolean; permissions?: string[];
+  /** False until the person opens the link emailed to them. */
+  emailVerified?: boolean;
 };
 type Ctx = {
   user: User | null; loading: boolean;

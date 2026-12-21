@@ -74,7 +74,7 @@ export const savedRef = (): string | undefined => { try { return localStorage.ge
 export const clearRef = () => { try { localStorage.removeItem(REF); } catch {} };
 
 // ---------- the logged-in shopper ----------
-export type Shopper = { id: string; email: string; name: string; phone: string | null; marketingOptIn: boolean; addresses: any[] };
+export type Shopper = { id: string; email: string; name: string; phone: string | null; marketingOptIn: boolean; addresses: any[]; emailVerified?: boolean };
 type CustomerCtx = {
   user: Shopper | null; loading: boolean;
   login: (email: string, password: string) => Promise<void>;
