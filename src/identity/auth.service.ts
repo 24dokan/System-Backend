@@ -1,3 +1,5 @@
+import { loadSellerAccess } from '../team/seller-access';
+import { ALL_SELLER_KEYS } from '../team/seller-permissions';
 import { EmailVerificationService } from '../mail/email-verification.service';
 import { cleanProfile, missingFields } from '../sellers/profile.rules';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
@@ -51,6 +53,8 @@ export class AuthService {
       staffRole: row?.staffRole?.name ?? null,
       twoFactorEnabled: row?.twoFactorEnabled ?? false,
       emailVerified: !!row?.emailVerifiedAt,
+      // Sellers: what this login may do. Owners, and administrators working inside a store, may do everything.
+      sellerPermissions: user.role === 'SELLER' ? (user.actingAdminId ? ALL_SELLER_KEYS : (await loadSellerAccess(this.prisma, user.id)).permissions) : undefined,
       superAdmin: access?.superAdmin ?? false,
       permissions: access?.permissions ?? [],
     };

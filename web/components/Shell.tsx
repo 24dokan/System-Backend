@@ -9,15 +9,15 @@ import { useAuth } from '@/lib/auth';
 import { withBase } from '@/lib/base';
 import { Spinner, useAction } from './ui';
 
-type Item = { href: string; label: string; perm?: string };
+type Item = { href: string; label: string; perm?: string; /** Seller team logins: the tick the owner must have given. */ sperm?: string };
 type Group = { title?: string; items: Item[] };
 
 const SELLER_NAV: Group[] = [
   { items: [{ href: '/seller', label: 'Dashboard' }] },
   { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/security', label: 'Your sign-in' }, { href: '/seller/team', label: 'Team logins' }, { href: '/seller/notifications', label: 'Notifications' }] },
-  { title: 'Products', items: [{ href: '/seller/products', label: 'My products' }, { href: '/seller/pictures', label: 'Bulk pictures' }, { href: '/seller/promotions', label: 'Promotions' }, { href: '/seller/import', label: 'Import / export' }] },
-  { title: 'Orders & stock', items: [{ href: '/seller/orders', label: 'My orders' }, { href: '/seller/stock', label: 'My stock' }] },
-  { title: 'Money', items: [{ href: '/seller/earnings', label: 'Earnings & payouts' }, { href: '/seller/commission', label: 'Commission per order' }, { href: '/seller/reports', label: 'Sales report' }] },
+  { title: 'Products', items: [{ href: '/seller/products', label: 'My products', sperm: 'products.view' }, { href: '/seller/pictures', label: 'Bulk pictures', sperm: 'products.edit' }, { href: '/seller/promotions', label: 'Promotions', sperm: 'promotions.view' }, { href: '/seller/import', label: 'Import / export', sperm: 'products.edit' }] },
+  { title: 'Orders & stock', items: [{ href: '/seller/orders', label: 'My orders', sperm: 'orders.view' }, { href: '/seller/stock', label: 'My stock', sperm: 'stock.view' }] },
+  { title: 'Money', items: [{ href: '/seller/earnings', label: 'Earnings & payouts', sperm: 'earnings.view' }, { href: '/seller/commission', label: 'Commission per order', sperm: 'earnings.view' }, { href: '/seller/reports', label: 'Sales report', sperm: 'reports.view' }] },
 ];
 const ADMIN_NAV: Group[] = [
   { items: [{ href: '/admin', label: 'Dashboard' }] },
@@ -85,7 +85,7 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
   if (loading || !ready || !user || (user.role !== role && !asSeller)) return <Spinner />;
   const allNav = role === 'ADMIN' ? ADMIN_NAV : SELLER_NAV;
   // Staff only see the screens their role allows. Empty groups disappear.
-  const nav = allNav.map((g) => ({ ...g, items: g.items.filter((it) => !it.perm || can(it.perm)) })).filter((g) => g.items.length);
+  const nav = allNav.map((g) => ({ ...g, items: g.items.filter((it) => (!it.perm || can(it.perm)) && (!it.sperm || role !== 'SELLER' || !user.sellerPermissions || user.sellerPermissions.includes(it.sperm) || user.sellerPermissions.includes(it.sperm.replace('.view', '.edit')))) })).filter((g) => g.items.length);
   // The longest matching link wins, so /admin/orders/new does not also light up /admin/orders.
   const all = nav.flatMap((g) => g.items.map((i) => i.href));
   const best = all.filter((h) => path === h || (h !== '/seller' && h !== '/admin' && path.startsWith(h + '/'))).sort((a, b) => b.length - a.length)[0];

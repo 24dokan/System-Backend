@@ -14,6 +14,8 @@ export type User = {
   superAdmin?: boolean; permissions?: string[];
   /** False until the person opens the link emailed to them. */
   emailVerified?: boolean;
+  /** Seller logins: what the store owner allowed. Missing means no limit is known (older server). */
+  sellerPermissions?: string[];
 };
 type Ctx = {
   user: User | null; loading: boolean;

@@ -37,6 +37,8 @@ model User {
   tokenVersion Int      @default(0)
   /// Set when the person opened the link we emailed to this address. A new address starts unverified.
   emailVerifiedAt DateTime?
+  /// Seller team logins only: what the store owner allowed (see src/team/seller-permissions.ts). The owner is never limited.
+  sellerPermissions String[] @default([])
   /// The currency this person's new orders start in. Empty means the system's base currency.
   defaultCurrency String?
   createdAt    DateTime @default(now())
