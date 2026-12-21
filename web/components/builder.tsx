@@ -8,7 +8,7 @@ import { flattenCategories } from '@/lib/format';
 
 export const BLOCK_INFO: Record<string, { label: string; help: string; start: Record<string, unknown> }> = {
   BANNERS: { label: 'Banners', help: 'A slider or tiles of banners from Marketing > Banners.', start: { mode: 'PLACEMENT', placement: 'HOME_TOP', layout: 'TILES' } },
-  PRODUCTS: { label: 'Product list', help: 'New, on sale, best sellers, a category, a store, or products you pick by hand.', start: { source: 'NEW', limit: 10, layout: 'GRID' } },
+  PRODUCTS: { label: 'Product list', help: 'New, on sale, best sellers, a category, a store, or products you pick by hand.', start: { source: 'NEW', limit: 12, layout: 'GRID' } },
   CATEGORIES: { label: 'Categories', help: 'Shortcuts to categories, as chips or tiles.', start: { ids: [], style: 'CHIPS' } },
   STORES: { label: 'Featured stores', help: 'Highlight some of your sellers.', start: { sellerIds: [] } },
   TEXT: { label: 'Text', help: 'A heading and a few lines of plain text.', start: { heading: '', body: '', align: 'LEFT' } },
@@ -106,7 +106,7 @@ export function BlockFields({ type, config, onChange }: { type: string; config: 
       {config.source === 'CATEGORY' && <Field label="Category"><select className="input" value={config.categoryId ?? ''} onChange={(e) => set('categoryId', e.target.value)}><option value="">Choose…</option>{catOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>}
       {config.source === 'SELLER' && <Field label="Store"><select className="input" value={config.sellerId ?? ''} onChange={(e) => set('sellerId', e.target.value)}><option value="">Choose…</option>{sellerOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>}
       {config.source === 'HAND' && <Field label="Products, in the order shown"><ProductPick value={config.productIds ?? []} onChange={(v) => set('productIds', v)} /></Field>}
-      {config.source !== 'HAND' && <Field label="How many (1 to 24)"><input className="input" inputMode="numeric" value={config.limit ?? 10} onChange={(e) => set('limit', e.target.value.replace(/\D/g, '').slice(0, 2))} /></Field>}
+      {config.source !== 'HAND' && <Field label="How many products" hint="Multiples of 6 fill the rows on a wide screen. Shoppers can load more with See all.">{sel('limit', [...new Set([Number(config.limit ?? 12), 6, 12, 18, 24, 36, 48, 60])].sort((a, b) => a - b).map((n) => [String(n), String(n)] as [string, string]))}</Field>}
       <Field label="Layout">{sel('layout', [['GRID', 'Grid'], ['ROW', 'One scrolling row']])}</Field>
       <Field label={'"See all" link (optional)'} hint="An address on this shop, for example /shop?onSale=1"><input className="input" value={config.seeAllUrl ?? ''} onChange={(e) => set('seeAllUrl', e.target.value)} placeholder="/shop?sort=newest" /></Field>
     </>

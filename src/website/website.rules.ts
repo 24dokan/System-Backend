@@ -41,7 +41,7 @@ export function cleanConfig(type: BlockKind, raw: unknown): Record<string, unkno
     }
     case 'PRODUCTS': {
       const source = oneOf(c.source, PRODUCT_SOURCES, 'NEW');
-      const limit = Math.max(1, Math.min(24, Math.floor(Number(c.limit ?? 10)) || 10));
+      const limit = Math.max(1, Math.min(60, Math.floor(Number(c.limit ?? 12)) || 12));
       const out: Record<string, unknown> = { source, limit, layout: oneOf(c.layout, ['GRID', 'ROW'] as const, 'GRID') };
       if (source === 'CATEGORY') { if (!isUuid(c.categoryId)) fail('Choose a category'); out.categoryId = c.categoryId; }
       if (source === 'SELLER') { if (!isUuid(c.sellerId)) fail('Choose a store'); out.sellerId = c.sellerId; }
@@ -101,9 +101,9 @@ export function moveItem<T>(list: T[], index: number, by: -1 | 1): T[] {
 export const DEFAULT_HOME: { type: BlockKind; title: string; config: Record<string, unknown> }[] = [
   { type: 'BANNERS', title: 'Top banners', config: { mode: 'PLACEMENT', placement: 'HOME_TOP', layout: 'TILES' } },
   { type: 'CATEGORIES', title: 'Shop by category', config: { ids: [], style: 'CHIPS' } },
-  { type: 'PRODUCTS', title: 'On sale now', config: { source: 'SALE', limit: 10, layout: 'GRID', seeAllUrl: '/shop?onSale=1' } },
+  { type: 'PRODUCTS', title: 'On sale now', config: { source: 'SALE', limit: 12, layout: 'GRID', seeAllUrl: '/shop?onSale=1' } },
   { type: 'BANNERS', title: 'Middle banners', config: { mode: 'PLACEMENT', placement: 'HOME_MIDDLE', layout: 'TILES' } },
-  { type: 'PRODUCTS', title: 'New arrivals', config: { source: 'NEW', limit: 10, layout: 'GRID', seeAllUrl: '/shop?sort=newest' } },
+  { type: 'PRODUCTS', title: 'New arrivals', config: { source: 'NEW', limit: 12, layout: 'GRID', seeAllUrl: '/shop?sort=newest' } },
 ];
 
 /** Widget code is saved as written, but limited in size. */

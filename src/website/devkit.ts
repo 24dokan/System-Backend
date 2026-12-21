@@ -3,7 +3,7 @@
 type Endpoint = { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string; auth: 'public' | 'shopper'; summary: string; params?: string; example?: unknown };
 
 export const STORE_API: Endpoint[] = [
-  { method: 'GET', path: '/api/store/pages/:slug', auth: 'public', summary: 'A published page with every block and its data. Use "home" for the home page.', example: { slug: 'home', title: 'Home page', blocks: [{ id: '…', type: 'PRODUCTS', title: 'New arrivals', config: { source: 'NEW', limit: 10 }, data: ['…product cards…'] }] } },
+  { method: 'GET', path: '/api/store/pages/:slug', auth: 'public', summary: 'A published page with every block and its data. Use "home" for the home page.', example: { slug: 'home', title: 'Home page', blocks: [{ id: '…', type: 'PRODUCTS', title: 'New arrivals', config: { source: 'NEW', limit: 12 }, data: ['…product cards…'] }] } },
   { method: 'GET', path: '/api/store/categories', auth: 'public', summary: 'Category tree with live product counts. Empty branches are left out.', example: [{ id: '…', name: 'Beauty', productCount: 42, children: [] }] },
   { method: 'GET', path: '/api/store/products', auth: 'public', summary: 'Product cards with filters and paging.', params: 'search, categoryId, sellerSlug, minPriceMinor, maxPriceMinor, inStock=1, onSale=1, sort=newest|price_asc|price_desc|name, filters (JSON), page, pageSize (max 48)', example: { total: 120, page: 1, pageSize: 24, rows: [{ id: '…', slug: 'linen-shirt', name: 'Linen shirt', priceMinor: 5990, compareAtMinor: 7990, mediaId: '…', seller: { name: 'Urban Threads', slug: 'urban-threads' }, inStock: true }] } },
   { method: 'GET', path: '/api/store/products/:idOrSlug', auth: 'public', summary: 'One product: photos, options, variations with live price and stock, details, related products.' },
@@ -28,7 +28,7 @@ export const STORE_API: Endpoint[] = [
 
 export const BLOCK_DOCS = [
   { type: 'BANNERS', summary: 'Banners from the Marketing > Banners screen.', config: { mode: 'PLACEMENT | PICK', placement: 'HOME_TOP | HOME_MIDDLE | CATEGORY | SIDEBAR (when PLACEMENT)', bannerIds: '[uuid] (when PICK, up to 12)', layout: 'SLIDER | TILES' } },
-  { type: 'PRODUCTS', summary: 'A list of products.', config: { source: 'NEW | SALE | BEST | CATEGORY | SELLER | HAND', categoryId: 'uuid (CATEGORY)', sellerId: 'uuid (SELLER)', productIds: '[uuid] in the order shown (HAND, up to 24)', limit: '1 to 24', layout: 'GRID | ROW', seeAllUrl: 'optional link starting with /' } },
+  { type: 'PRODUCTS', summary: 'A list of products.', config: { source: 'NEW | SALE | BEST | CATEGORY | SELLER | HAND', categoryId: 'uuid (CATEGORY)', sellerId: 'uuid (SELLER)', productIds: '[uuid] in the order shown (HAND, up to 24)', limit: '1 to 60', layout: 'GRID | ROW', seeAllUrl: 'optional link starting with /' } },
   { type: 'CATEGORIES', summary: 'Category shortcuts. An empty list shows every top-level category.', config: { ids: '[uuid] up to 24', style: 'TILES | CHIPS' } },
   { type: 'STORES', summary: 'Featured stores.', config: { sellerIds: '[uuid] up to 12' } },
   { type: 'TEXT', summary: 'A heading and plain text.', config: { heading: 'string', body: 'string', align: 'LEFT | CENTER' } },

@@ -5,6 +5,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { ImageEditor } from '@/components/ImageEditor';
+import { BANNER_SIZES } from '@/components/marketing';
 
 const ACCEPT = 'image/jpeg,image/png,image/webp';
 const MAX_MB = 8;
@@ -24,17 +26,25 @@ export function useBannerPicture(mediaId?: string | null) {
   return url;
 }
 
-export function BannerPicture({ mediaId, onChange }: { mediaId: string; onChange: (id: string) => void }) {
+export function BannerPicture({ mediaId, placement = 'HOME_TOP', onChange }: { mediaId: string; placement?: string; onChange: (id: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const url = useBannerPicture(mediaId || null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [editing, setEditing] = useState<File | null>(null);
+  const size = BANNER_SIZES[placement] ?? BANNER_SIZES.HOME_TOP;
 
-  const pick = async (files: FileList | null) => {
+  const pick = (files: FileList | null) => {
     const file = files?.[0];
+    if (input.current) input.current.value = '';
     if (!file) return;
     setProblem('');
     if (!ACCEPT.split(',').includes(file.type)) { setProblem('Pictures must be JPEG, PNG or WebP.'); return; }
+    setEditing(file); // the editor opens first; its result is what gets uploaded
+  };
+
+  const send = async (file: File) => {
+    setEditing(null);
     if (file.size > MAX_MB * 1024 * 1024) { setProblem(`That picture is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${MAX_MB} MB.`); return; }
     setBusy(true);
     try {
@@ -69,7 +79,9 @@ export function BannerPicture({ mediaId, onChange }: { mediaId: string; onChange
           {busy ? 'Uploading…' : 'Upload a picture'}
         </button>
       )}
+      <p className="mt-1 text-xs text-slate-500">Best size for this spot: <b>{size.w} x {size.h} px</b>. {size.note}</p>
       {problem && <p className="mt-1 text-xs font-medium text-red-700">{problem}</p>}
+      {editing && <ImageEditor file={editing} title="Fit the banner picture" shapes={[{ label: `${size.w} x ${size.h}`, ratio: size.w / size.h, width: size.w }]} onDone={send} onSkip={() => send(editing)} onCancel={() => setEditing(null)} />}
     </div>
   );
 }

@@ -45,7 +45,7 @@ export class ProductsQuery {
   /** JSON list of chosen filter values: [{"kind":"FEATURE","featureId":"…","value":"Cotton"},{"kind":"OPTION","name":"Colour","value":"Red"}] */
   @IsOptional() @IsString() @MaxLength(2000) filters?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(48) pageSize?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(96) pageSize?: number;
 }
 export class FiltersQuery { @IsOptional() @IsUUID() categoryId?: string; }
 

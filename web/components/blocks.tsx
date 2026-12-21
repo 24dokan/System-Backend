@@ -64,12 +64,20 @@ function Banners({ block, preview }: { block: any; preview?: boolean }) {
   );
 }
 
+/** Where "See all" goes when nobody typed a link: the shop page for the same list. */
+function seeAllFor(c: any): string | undefined {
+  if (c?.source === 'NEW') return '/shop?sort=newest';
+  if (c?.source === 'SALE') return '/shop?onSale=1';
+  if (c?.source === 'CATEGORY' && c.categoryId) return `/shop?categoryId=${c.categoryId}`;
+  return undefined;
+}
+
 function Products({ block, preview }: { block: any; preview?: boolean }) {
   const items: any[] = block.data ?? [];
   if (!items.length) return preview ? <><Heading title={block.title} preview off={block.inactive} /><p className="rounded border border-dashed border-slate-300 p-4 text-sm text-slate-500">No products match this block right now.</p></> : null;
   return (
     <>
-      <Heading title={block.title} href={block.config.seeAllUrl} preview={preview} off={block.inactive} />
+      <Heading title={block.title} href={block.config.seeAllUrl || seeAllFor(block.config)} preview={preview} off={block.inactive} />
       {block.config.layout === 'ROW'
         ? <div className="flex gap-3 overflow-x-auto pb-2">{items.map((p) => <div key={p.id} className="w-44 shrink-0 sm:w-52"><ProductCard p={p} /></div>)}</div>
         : <Grid>{items.map((p) => <ProductCard key={p.id} p={p} />)}</Grid>}

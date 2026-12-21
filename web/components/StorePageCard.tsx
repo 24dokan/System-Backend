@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { Card, Field, useAction } from '@/components/ui';
 import Thumb from '@/components/Thumb';
 import { withBase } from '@/lib/base';
+import { ImageEditor, SHAPES } from '@/components/ImageEditor';
 
 async function uploadImage(file: File): Promise<string> {
   const slot = await api<any>('/api/media/upload-url', { body: { filename: file.name, mimeType: file.type, sizeBytes: file.size } });
@@ -16,15 +17,18 @@ async function uploadImage(file: File): Promise<string> {
 function ImageSlot({ label, hint, mediaId, wide, onPicked }: { label: string; hint: string; mediaId?: string | null; wide?: boolean; onPicked: (id: string) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
   const { busy, run } = useAction();
+  const [editing, setEditing] = useState<File | null>(null);
+  const send = async (f: File) => { setEditing(null); await run(async () => onPicked(await uploadImage(f))); };
   return (
     <Field label={label} hint={hint}>
       <div className="flex items-center gap-3">
         <Thumb mediaId={mediaId} size={wide ? 96 : 72} className={wide ? '!w-48' : ''} />
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={async (e) => {
-          const f = e.target.files?.[0]; if (!f) return;
-          await run(async () => onPicked(await uploadImage(f)));
+          const f = e.target.files?.[0];
           if (input.current) input.current.value = '';
+          if (f) setEditing(f);
         }} />
+        {editing && <ImageEditor file={editing} title={`Fit the ${label.toLowerCase()}`} shapes={wide ? SHAPES.wide : SHAPES.logo} onDone={send} onSkip={() => send(editing)} onCancel={() => setEditing(null)} />}
         <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : mediaId ? 'Change picture' : 'Upload picture'}</button>
       </div>
     </Field>

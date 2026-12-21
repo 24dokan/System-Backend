@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Badge, Card, Field, Modal, PageHeader, Problems, useAction, useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { PLACEMENT, dayOf } from '@/components/marketing';
+import { BANNER_SIZES, PLACEMENT, dayOf } from '@/components/marketing';
 import { BannerPicture, useBannerPicture } from '@/components/BannerPicture';
 
 const day = dayOf;
@@ -107,8 +107,10 @@ function BannerForm({ b, onClose, onDone }: { b: any; onClose: () => void; onDon
         </div>
 
         <Field label="Picture" hint="JPEG, PNG or WebP. Wide pictures look best. Leave it out to use the colour instead.">
-          <BannerPicture mediaId={f.mediaId} onChange={(id) => setF({ ...f, mediaId: id })} />
+          <BannerPicture mediaId={f.mediaId} placement={f.placement} onChange={(id) => setF({ ...f, mediaId: id })} />
         </Field>
+
+        <Preview f={f} />
 
         <Field label="Link when clicked">
           <select className="input" value={f.linkKind} onChange={(e) => setF({ ...f, linkKind: e.target.value, linkSellerId: '', linkCampaignId: '' })}>
@@ -148,5 +150,23 @@ function BannerForm({ b, onClose, onDone }: { b: any; onClose: () => void; onDon
         <button className="btn-primary" disabled={busy} onClick={go}>Save banner</button>
       </div>
     </Modal>
+  );
+}
+
+/** The banner as shoppers will see it: same shape as its spot, with the headline over the picture. */
+function Preview({ f }: { f: { title: string; subtitle: string; colour: string; placement: string; mediaId: string } }) {
+  const picture = useBannerPicture(f.mediaId || null);
+  const size = BANNER_SIZES[f.placement] ?? BANNER_SIZES.HOME_TOP;
+  const tall = size.h > size.w;
+  return (
+    <div>
+      <div className="mb-1 text-sm font-medium text-slate-700">Preview <span className="font-normal text-slate-400">({PLACEMENT[f.placement]}, {size.w} x {size.h} px)</span></div>
+      <div className={`relative flex flex-col justify-center overflow-hidden rounded-lg px-5 py-4 text-white ${tall ? 'mx-auto w-48' : 'w-full'}`}
+        style={{ aspectRatio: `${size.w} / ${size.h}`, background: f.colour || '#0f766e', backgroundImage: picture ? `url(${picture})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+        {picture && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />}
+        <div className="relative text-lg font-bold drop-shadow">{f.title || 'Your headline'}</div>
+        {f.subtitle && <div className="relative mt-1 text-xs opacity-95 drop-shadow">{f.subtitle}</div>}
+      </div>
+    </div>
   );
 }

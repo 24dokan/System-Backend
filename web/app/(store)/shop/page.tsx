@@ -8,6 +8,9 @@ import { money, toMinor } from '@/lib/format';
 import { storeApi } from '@/lib/store';
 
 const SORTS: [string, string][] = [['newest', 'Newest'], ['price_asc', 'Price: low to high'], ['price_desc', 'Price: high to low'], ['name', 'Name A-Z']];
+const SIZES = [24, 48, 96];
+/** The page size a shopper chose last time, kept in this browser. */
+function remembered() { try { const n = Number(localStorage.getItem('shopPageSize')); return SIZES.includes(n) ? n : 48; } catch { return 48; } }
 type Chosen = { kind: 'FEATURE' | 'OPTION'; featureId?: string; name?: string; value: string };
 
 function Shop() {
@@ -25,7 +28,8 @@ function Shop() {
   useEffect(() => { storeApi<any[]>(`filters${get('categoryId') ? `?categoryId=${get('categoryId')}` : ''}`).then(setFilters).catch(() => setFilters([])); }, [sp.get('categoryId')]);
   useEffect(() => { setMin(get('min')); setMax(get('max')); }, [sp.get('min'), sp.get('max')]);
 
-  const query = sp.toString();
+  const size = SIZES.includes(Number(get('size'))) ? Number(get('size')) : remembered();
+  const query = sp.toString() + `|${size}`;
   useEffect(() => {
     const q = new URLSearchParams();
     for (const k of ['search', 'categoryId', 'sellerSlug', 'sort', 'filters', 'page']) if (get(k)) q.set(k, get(k));
@@ -34,7 +38,7 @@ function Shop() {
     const lo = toMinor(get('min')), hi = toMinor(get('max'));
     if (lo !== null) q.set('minPriceMinor', String(lo));
     if (hi !== null) q.set('maxPriceMinor', String(hi));
-    q.set('pageSize', '24');
+    q.set('pageSize', String(size));
     setRes(null); setError('');
     storeApi(`products?${q}`).then(setRes).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,9 +121,14 @@ function Shop() {
         </div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-semibold text-slate-900">{title}{res && <span className="ml-2 text-sm font-normal text-slate-500">{res.total} item{res.total === 1 ? '' : 's'}</span>}</h1>
+          <div className="flex items-center gap-2">
+          <select className="input w-auto" value={size} onChange={(e) => { try { localStorage.setItem('shopPageSize', e.target.value); } catch { /* private mode */ } go({ size: e.target.value === '48' ? null : e.target.value }); }} aria-label="Products per page">
+            {SIZES.map((n) => <option key={n} value={n}>{n} per page</option>)}
+          </select>
           <select className="input w-auto" value={get('sort') || 'newest'} onChange={(e) => go({ sort: e.target.value === 'newest' ? null : e.target.value })} aria-label="Sort by">
             {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
+          </div>
         </div>
         {error ? <p className="text-red-600">{error}</p> : !res ? <Spinner /> : res.rows.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">Nothing matches. {anyActive && <button className="underline" onClick={() => router.push('/shop')}>Clear the filters</button>}</div>

@@ -87,7 +87,7 @@ export class CatalogService {
     if (q.inStock) cards = cards.filter((c) => c.inStock);
     if (q.sort === 'price_asc') cards.sort((a, b) => a.priceMinor - b.priceMinor);
     if (q.sort === 'price_desc') cards.sort((a, b) => b.priceMinor - a.priceMinor);
-    const pageSize = q.pageSize ?? 24, page = q.page ?? 1;
+    const pageSize = q.pageSize ?? 48, page = q.page ?? 1;
     return { total: cards.length, page, pageSize, rows: cards.slice((page - 1) * pageSize, page * pageSize), category: q.categoryId ? this.ancestors(all, q.categoryId) : [] };
   }
 

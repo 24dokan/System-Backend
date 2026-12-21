@@ -11,9 +11,9 @@ describe('cleanConfig', () => {
     expect(() => cleanConfig('BANNERS', { mode: 'PICK', bannerIds: [] })).toThrow();
     expect(cleanConfig('BANNERS', { mode: 'PICK', bannerIds: [A, A, B] }).bannerIds).toEqual([A, B]);
   });
-  it('limits product lists to 1-24 and needs the right target', () => {
-    expect(cleanConfig('PRODUCTS', { source: 'NEW', limit: 500 }).limit).toBe(24);
-    expect(cleanConfig('PRODUCTS', { source: 'NEW', limit: 0 }).limit).toBe(10);
+  it('limits product lists to 1-60 and needs the right target', () => {
+    expect(cleanConfig('PRODUCTS', { source: 'NEW', limit: 500 }).limit).toBe(60);
+    expect(cleanConfig('PRODUCTS', { source: 'NEW', limit: 0 }).limit).toBe(12);
     expect(() => cleanConfig('PRODUCTS', { source: 'CATEGORY' })).toThrow();
     expect(() => cleanConfig('PRODUCTS', { source: 'SELLER', sellerId: 'nope' })).toThrow();
     expect(() => cleanConfig('PRODUCTS', { source: 'HAND', productIds: [] })).toThrow();
