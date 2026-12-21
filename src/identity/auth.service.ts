@@ -57,7 +57,8 @@ export class AuthService {
       twoFactorEnabled: row?.twoFactorEnabled ?? false,
       // True when the system makes two-step login compulsory for this role and it is not on yet.
       twoFactorRequired: !(row?.twoFactorEnabled ?? false) && rolesRequiring2fa(this.config.get<string>('REQUIRE_2FA')).includes(user.actingAdminId ? 'ADMIN' : user.role),
-      emailVerified: !!row?.emailVerifiedAt,
+      // Until email sending is set up nobody can confirm an address, so nobody is asked to.
+      emailVerified: !!row?.emailVerifiedAt || !(this.config.get('MAIL_HOST') && this.config.get('PUBLIC_WEB_URL')),
       // Sellers: what this login may do. Owners, and administrators working inside a store, may do everything.
       sellerPermissions: user.role === 'SELLER' ? (user.actingAdminId ? ALL_SELLER_KEYS : (await loadSellerAccess(this.prisma, user.id)).permissions) : undefined,
       superAdmin: access?.superAdmin ?? false,

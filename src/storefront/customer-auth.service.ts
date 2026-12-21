@@ -80,7 +80,7 @@ export class CustomerAuthService {
     const c = await this.prisma.customer.findUnique({ where: { id }, include: { addresses: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] } } });
     if (!c || !c.isActive) throw new UnauthorizedException();
     const { passwordHash, emailVerifiedAt, ...rest } = c;
-    return { ...rest, emailVerified: !!emailVerifiedAt };
+    return { ...rest, emailVerified: !!emailVerifiedAt || !(this.config.get('MAIL_HOST') && this.config.get('PUBLIC_WEB_URL')) };
   }
 
   resendVerification(id: string) { return this.verification.send({ kind: 'CUSTOMER', id }, { strict: true }); }
