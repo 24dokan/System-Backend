@@ -5,9 +5,9 @@ import { Badge, Card, PageHeader, useAction, useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { Pager, Paged, Table, qs, stockLabel, stockTone, useDebounced } from '@/components/inventory';
 
-export const PLACES = [['PLATFORM', 'At 24Dokan'], ['OWN', 'With me'], ['BOTH', 'Both']] as const;
+const PLACES = [['PLATFORM', 'At 24Dokan'], ['OWN', 'With me'], ['BOTH', 'Both']] as const;
 /** What can be sold now for one variation, from where its product keeps stock. */
-export const sellNow = (r: any) => (r.stockLocation === 'OWN' ? r.ownStock : r.stockLocation === 'BOTH' ? r.available + r.ownStock : r.available);
+const sellNow = (r: any) => (r.stockLocation === 'OWN' ? r.ownStock : r.stockLocation === 'BOTH' ? r.available + r.ownStock : r.available);
 
 /** The number of units the seller keeps themselves; saved when they leave the box. */
 function OwnCount({ r, editable, onSaved }: { r: any; editable: boolean; onSaved: () => void }) {
