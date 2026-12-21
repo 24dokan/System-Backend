@@ -1,4 +1,4 @@
-import { buildMime, cleanHeader, hashToken, isMailAddress, newToken, verifyEmailMail } from './mail.rules';
+import { buildMime, cleanHeader, confirmPasswordMail, hashToken, isMailAddress, newToken, passwordChangedMail, verifyEmailMail } from './mail.rules';
 
 describe('mail rules', () => {
   it('makes long unique tokens and stores only a hash', () => {
@@ -32,5 +32,13 @@ describe('mail rules', () => {
     expect(raw).toContain('Content-Type: multipart/alternative');
     expect(raw).toContain(Buffer.from('hello').toString('base64'));
     expect(raw.split('\r\n').every((l) => l.length <= 998)).toBe(true);
+  });
+  it('writes the password emails: the link only in the confirmation, never the password', () => {
+    const c = confirmPasswordMail('a@b.co', 'Ann', 'https://x.test/confirm-password?token=abc');
+    expect(c.text).toContain('https://x.test/confirm-password?token=abc');
+    expect(c.text).toContain('old password stays in place');
+    const d = passwordChangedMail('a@b.co', '<i>Ann</i>');
+    expect(d.html).not.toContain('<i>Ann</i>');
+    expect(d.text).not.toContain('http');
   });
 });

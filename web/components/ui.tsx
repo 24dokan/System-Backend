@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { createContext, useContext, useState, ReactNode, useCallback, useEffect } from 'react';
+import { createContext, useContext, useState, ReactNode, useCallback, useEffect, useRef } from 'react';
 
 // ---------- toasts ----------
 const ToastCtx = createContext<(msg: string, kind?: 'ok' | 'err') => void>(() => {});
@@ -105,12 +105,16 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="p-8 text-center text-sm text-slate-500">{children}</div>;
 }
 
+/** Open windows, oldest first. Escape closes only the newest, so a window opened on top of another does not take it down too. */
+const openModals: symbol[] = [];
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const id = useRef(Symbol('modal')).current;
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    openModals.push(id);
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && openModals[openModals.length - 1] === id) onClose(); };
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
+    return () => { window.removeEventListener('keydown', h); const i = openModals.indexOf(id); if (i >= 0) openModals.splice(i, 1); };
+  }, [onClose, id]);
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 pt-16" onMouseDown={onClose}>
       <div className={`card w-full ${wide ? 'max-w-3xl' : 'max-w-lg'}`} onMouseDown={(e) => e.stopPropagation()}>

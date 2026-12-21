@@ -6,17 +6,22 @@ import { Throttle } from '../common/throttle';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailVerificationService } from './email-verification.service';
 import { MailService } from './mail.service';
+import { PasswordChangeService } from './password-change.service';
 
 class VerifyDto { @IsString() @MinLength(20) @MaxLength(100) token: string; }
 class TestMailDto { @IsEmail() to: string; }
 
 @Controller('email')
 export class MailController {
-  constructor(private verification: EmailVerificationService, private mail: MailService, private prisma: PrismaService) {}
+  constructor(private verification: EmailVerificationService, private passwords: PasswordChangeService, private mail: MailService, private prisma: PrismaService) {}
 
   /** Opened from the link in the email. Works for shoppers and for sellers and staff alike. */
   @Public() @Throttle(30, 15 * 60) @Post('verify') @HttpCode(200)
   verify(@Body() dto: VerifyDto) { return this.verification.verify(dto.token); }
+
+  /** Opened from the link in the password-change email. */
+  @Public() @Throttle(30, 15 * 60) @Post('confirm-password') @HttpCode(200)
+  confirmPassword(@Body() dto: VerifyDto) { return this.passwords.confirm(dto.token); }
 
   @Permission('email.manage') @Get('status') status() { return this.mail.status(); }
 

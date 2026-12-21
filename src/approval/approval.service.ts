@@ -124,11 +124,11 @@ export class ApprovalService {
     return this.prisma.product.findUnique({ where: { id: productId } });
   }
 
-  async reject(admin: AuthUser, productId: string, reason: string) {
+  async reject(admin: AuthUser, productId: string, reason: string, notify = true) {
     const p = await this.prisma.product.findUnique({ where: { id: productId } });
     if (!p) throw new NotFoundException('Product not found');
     await this.prisma.$transaction((tx) => this.transition(tx, productId, 'REJECT', 'REJECT', admin.id, p.status, {}, reason));
-    await this.notifications.notify(p.sellerId, { kind: 'PRODUCT_REJECTED', title: `"${p.name}" was not approved`, body: reason, link: `/seller/products/${p.id}` });
+    if (notify) await this.notifications.notify(p.sellerId, { kind: 'PRODUCT_REJECTED', title: `"${p.name}" was not approved`, body: reason, link: `/seller/products/${p.id}` });
     return this.prisma.product.findUnique({ where: { id: productId } });
   }
 
@@ -164,6 +164,33 @@ export class ApprovalService {
     return { approved, failed };
   }
 
+  /**
+   * Rejects many with one reason. Each is decided on its own (one already decided is reported, the rest still go),
+   * and each seller gets one notification carrying the reason.
+   */
+  async bulkReject(admin: AuthUser, productIds: string[], revisionIds: string[], reason: string) {
+    const rejected = { products: 0, revisions: 0 };
+    const failed: { id: string; name: string; kind: 'product' | 'revision'; reason: string }[] = [];
+    const perSeller = new Map<string, { products: number; revisions: number }>();
+    const bump = (sellerId: string, k: 'products' | 'revisions') => { const e = perSeller.get(sellerId) ?? { products: 0, revisions: 0 }; e[k]++; perSeller.set(sellerId, e); };
+    const why = (e: unknown) => (e instanceof Error ? e.message : 'Could not be rejected');
+    for (const id of [...new Set(productIds)]) {
+      const p = await this.prisma.product.findUnique({ where: { id }, select: { name: true, sellerId: true } });
+      try { await this.reject(admin, id, reason, false); rejected.products++; bump(p!.sellerId, 'products'); }
+      catch (e) { failed.push({ id, name: p?.name ?? id, kind: 'product', reason: why(e) }); }
+    }
+    for (const id of [...new Set(revisionIds)]) {
+      const r = await this.prisma.productRevision.findUnique({ where: { id }, select: { product: { select: { name: true, sellerId: true } } } });
+      try { await this.rejectRevision(admin, id, reason, false); rejected.revisions++; bump(r!.product.sellerId, 'revisions'); }
+      catch (e) { failed.push({ id, name: r?.product.name ?? id, kind: 'revision', reason: why(e) }); }
+    }
+    for (const [sellerId, n] of perSeller) {
+      const parts = [n.products && `${n.products} new product${n.products === 1 ? '' : 's'} not approved`, n.revisions && `${n.revisions} change${n.revisions === 1 ? '' : 's'} not approved`].filter(Boolean);
+      await this.notifications.notify(sellerId, { kind: 'PRODUCTS_REJECTED', title: parts.join(', '), body: reason, link: '/seller/products' });
+    }
+    return { rejected, failed };
+  }
+
   async approveRevision(admin: AuthUser, revisionId: string, notify = true) {
     const rev = await this.prisma.productRevision.findUnique({ where: { id: revisionId }, include: { product: true } });
     if (!rev) throw new NotFoundException('Revision not found');
@@ -187,7 +214,7 @@ export class ApprovalService {
     return this.prisma.product.findUnique({ where: { id: rev.productId } });
   }
 
-  async rejectRevision(admin: AuthUser, revisionId: string, reason: string) {
+  async rejectRevision(admin: AuthUser, revisionId: string, reason: string, notify = true) {
     const rev = await this.prisma.productRevision.findUnique({ where: { id: revisionId }, include: { product: true } });
     if (!rev) throw new NotFoundException('Revision not found');
     if (rev.status !== 'PENDING') throw new ConflictException('Revision already decided');
@@ -198,7 +225,7 @@ export class ApprovalService {
       // The live product goes back to APPROVED, unchanged.
       await this.transition(tx, rev.productId, 'REVISION_REJECT', 'REVISION_REJECT', admin.id, rev.product.status, {}, reason);
     });
-    await this.notifications.notify(rev.product.sellerId, { kind: 'EDIT_REJECTED', title: `Your changes to "${rev.product.name}" were not approved`, body: reason, link: `/seller/products/${rev.productId}` });
+    if (notify) await this.notifications.notify(rev.product.sellerId, { kind: 'EDIT_REJECTED', title: `Your changes to "${rev.product.name}" were not approved`, body: reason, link: `/seller/products/${rev.productId}` });
     return this.prisma.product.findUnique({ where: { id: rev.productId } });
   }
 }

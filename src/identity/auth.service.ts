@@ -1,6 +1,7 @@
 import { loadSellerAccess } from '../team/seller-access';
 import { ALL_SELLER_KEYS } from '../team/seller-permissions';
 import { EmailVerificationService } from '../mail/email-verification.service';
+import { PasswordChangeService } from '../mail/password-change.service';
 import { cleanProfile, missingFields } from '../sellers/profile.rules';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -40,6 +41,7 @@ export class AuthService {
     private perms: PermissionsService,
     private revoked: RevokedSessions,
     private verification: EmailVerificationService,
+    private passwords: PasswordChangeService,
   ) {}
 
   /** Who is logged in, including what an administrator or staff member is allowed to do (for hiding screens). */
@@ -165,10 +167,17 @@ export class AuthService {
     if (!this.limiter.allowed(`pw:${userId}`, this.PER_EMAIL)) throw new ForbiddenException('Too many attempts. Please wait 15 minutes.');
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     if (!(await argon2.verify(user.passwordHash, dto.current))) throw new BadRequestException('Your current password is not right');
+    const newHash = await argon2.hash(dto.password);
+    // With email connected the change waits for the emailed link; the old password stays until then.
+    if (this.passwords.enabled) {
+      const r = await this.passwords.request({ kind: 'USER', id: userId }, newHash);
+      this.limiter.reset(`pw:${userId}`);
+      return { ok: true, pending: true, email: r.email };
+    }
     // Changing the password signs the other devices out, which is the point of changing it.
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: await argon2.hash(dto.password), tokenVersion: { increment: 1 } },
+      data: { passwordHash: newHash, tokenVersion: { increment: 1 } },
     });
     this.revoked.revoke(userId);
     this.limiter.reset(`pw:${userId}`);

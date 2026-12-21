@@ -29,6 +29,11 @@ export class QueueQuery {
 }
 
 /** Ids picked in the review queue. At least one of the two lists must have something in it. */
+export class BulkRejectDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(300) @IsUUID(undefined, { each: true }) productIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(300) @IsUUID(undefined, { each: true }) revisionIds?: string[];
+  @IsString() @MinLength(3) @MaxLength(1000) reason: string;
+}
 export class BulkApproveDto {
   @IsOptional() @IsArray() @ArrayMaxSize(300) @IsUUID(undefined, { each: true }) productIds?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(300) @IsUUID(undefined, { each: true }) revisionIds?: string[];

@@ -14,6 +14,7 @@ export default function Account() {
   const [optIn, setOptIn] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [pw, setPw] = useState({ current: '', password: '' });
+  const [pwNote, setPwNote] = useState('');
   useEffect(() => { if (user) { setName(user.name); setPhone(user.phone ?? ''); setOptIn(user.marketingOptIn); } }, [user?.id]);
   if (loading) return <Spinner />;
   if (!user) return <NeedLogin next="/account" />;
@@ -55,7 +56,8 @@ export default function Account() {
           <Field label="Current password"><input className="input" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
           <Field label="New password (10+ characters)"><input className="input" type="password" autoComplete="new-password" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} /></Field>
         </div>
-        <button className="btn-secondary" disabled={busy || !pw.current || pw.password.length < 10} onClick={async () => { if (await run(() => storeApi('me/password', { body: pw }).then(() => true), 'Password changed')) setPw({ current: '', password: '' }); }}>Change password</button>
+        {pwNote && <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{pwNote}</div>}
+        <button className="btn-secondary" disabled={busy || !pw.current || pw.password.length < 10} onClick={async () => { const r: any = await run(() => storeApi('me/password', { body: pw })); if (r) { setPw({ current: '', password: '' }); setPwNote(r.pending ? `We sent a link to ${r.email}. Your new password takes effect when you open it (within an hour). Until then your old password still works.` : 'Your password has been changed.'); } }}>Change password</button>
       </section>
     </div>
   );

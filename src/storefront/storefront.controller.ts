@@ -89,7 +89,7 @@ export class ShopperController {
   }
   @Throttle(10, 15 * 60) @Post('auth/resend-verification') @HttpCode(200) resendVerification(@CurrentUser() u: Shopper) { return this.auth.resendVerification(u.id); }
   @Patch('me') update(@CurrentUser() u: Shopper, @Body() dto: UpdateMeDto) { return this.auth.update(u.id, dto); }
-  @Throttle(10, 15 * 60) @Post('me/password') @HttpCode(204) password(@CurrentUser() u: Shopper, @Body() dto: ChangePasswordDto) { return this.auth.changePassword(u.id, dto); }
+  @Throttle(10, 15 * 60) @Post('me/password') @HttpCode(200) password(@CurrentUser() u: Shopper, @Body() dto: ChangePasswordDto) { return this.auth.changePassword(u.id, dto); }
 
   @Post('addresses') addAddress(@CurrentUser() u: Shopper, @Body() dto: AddressDto) { return this.auth.addAddress(u.id, dto); }
   @Put('addresses/:id') updateAddress(@CurrentUser() u: Shopper, @Param('id', uuid()) id: string, @Body() dto: AddressDto) { return this.auth.updateAddress(u.id, id, dto); }

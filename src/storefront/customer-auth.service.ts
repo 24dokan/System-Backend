@@ -6,6 +6,7 @@ import { AttemptLimiter } from '../common/attempt-limiter';
 import { RevokedSessions } from '../common/revoked-sessions';
 import { normaliseEmail } from '../customers/customers.rules';
 import { EmailVerificationService } from '../mail/email-verification.service';
+import { PasswordChangeService } from '../mail/password-change.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddressDto, ChangePasswordDto, LoginDto, RegisterDto, UpdateMeDto } from './dto/storefront.dto';
 
@@ -17,7 +18,7 @@ export class CustomerAuthService {
   private limiter = new AttemptLimiter(10, 15 * 60_000);
   private readonly PER_EMAIL = 10;
   private readonly PER_IP = 20;
-  constructor(private prisma: PrismaService, private jwt: JwtService, private config: ConfigService, private revoked: RevokedSessions, private verification: EmailVerificationService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private config: ConfigService, private revoked: RevokedSessions, private verification: EmailVerificationService, private passwords: PasswordChangeService) {}
 
   async register(dto: RegisterDto, ip: string) {
     if (!this.limiter.allowed(`reg:${ip}`, this.PER_EMAIL)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
@@ -94,10 +95,18 @@ export class CustomerAuthService {
     if (!this.limiter.allowed(`pw:${id}`, this.PER_EMAIL)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
     const c = await this.prisma.customer.findUnique({ where: { id } });
     if (!c?.passwordHash || !(await argon2.verify(c.passwordHash, dto.current))) throw new BadRequestException('Your current password is not right');
+    const newHash = await argon2.hash(dto.password);
+    // With email connected the change waits for the emailed link; the old password stays until then.
+    if (this.passwords.enabled) {
+      const r = await this.passwords.request({ kind: 'CUSTOMER', id }, newHash);
+      this.limiter.reset(`pw:${id}`);
+      return { pending: true, email: r.email };
+    }
     // Changing the password signs the other devices out, which is the point of changing it.
-    await this.prisma.customer.update({ where: { id }, data: { passwordHash: await argon2.hash(dto.password), tokenVersion: { increment: 1 } } });
+    await this.prisma.customer.update({ where: { id }, data: { passwordHash: newHash, tokenVersion: { increment: 1 } } });
     this.revoked.revoke(id);
     this.limiter.reset(`pw:${id}`);
+    return { pending: false };
   }
 
   private async syncSubscription(customerId: string, email: string, name: string, on: boolean) {

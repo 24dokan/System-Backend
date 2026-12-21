@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDP
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Roles, AdminPermission, Permission } from '../common/roles.decorator';
 import { ApprovalService } from './approval.service';
-import { BulkApproveDto, CreateRevisionDto, QueueQuery, RejectDto } from './dto/approval.dto';
+import { BulkApproveDto, BulkRejectDto, CreateRevisionDto, QueueQuery, RejectDto } from './dto/approval.dto';
 
 @Controller()
 export class ApprovalController {
@@ -27,6 +27,13 @@ export class ApprovalController {
   // ----- admin -----
   @Permission('products.review') @Get('approval/queue')
   queue(@Query() q: QueueQuery) { return this.approval.queue(q.page, q.pageSize); }
+
+  @Permission('products.review') @Post('approval/bulk-reject') @HttpCode(200)
+  bulkReject(@CurrentUser() u: AuthUser, @Body() dto: BulkRejectDto) {
+    const products = dto.productIds ?? [], revisions = dto.revisionIds ?? [];
+    if (!products.length && !revisions.length) throw new BadRequestException('Choose at least one product to reject');
+    return this.approval.bulkReject(u, products, revisions, dto.reason.trim());
+  }
 
   @Permission('products.review') @Post('approval/bulk-approve') @HttpCode(200)
   bulkApprove(@CurrentUser() u: AuthUser, @Body() dto: BulkApproveDto) {

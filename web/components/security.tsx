@@ -108,21 +108,23 @@ export function TwoFactorCard() {
 export function PasswordCard() {
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<null | { pending: boolean; email?: string }>(null);
   const { busy, run } = useAction();
 
   const save = () => run(async () => {
-    await api('/api/auth/change-password', { body: { current, password } });
+    const r = await api<any>('/api/auth/change-password', { body: { current, password } });
     setCurrent('');
     setPassword('');
-    setDone(true);
+    setDone({ pending: !!r?.pending, email: r?.email });
   });
 
   return (
     <Card title="Your password">
       <div className="space-y-3 p-4">
         <p className="text-sm text-slate-600">Changing your password signs you out on every other device.</p>
-        {done && <div className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">Your password has been changed.</div>}
+        {done && (done.pending
+          ? <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">We sent a link to <b>{done.email}</b>. Your new password takes effect when you open it (within an hour). Until then your old password still works.</div>
+          : <div className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">Your password has been changed.</div>)}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Current password"><input className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
           <Field label="New password" hint="At least 10 characters"><input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>

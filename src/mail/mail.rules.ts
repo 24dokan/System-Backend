@@ -20,6 +20,23 @@ export function verifyEmailMail(to: string, name: string | null | undefined, lin
   return { to, subject: 'Confirm your email for 24Dokan', text, html };
 }
 
+export const PASSWORD_MINUTES = 60;
+/** At most this many password-change emails to one address in an hour. */
+export const PASSWORD_PER_HOUR = 5;
+
+export function confirmPasswordMail(to: string, name: string | null | undefined, link: string): Mail {
+  const hi = name?.trim() ? `Hello ${name.trim()},` : 'Hello,';
+  const text = `${hi}\n\nSomeone asked to change the password of your 24Dokan account. To confirm it was you, open this link:\n${link}\n\nThe link works for ${PASSWORD_MINUTES} minutes. Until you open it, your old password stays in place. If this was not you, ignore this email and consider changing your password.\n\n24Dokan`;
+  const html = `<p>${esc(hi)}</p><p>Someone asked to change the password of your 24Dokan account. To confirm it was you:</p><p><a href="${esc(link)}" style="display:inline-block;padding:10px 18px;background:#0f766e;color:#fff;border-radius:6px;text-decoration:none">Confirm the new password</a></p><p style="color:#475569;font-size:13px">Or copy this link into your browser:<br>${esc(link)}</p><p style="color:#475569;font-size:13px">The link works for ${PASSWORD_MINUTES} minutes. Until you open it, your old password stays in place. If this was not you, ignore this email and consider changing your password.</p><p>24Dokan</p>`;
+  return { to, subject: 'Confirm your new 24Dokan password', text, html };
+}
+
+export function passwordChangedMail(to: string, name: string | null | undefined): Mail {
+  const hi = name?.trim() ? `Hello ${name.trim()},` : 'Hello,';
+  const text = `${hi}\n\nThe password of your 24Dokan account was just changed, and you were signed out on your other devices. If this was not you, contact us straight away.\n\n24Dokan`;
+  return { to, subject: 'Your 24Dokan password was changed', text, html: `<p>${esc(hi)}</p><p>The password of your 24Dokan account was just changed, and you were signed out on your other devices. If this was not you, contact us straight away.</p><p>24Dokan</p>` };
+}
+
 /** Subjects and addresses go into mail headers, where a line break would let someone add headers of their own. */
 export function cleanHeader(v: string) { return v.replace(/[\r\n]+/g, ' ').trim(); }
 export function isMailAddress(v: string) { return /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(v) && v.length <= 254; }

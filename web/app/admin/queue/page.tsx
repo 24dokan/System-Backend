@@ -22,11 +22,17 @@ export default function Queue() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState<{ products: string[]; revisions: string[]; label: string } | null>(null);
   const [outcome, setOutcome] = useState<any>(null);
+  const [bulkRejecting, setBulkRejecting] = useState<{ products: string[]; revisions: string[]; label: string } | null>(null);
   const toggle = (key: string) => setPicked((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
   const bulkApprove = async (products: string[], revisions: string[]) => {
     const r = await run(() => api<any>('/api/approval/bulk-approve', { body: { productIds: products, revisionIds: revisions } }));
     setConfirming(null);
-    if (r) { setOutcome(r); setPicked(new Set()); reload(); }
+    if (r) { setOutcome({ ...r, verb: 'approved' }); setPicked(new Set()); reload(); }
+  };
+  const bulkReject = async (products: string[], revisions: string[], reason: string) => {
+    const r = await run(() => api<any>('/api/approval/bulk-reject', { body: { productIds: products, revisionIds: revisions, reason } }));
+    setBulkRejecting(null);
+    if (r) { setOutcome({ approved: r.rejected, failed: r.failed, verb: 'rejected' }); setPicked(new Set()); reload(); }
   };
 
   const approve = async (t: Target) => {
@@ -99,6 +105,10 @@ export default function Queue() {
             onClick={() => setConfirming({ products: pickedIds('p'), revisions: pickedIds('r'), label: `${tickedHere.length} selected item${tickedHere.length === 1 ? '' : 's'} from ${chosen.name}` })}>
             Approve selected ({tickedHere.length})
           </button>
+          <button className="btn-secondary" disabled={busy || tickedHere.length === 0}
+            onClick={() => setBulkRejecting({ products: pickedIds('p'), revisions: pickedIds('r'), label: `${tickedHere.length} selected item${tickedHere.length === 1 ? '' : 's'} from ${chosen.name}` })}>
+            Reject selected ({tickedHere.length})
+          </button>
         </div>
       )}
 
@@ -147,6 +157,7 @@ export default function Queue() {
         );
       })}
       {confirming && <Confirm c={confirming} busy={busy} onClose={() => setConfirming(null)} onGo={() => bulkApprove(confirming.products, confirming.revisions)} />}
+      {bulkRejecting && <BulkReject c={bulkRejecting} busy={busy} onClose={() => setBulkRejecting(null)} onGo={(reason) => bulkReject(bulkRejecting.products, bulkRejecting.revisions, reason)} />}
       {rejecting && <Reject target={rejecting} onClose={() => setRejecting(null)} onDone={() => { setRejecting(null); reload(); }} />}
     </>
   );
@@ -168,6 +179,20 @@ function Reject({ target, onClose, onDone }: { target: Target; onClose: () => vo
   );
 }
 
+/** One reason for everything ticked. The seller sees it in a single notification. */
+function BulkReject({ c, busy, onClose, onGo }: { c: { products: string[]; revisions: string[]; label: string }; busy: boolean; onClose: () => void; onGo: (reason: string) => void }) {
+  const [reason, setReason] = useState('');
+  const n = c.products.length + c.revisions.length;
+  return (
+    <Modal title={`Reject ${n} item${n === 1 ? '' : 's'}?`} onClose={onClose}>
+      <p className="mb-3 text-sm text-slate-600">This rejects {c.label}. The seller gets one notification with this reason, so make it useful for all of them.</p>
+      <Field label="Reason (shown to the seller)"><textarea className="input min-h-28" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+      <div className="mt-4 flex justify-end gap-2"><button className="btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn-danger" disabled={busy || reason.trim().length < 3} onClick={() => onGo(reason.trim())}>{busy ? 'Rejecting…' : `Reject ${n}`}</button></div>
+    </Modal>
+  );
+}
+
 function Confirm({ c, busy, onClose, onGo }: { c: { products: string[]; revisions: string[]; label: string }; busy: boolean; onClose: () => void; onGo: () => void }) {
   const n = c.products.length + c.revisions.length;
   return (
@@ -185,7 +210,7 @@ function Outcome({ outcome, onClose }: { outcome: any; onClose: () => void }) {
   return (
     <div className={`mb-4 rounded-md p-3 text-sm ${failed.length ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900'}`}>
       <div className="flex items-start justify-between gap-3">
-        <b>{approved.products} product{approved.products === 1 ? '' : 's'} and {approved.revisions} change{approved.revisions === 1 ? '' : 's'} approved{failed.length ? `, ${failed.length} could not be` : ''}.</b>
+        <b>{approved.products} product{approved.products === 1 ? '' : 's'} and {approved.revisions} change{approved.revisions === 1 ? '' : 's'} {outcome.verb ?? 'approved'}{failed.length ? `, ${failed.length} could not be` : ''}.</b>
         <button className="text-xs underline" onClick={onClose}>Close</button>
       </div>
       {failed.length > 0 && <ul className="mt-1 list-disc pl-5">{failed.map((f: any) => <li key={f.id}>{f.name}: {f.reason}</li>)}</ul>}

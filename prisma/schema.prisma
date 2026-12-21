@@ -1384,6 +1384,8 @@ model EmailToken {
   userId     String?
   customerId String?
   tokenHash  String    @unique
+  /// What the link will do once opened. For a password change: the new password, already hashed.
+  payload    String?
   expiresAt  DateTime
   usedAt     DateTime?
   createdAt  DateTime  @default(now())
