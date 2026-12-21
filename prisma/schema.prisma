@@ -35,6 +35,8 @@ model User {
   twoFactorEnabled Boolean @default(false)
   /// Raised to sign every refresh token out: on logout, on a password change, and when two-step login changes.
   tokenVersion Int      @default(0)
+  /// Set when the person opened the link we emailed to this address. A new address starts unverified.
+  emailVerifiedAt DateTime?
   /// The currency this person's new orders start in. Empty means the system's base currency.
   defaultCurrency String?
   createdAt    DateTime @default(now())
@@ -1021,6 +1023,7 @@ model Customer {
   @@index([groupId])
   @@index([createdAt])
   passwordHash String? // empty for customers added by staff, who cannot log in yet
+  emailVerifiedAt DateTime?
   /// Raised to sign every refresh token out: on logout and on a password change.
   tokenVersion Int     @default(0)
   addresses CustomerAddress[]
@@ -1347,4 +1350,41 @@ model Notification {
   seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
 
   @@index([sellerId, readAt, createdAt])
+}
+
+// ---------- email ----------
+enum EmailStatus {
+  SENT
+  FAILED
+  /// Email is not connected yet, so the message was written down instead of sent.
+  LOGGED
+}
+
+/// One row for every email the system tried to send. The body is not kept: it can hold a sign-in link.
+model EmailLog {
+  id        String      @id @default(uuid())
+  to        String
+  subject   String
+  kind      String
+  status    EmailStatus
+  error     String?
+  createdAt DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([to])
+}
+
+/// A link emailed to prove an address is read by its owner. Only a hash of the token is kept.
+model EmailToken {
+  id         String    @id @default(uuid())
+  kind       String
+  email      String
+  userId     String?
+  customerId String?
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
 }

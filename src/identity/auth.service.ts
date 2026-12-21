@@ -1,3 +1,4 @@
+import { EmailVerificationService } from '../mail/email-verification.service';
 import { cleanProfile, missingFields } from '../sellers/profile.rules';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -36,6 +37,7 @@ export class AuthService {
     private config: ConfigService,
     private perms: PermissionsService,
     private revoked: RevokedSessions,
+    private verification: EmailVerificationService,
   ) {}
 
   /** Who is logged in, including what an administrator or staff member is allowed to do (for hiding screens). */
@@ -48,6 +50,7 @@ export class AuthService {
       name: row?.name ?? null,
       staffRole: row?.staffRole?.name ?? null,
       twoFactorEnabled: row?.twoFactorEnabled ?? false,
+      emailVerified: !!row?.emailVerifiedAt,
       superAdmin: access?.superAdmin ?? false,
       permissions: access?.permissions ?? [],
     };
@@ -82,8 +85,12 @@ export class AuthService {
       await tx.sellerProfile.create({ data: { ...data, sellerId: seller.id, completedAt: missingFields(data).length === 0 ? new Date() : null } });
       return tx.user.create({ data: { email, passwordHash, role: 'SELLER', sellerId: seller.id, name: fullName || null } });
     });
+    await this.verification.sendQuietly({ kind: 'USER', id: user.id });
     return this.issueTokens(user);
   }
+
+  /** For the signed-in person who has not confirmed their address yet. */
+  resendVerification(userId: string) { return this.verification.send({ kind: 'USER', id: userId }, { strict: true }); }
 
   async login(dto: LoginDto, ip = 'unknown') {
     const email = dto.email.toLowerCase();

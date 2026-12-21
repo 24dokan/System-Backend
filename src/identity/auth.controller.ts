@@ -53,6 +53,9 @@ export class AuthController {
     return this.auth.logout(user.id);
   }
 
+  @Throttle(10, 15 * 60) @Post('resend-verification') @HttpCode(200)
+  resendVerification(@CurrentUser() user: AuthUser) { return this.auth.resendVerification(user.id); }
+
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user);

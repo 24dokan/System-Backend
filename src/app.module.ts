@@ -33,6 +33,7 @@ import { StorefrontModule } from './storefront/storefront.module';
 import { WebsiteModule } from './website/website.module';
 import { AuditModule } from './audit/audit.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { MailModule } from './mail/mail.module';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { ThrottleGuard } from './common/throttle';
 import { CommonModule } from './common/common.module';
@@ -63,7 +64,7 @@ import { ActingAsGuard } from './common/acting-as.guard';
     TranslationsModule,
     AccountingModule,
     DiscrepanciesModule,
-    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule, WebsiteModule, AuditModule, NotificationsModule,
+    TeamModule, CustomersModule, MarketingModule, AffiliatesModule, StorefrontModule, WebsiteModule, AuditModule, NotificationsModule, MailModule,
   ],
   providers: [
     // Order matters: authenticate first, then check roles, then check permissions, then count the request.

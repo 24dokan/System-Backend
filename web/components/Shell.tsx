@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { Acting, getActing, setActing } from '@/lib/acting';
 import { useAuth } from '@/lib/auth';
 import { withBase } from '@/lib/base';
-import { Spinner } from './ui';
+import { Spinner, useAction } from './ui';
 
 type Item = { href: string; label: string; perm?: string };
 type Group = { title?: string; items: Item[] };
@@ -58,7 +58,7 @@ const ADMIN_NAV: Group[] = [
     { href: '/admin/income', label: 'Platform income', perm: 'accounting.view' },
   ] },
   { title: 'Reports', items: [{ href: '/admin/reports', label: 'Sales reports', perm: 'reports.view' }, { href: '/admin/discrepancies', label: 'Discrepancies', perm: 'reports.view' }] },
-  { title: 'Settings', items: [{ href: '/admin/packages', label: 'Packages', perm: 'packages.manage' }, { href: '/admin/bank', label: 'Bank details', perm: 'bank.manage' }, { href: '/admin/currencies', label: 'Currencies', perm: 'currency.manage' }] },
+  { title: 'Settings', items: [{ href: '/admin/packages', label: 'Packages', perm: 'packages.manage' }, { href: '/admin/bank', label: 'Bank details', perm: 'bank.manage' }, { href: '/admin/currencies', label: 'Currencies', perm: 'currency.manage' }, { href: '/admin/email', label: 'Email', perm: 'email.manage' }] },
   { title: 'Staff', items: [
     { href: '/admin/staff', label: 'Staff', perm: 'staff.manage' }, { href: '/admin/roles', label: 'Roles & permissions', perm: 'roles.manage' },
     { href: '/admin/audit', label: 'Audit log', perm: 'audit.view' }, { href: '/admin/security', label: 'Your sign-in' },
@@ -101,6 +101,7 @@ export default function Shell({ role, children }: { role: 'ADMIN' | 'SELLER'; ch
           </div>
         )}
         <TopBar role={role} user={user} onLogout={logout} nav={nav} active={active} />
+        {user.emailVerified === false && !asSeller && <VerifyBar email={user.email} />}
         <main className="w-full p-4 md:px-8 md:py-5"><Repaint>{children}</Repaint></main>
       </div>
     </CurrencyView>
@@ -187,5 +188,17 @@ function Bell() {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>
       {unread > 0 && <span className="absolute -right-1 -top-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-white px-1 text-[11px] font-bold text-brand">{unread > 99 ? '99+' : unread}</span>}
     </Link>
+  );
+}
+
+/** Shown until the person opens the link we emailed. They can still work; it is a reminder, not a lock. */
+function VerifyBar({ email }: { email: string }) {
+  const { busy, run } = useAction();
+  const [done, setDone] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden md:px-8">
+      <span>{done ? `A new link is on its way to ${email}.` : `Please confirm your email address. We sent a link to ${email}.`}</span>
+      {!done && <button className="rounded border border-amber-700 px-3 py-1 font-medium hover:bg-amber-100" disabled={busy} onClick={async () => { if (await run(() => api('/api/auth/resend-verification', { method: 'POST', body: {} }).then(() => true), 'Link sent')) setDone(true); }}>Send the link again</button>}
+    </div>
   );
 }

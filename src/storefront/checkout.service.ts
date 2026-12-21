@@ -1,5 +1,6 @@
 import { NotificationsService } from '../notifications/notifications.service';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuthUser } from '../common/current-user.decorator';
 import { referralAmount } from '../affiliates/affiliates.rules';
 import { FulfilmentService } from '../orders/fulfilment.service';
@@ -11,7 +12,7 @@ import { addressText, pickWarehouse } from './storefront.rules';
 
 @Injectable()
 export class CheckoutService {
-  constructor(private prisma: PrismaService, private pricing: PricingService, private orders: OrdersService, private fulfil: FulfilmentService, private notifications: NotificationsService) {}
+  constructor(private prisma: PrismaService, private pricing: PricingService, private orders: OrdersService, private fulfil: FulfilmentService, private notifications: NotificationsService, private config: ConfigService) {}
 
   /** Turns the saved basket into one order per seller. All orders are made together or none are. */
   async checkout(customerId: string, dto: CheckoutDto) {
@@ -21,6 +22,8 @@ export class CheckoutService {
       this.prisma.cart.findFirst({ where: { customerId, status: 'ACTIVE' }, orderBy: { updatedAt: 'desc' }, include: { items: true } }),
     ]);
     if (!customer?.isActive) throw new BadRequestException('Your account is not active');
+    // Off until email works on the server (REQUIRE_VERIFIED_EMAIL=true), because nobody could order otherwise.
+    if (this.config.get('REQUIRE_VERIFIED_EMAIL') === 'true' && !customer.emailVerifiedAt) throw new ForbiddenException('Please confirm your email address first. We sent you a link; you can ask for a new one in your account.');
     if (!address) throw new BadRequestException('Choose a delivery address');
     if (!cart?.items.length) throw new BadRequestException('Your basket is empty');
 

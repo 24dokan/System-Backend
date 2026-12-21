@@ -20,9 +20,15 @@ export default function Account() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between"><h1 className="text-xl font-semibold text-slate-900">My account</h1><Link href="/account/orders" className="btn-secondary">My orders</Link></div>
+      {user.emailVerified === false && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <span>Please confirm your email address. We sent a link to <b>{user.email}</b>. Check your spam folder if you cannot find it.</span>
+          <button className="btn-secondary btn-sm" disabled={busy} onClick={() => run(() => storeApi('auth/resend-verification', { method: 'POST', body: {} }).then((r: any) => { if (r?.sent === false && r?.status === 'LOGGED') throw new Error('Email is not switched on yet. Please try again later.'); return true; }), 'A new link has been sent')}>Send the link again</button>
+        </section>
+      )}
       <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
         <h2 className="font-semibold text-slate-900">Details</h2>
-        <div className="text-sm text-slate-500">{user.email}</div>
+        <div className="text-sm text-slate-500">{user.email}{user.emailVerified && <span className="ml-2 text-xs text-green-700">✓ confirmed</span>}</div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Phone"><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>

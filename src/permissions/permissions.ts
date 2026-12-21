@@ -41,6 +41,7 @@ export const PERMISSIONS = [
   { key: 'seo.manage', group: 'Products', label: 'Edit search and sharing details of any product or seller' },
   { key: 'currency.manage', group: 'Settings', label: 'Manage currencies and exchange rates' },
   { key: 'translations.manage', group: 'Settings', label: 'Manage translations' },
+  { key: 'email.manage', group: 'Settings', label: 'See sent emails, check the email connection and send a test email' },
   { key: 'staff.manage', group: 'Staff', label: 'Add and manage staff accounts' },
   { key: 'audit.view', group: 'Staff', label: 'Read the audit log of staff actions' },
   { key: 'roles.manage', group: 'Staff', label: 'Create and edit roles' },

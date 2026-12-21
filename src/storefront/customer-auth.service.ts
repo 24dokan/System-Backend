@@ -5,6 +5,7 @@ import * as argon2 from 'argon2';
 import { AttemptLimiter } from '../common/attempt-limiter';
 import { RevokedSessions } from '../common/revoked-sessions';
 import { normaliseEmail } from '../customers/customers.rules';
+import { EmailVerificationService } from '../mail/email-verification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddressDto, ChangePasswordDto, LoginDto, RegisterDto, UpdateMeDto } from './dto/storefront.dto';
 
@@ -16,7 +17,7 @@ export class CustomerAuthService {
   private limiter = new AttemptLimiter(10, 15 * 60_000);
   private readonly PER_EMAIL = 10;
   private readonly PER_IP = 20;
-  constructor(private prisma: PrismaService, private jwt: JwtService, private config: ConfigService, private revoked: RevokedSessions) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private config: ConfigService, private revoked: RevokedSessions, private verification: EmailVerificationService) {}
 
   async register(dto: RegisterDto, ip: string) {
     if (!this.limiter.allowed(`reg:${ip}`, this.PER_EMAIL)) throw new ForbiddenException('Too many attempts. Please wait a few minutes.');
@@ -27,6 +28,7 @@ export class CustomerAuthService {
     }
     const c = await this.prisma.customer.create({ data: { email, name: dto.name.trim(), phone: dto.phone?.trim() || null, passwordHash: await argon2.hash(dto.password), marketingOptIn: dto.marketingOptIn ?? false, lastSeenAt: new Date() } });
     if (c.marketingOptIn) await this.syncSubscription(c.id, c.email, c.name, true);
+    await this.verification.sendQuietly({ kind: 'CUSTOMER', id: c.id });
     return this.tokens(c.id, c.tokenVersion);
   }
 
@@ -76,9 +78,11 @@ export class CustomerAuthService {
   async me(id: string) {
     const c = await this.prisma.customer.findUnique({ where: { id }, include: { addresses: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] } } });
     if (!c || !c.isActive) throw new UnauthorizedException();
-    const { passwordHash, ...rest } = c;
-    return rest;
+    const { passwordHash, emailVerifiedAt, ...rest } = c;
+    return { ...rest, emailVerified: !!emailVerifiedAt };
   }
+
+  resendVerification(id: string) { return this.verification.send({ kind: 'CUSTOMER', id }, { strict: true }); }
 
   async update(id: string, dto: UpdateMeDto) {
     const c = await this.prisma.customer.update({ where: { id }, data: { ...(dto.name ? { name: dto.name.trim() } : {}), ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}), ...(dto.marketingOptIn !== undefined ? { marketingOptIn: dto.marketingOptIn } : {}) } });
