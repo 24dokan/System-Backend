@@ -94,7 +94,7 @@ export class AuthService {
       await tx.sellerProfile.create({ data: { ...data, sellerId: seller.id, completedAt: missingFields(data).length === 0 ? new Date() : null } });
       return tx.user.create({ data: { email, passwordHash, role: 'SELLER', sellerId: seller.id, name: fullName || null } });
     });
-    await this.verification.sendQuietly({ kind: 'USER', id: user.id });
+    this.verification.sendQuietly({ kind: 'USER', id: user.id });
     return this.issueTokens(user);
   }
 

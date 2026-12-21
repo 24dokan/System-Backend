@@ -29,7 +29,7 @@ export class CustomerAuthService {
     }
     const c = await this.prisma.customer.create({ data: { email, name: dto.name.trim(), phone: dto.phone?.trim() || null, passwordHash: await argon2.hash(dto.password), marketingOptIn: dto.marketingOptIn ?? false, lastSeenAt: new Date() } });
     if (c.marketingOptIn) await this.syncSubscription(c.id, c.email, c.name, true);
-    await this.verification.sendQuietly({ kind: 'CUSTOMER', id: c.id });
+    this.verification.sendQuietly({ kind: 'CUSTOMER', id: c.id });
     return this.tokens(c.id, c.tokenVersion);
   }
 

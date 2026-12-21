@@ -43,7 +43,10 @@ export class EmailVerificationService {
   }
 
   /** Same call for sign-up flows: never throws, because signing up must work even when email does not. */
-  async sendQuietly(who: Who) { try { await this.send(who); } catch { /* the sent-email list shows what went wrong */ } }
+  sendQuietly(who: Who): void {
+    // Runs in the background: the person signing up never waits for the mail server, and a failure cannot stop the sign-up.
+    this.send(who).catch(() => { /* the sent-email list shows what went wrong */ });
+  }
 
   async verify(token: string) {
     const row = await this.prisma.emailToken.findUnique({ where: { tokenHash: hashToken(token) } });
