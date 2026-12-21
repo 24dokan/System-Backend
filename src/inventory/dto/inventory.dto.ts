@@ -60,6 +60,14 @@ export class AdjustDto {
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
+export enum StockLocationDto { PLATFORM = 'PLATFORM', OWN = 'OWN', BOTH = 'BOTH' }
+export class StockLocationBody {
+  @IsEnum(StockLocationDto) stockLocation: StockLocationDto;
+}
+export class OwnStockDto {
+  @IsInt() @Min(0) @Max(1000000) qty: number;
+}
+
 export class AlertLevelDto {
   @IsInt() @Min(0) @Max(100000) lowStockLevel: number;
 }

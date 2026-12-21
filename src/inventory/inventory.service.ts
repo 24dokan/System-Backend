@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AuthUser } from '../common/current-user.decorator';
 import { paging } from '../common/paging';
 import { PrismaService } from '../prisma/prisma.service';
-import { AdjustDto, AlertLevelDto, MovementQuery, SkuSearchQuery, StockQuery, UpdateWarehouseDto, WarehouseDto } from './dto/inventory.dto';
+import { AdjustDto, AlertLevelDto, MovementQuery, OwnStockDto, StockLocationBody, SkuSearchQuery, StockQuery, UpdateWarehouseDto, WarehouseDto } from './dto/inventory.dto';
 import * as queries from './stock.queries';
 import { planAdjustment } from './stock.rules';
 import { StockService } from './stock.service';
@@ -146,6 +146,23 @@ export class InventoryService {
   async setAlertLevel(skuId: string, dto: AlertLevelDto) {
     if (!(await this.prisma.sku.findUnique({ where: { id: skuId } }))) throw new NotFoundException('Variation not found');
     return this.prisma.sku.update({ where: { id: skuId }, data: { lowStockLevel: dto.lowStockLevel }, select: { id: true, lowStockLevel: true } });
+  }
+
+  /**
+   * Where a product's stock is kept: the 24Dokan warehouse, the seller's own place, or both.
+   * A seller can only change their own products. Changing it never moves any units; it only decides which counts are sold from.
+   */
+  async setLocation(productId: string, dto: StockLocationBody, sellerId?: string) {
+    const p = await this.prisma.product.findUnique({ where: { id: productId }, select: { sellerId: true } });
+    if (!p || (sellerId && p.sellerId !== sellerId)) throw new NotFoundException('Product not found');
+    return this.prisma.product.update({ where: { id: productId }, data: { stockLocation: dto.stockLocation }, select: { id: true, stockLocation: true } });
+  }
+
+  /** The count a seller keeps themselves for one variation. Units already promised to open orders were taken off it when ordered. */
+  async setOwnStock(skuId: string, dto: OwnStockDto, sellerId?: string) {
+    const s = await this.prisma.sku.findUnique({ where: { id: skuId }, select: { product: { select: { sellerId: true } } } });
+    if (!s || (sellerId && s.product.sellerId !== sellerId)) throw new NotFoundException('Variation not found');
+    return this.prisma.sku.update({ where: { id: skuId }, data: { ownStock: dto.qty }, select: { id: true, ownStock: true } });
   }
 
   // ---------- marketplace updates ----------

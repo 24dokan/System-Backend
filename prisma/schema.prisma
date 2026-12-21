@@ -301,6 +301,12 @@ enum ProductStatus {
   PENDING_REVISION // approved and live, with an edit awaiting review
 }
 
+enum StockLocation {
+  PLATFORM
+  OWN
+  BOTH
+}
+
 model Product {
   id          String        @id @default(uuid())
   sellerId    String
@@ -317,6 +323,8 @@ model Product {
   shareImageMediaId String?
   status      ProductStatus @default(DRAFT)
   receivable  Boolean       @default(false) // set on approval, used by inventory (1D)
+  /// Where this product's stock is kept: in 24Dokan's warehouse, with the seller, or both.
+  stockLocation StockLocation @default(PLATFORM)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -380,6 +388,8 @@ model Sku {
   priceMinor Int
   isActive   Boolean  @default(true)
   lowStockLevel Int     @default(10) // alert when sellable stock falls to this number
+  /// Units the seller keeps themselves. Used when the product's stock location is OWN or BOTH.
+  ownStock   Int      @default(0)
   createdAt  DateTime @default(now())
 
   product Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -729,6 +739,8 @@ model OrderItem {
   qty            Int
   unitPriceMinor Int
   commissionPercent Decimal     @default(0) @db.Decimal(5, 2) // the category's rate when the order was created
+  /// How many of the units came from the seller's own stock (the rest were set aside in the warehouse).
+  ownQty         Int    @default(0)
 
   order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
   sku         Sku               @relation(fields: [skuId], references: [id])

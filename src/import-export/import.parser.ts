@@ -7,7 +7,7 @@ export const MAX_SKUS_PER_PRODUCT = 500;
 export const COLUMNS = [
   'product_key', 'name', 'description', 'category',
   ...Array.from({ length: OPTION_SLOTS }, (_, i) => [`option${i + 1}_name`, `option${i + 1}_value`]).flat(),
-  'sku_code', 'price', 'currency', 'images',
+  'sku_code', 'price', 'currency', 'images', 'stock_location',
 ];
 export const REQUIRED_COLUMNS = ['product_key', 'name', 'category', 'price'];
 
@@ -21,6 +21,8 @@ export interface ParsedProduct {
   skus: { code?: string; priceMinor: number; currency: string; values: string[] }[];
   /** File names of the pictures that belong to this product, in order. The first is the cover. */
   images: string[];
+  /** Where the stock is kept. Empty in the file means the 24Dokan warehouse. */
+  stockLocation: 'PLATFORM' | 'OWN' | 'BOTH';
   rows: number[];
 }
 export interface ParseOptions {
@@ -28,6 +30,14 @@ export interface ParseOptions {
   defaultCurrency: string;
   /** Codes that can be used right now (switched on and with a rate). Omit to accept any three-letter code. */
   currencies?: Set<string>;
+}
+/** Reads the stock_location cell: 24dokan (or empty), own, or both. Returns null for anything else. */
+export function parseStockLocation(raw: string | undefined): 'PLATFORM' | 'OWN' | 'BOTH' | null {
+  const t = (raw ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  if (!t || t === '24dokan' || t === 'platform' || t === 'warehouse') return 'PLATFORM';
+  if (t === 'own' || t === 'seller' || t === 'mine') return 'OWN';
+  if (t === 'both') return 'BOTH';
+  return null;
 }
 export const MAX_IMAGES_PER_PRODUCT = 10;
 export const IMAGE_EXT = /\.(jpe?g|png|webp|gif)$/i;
@@ -187,6 +197,8 @@ export function buildProducts(rows: Record<string, string>[], resolve: CategoryR
     const badImage = images.find((n) => !IMAGE_EXT.test(n));
     if (badImage) err(first.row, `"${badImage}" is not a picture file (use .jpg, .png, .webp or .gif)`);
     if (images.length > MAX_IMAGES_PER_PRODUCT) err(first.row, `At most ${MAX_IMAGES_PER_PRODUCT} pictures per product`);
+    const stockLocation = parseStockLocation(items.map((x) => x.r.stock_location).find((v) => v));
+    if (!stockLocation) err(first.row, 'stock_location must be 24dokan, own or both (or empty for 24dokan)');
     // Without options there can only be one variation.
     if (!optionNames.length && items.length > 1) errors.push('A product without options can only have one row');
 
@@ -200,7 +212,7 @@ export function buildProducts(rows: Record<string, string>[], resolve: CategoryR
         name: o.name,
         values: [...new Map(skus.map((s) => [s.values[idx].toLowerCase(), s.values[idx]])).values()],
       })),
-      skus, images, rows: lineNos,
+      skus, images, stockLocation: stockLocation ?? 'PLATFORM', rows: lineNos,
     });
   }
 

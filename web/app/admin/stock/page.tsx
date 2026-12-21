@@ -23,14 +23,14 @@ export default function StockOverview() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={low} onChange={(e) => { setLow(e.target.checked); setPage(1); }} /> Low stock only</label>
       </>}>
         {list.data && <PagerBar page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} />}
-        <Table head={['Product / variation', 'Seller', 'SKU', 'Warehouse', 'On hand', 'Reserved', 'Available', 'Quarantine', 'Inspection', 'Status']}
+        <Table head={['Product / variation', 'Seller', 'Kept', 'SKU', 'Warehouse', 'On hand', 'Reserved', 'Available', 'Quarantine', 'Inspection', 'Seller keeps', 'Status']}
           empty={list.data && !list.data.rows.length ? 'No stock found.' : undefined}>
           {list.data?.rows.map((r) => (
             <tr key={`${r.skuId}-${r.warehouseId}`}>
               <td className="px-4 py-4"><div className="font-medium text-slate-900">{r.product}</div><div className="text-xs text-slate-500">{r.variation}</div></td>
-              <td className="px-4 py-4">{r.seller}</td><td className="px-4 py-4 font-mono">{r.code}</td><td className="px-4 py-4">{r.warehouse}</td>
+              <td className="px-4 py-4">{r.seller}</td><td className="px-4 py-4">{({ PLATFORM: 'At 24Dokan', OWN: 'With seller', BOTH: 'Both' } as Record<string, string>)[r.stockLocation]}</td><td className="px-4 py-4 font-mono">{r.code}</td><td className="px-4 py-4">{r.warehouse}</td>
               <td className="px-4 py-4">{r.onHand}</td><td className="px-4 py-4">{r.reserved}</td><td className="px-4 py-4 font-semibold">{r.available}</td>
-              <td className="px-4 py-4">{r.quarantine}</td><td className="px-4 py-4">{r.inspection}</td>
+              <td className="px-4 py-4">{r.quarantine}</td><td className="px-4 py-4">{r.inspection}</td><td className="px-4 py-4">{r.stockLocation === 'PLATFORM' ? <span className="text-slate-400">–</span> : r.ownStock}</td>
               <td className="px-4 py-4"><Badge tone={stockTone(r.available, r.lowStockLevel)}>{stockLabel(r.available, r.lowStockLevel)}</Badge></td>
             </tr>
           ))}

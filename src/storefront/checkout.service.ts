@@ -36,9 +36,13 @@ export class CheckoutService {
 
     const warehouses = await this.prisma.warehouse.findMany({ where: { isActive: true }, orderBy: { createdAt: 'asc' }, select: { id: true } });
     if (!warehouses.length) throw new ConflictException('We cannot take orders right now');
+    const kept = new Map((await this.prisma.sku.findMany({ where: { id: { in: cart.items.map((i) => i.skuId) } }, select: { id: true, ownStock: true, product: { select: { stockLocation: true } } } })).map((s) => [s.id, s]));
+    // What a warehouse can supply for a line: its own stock, plus the seller's own units when the product keeps some, so the
+    // warehouse is only asked for what the seller cannot cover. A product kept only by the seller needs nothing from the warehouse.
+    const supply = (skuId: string, inWarehouse: number) => { const k = kept.get(skuId); return k?.product.stockLocation === 'OWN' ? Number.MAX_SAFE_INTEGER : k?.product.stockLocation === 'BOTH' ? inWarehouse + k.ownStock : inWarehouse; };
     const levels = await this.prisma.stockLevel.findMany({ where: { skuId: { in: cart.items.map((i) => i.skuId) }, warehouseId: { in: warehouses.map((w) => w.id) } }, select: { skuId: true, warehouseId: true, onHand: true, reserved: true } });
     const plan = quote.sellers.map((g) => {
-      const stockByWh = warehouses.map((w) => ({ id: w.id, stock: Object.fromEntries(g.items.map((i) => [i.skuId, levels.filter((l) => l.skuId === i.skuId && l.warehouseId === w.id).reduce((n, l) => n + Math.max(0, l.onHand - l.reserved), 0)])) }));
+      const stockByWh = warehouses.map((w) => ({ id: w.id, stock: Object.fromEntries(g.items.map((i) => [i.skuId, supply(i.skuId, levels.filter((l) => l.skuId === i.skuId && l.warehouseId === w.id).reduce((n, l) => n + Math.max(0, l.onHand - l.reserved), 0))])) }));
       const warehouseId = pickWarehouse(stockByWh, g.items.map((i) => ({ skuId: i.skuId, qty: i.qty })));
       if (!warehouseId) throw new ConflictException(`${g.sellerName}'s items are spread over warehouses that cannot ship them together right now. Please lower the quantities or try again later.`);
       return { g, warehouseId };

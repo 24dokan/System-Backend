@@ -4,7 +4,7 @@ import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Permission, Roles } from '../common/roles.decorator';
 import { toCsv } from '../import-export/csv.util';
 import {
-  AdjustDto, AlertLevelDto, CreateInboundDto, InboundQuery, LevelsQuery, MovementQuery, ReceiveDto, SentDto, SkuSearchQuery, StockQuery, UpdateWarehouseDto, WarehouseDto,
+  AdjustDto, AlertLevelDto, CreateInboundDto, OwnStockDto, StockLocationBody, InboundQuery, LevelsQuery, MovementQuery, ReceiveDto, SentDto, SkuSearchQuery, StockQuery, UpdateWarehouseDto, WarehouseDto,
 } from './dto/inventory.dto';
 import { InboundService } from './inbound.service';
 import { InventoryService } from './inventory.service';
@@ -31,6 +31,16 @@ export class InventoryController {
   adjust(@CurrentUser() u: AuthUser, @Body() dto: AdjustDto) { return this.inv.adjust(u, dto); }
   @Permission('inventory.manage') @Patch('stock/sku/:skuId/alert-level')
   alert(@Param('skuId', ParseUUIDPipe) id: string, @Body() dto: AlertLevelDto) { return this.inv.setAlertLevel(id, dto); }
+
+  /** Where a product's stock is kept. Staff may change any product; a seller only their own. */
+  @Permission('inventory.manage') @Patch('stock/product/:productId/location')
+  setLocation(@Param('productId', ParseUUIDPipe) id: string, @Body() dto: StockLocationBody) { return this.inv.setLocation(id, dto); }
+  @Roles('SELLER') @Patch('stock/mine/product/:productId/location')
+  setMyLocation(@CurrentUser() u: AuthUser, @Param('productId', ParseUUIDPipe) id: string, @Body() dto: StockLocationBody) { return this.inv.setLocation(id, dto, u.sellerId!); }
+  @Permission('inventory.manage') @Patch('stock/sku/:skuId/own')
+  setOwn(@Param('skuId', ParseUUIDPipe) id: string, @Body() dto: OwnStockDto) { return this.inv.setOwnStock(id, dto); }
+  @Roles('SELLER') @Patch('stock/mine/sku/:skuId/own')
+  setMyOwn(@CurrentUser() u: AuthUser, @Param('skuId', ParseUUIDPipe) id: string, @Body() dto: OwnStockDto) { return this.inv.setOwnStock(id, dto, u.sellerId!); }
 
   // ----- marketplace updates -----
   @Permission('inventory.view') @Get('marketplace-updates') pending(@Query() q: StockQuery) { return this.inv.pending(q); }

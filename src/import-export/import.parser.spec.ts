@@ -97,6 +97,17 @@ describe('buildProducts', () => {
     });
   });
 
+  describe('stock location', () => {
+    it('defaults to the 24Dokan warehouse and reads own and both', () => {
+      expect(buildProducts([row({})], resolve).valid[0].stockLocation).toBe('PLATFORM');
+      expect(buildProducts([row({ stock_location: 'Own' })], resolve).valid[0].stockLocation).toBe('OWN');
+      expect(buildProducts([row({ stock_location: ' BOTH ' })], resolve).valid[0].stockLocation).toBe('BOTH');
+    });
+    it('rejects a place it does not know', () => {
+      expect(buildProducts([row({ stock_location: 'moon' })], resolve).rejected[0].errors[0]).toMatch(/stock_location/);
+    });
+  });
+
   describe('pictures', () => {
     it('collects names from every row of a product, once each', () => {
       const { valid } = buildProducts(

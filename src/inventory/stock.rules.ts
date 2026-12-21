@@ -60,3 +60,21 @@ export function planAdjustment(
 
 /** Variations that should appear in "low stock": sellable stock is at or below the alert level. */
 export const isLowStock = (available: number, alertLevel: number) => available <= alertLevel;
+
+export type StockPlace = 'PLATFORM' | 'OWN' | 'BOTH';
+
+/** Units a shopper can buy: the warehouse's sellable stock, the seller's own count, or both added together. */
+export function availableAt(place: StockPlace, platform: number, own: number): number {
+  const p = Math.max(0, platform), o = Math.max(0, own);
+  return place === 'PLATFORM' ? p : place === 'OWN' ? o : p + o;
+}
+
+/**
+ * How an order line is covered. The 24Dokan warehouse is used first, and the seller's own units only fill what is left.
+ * `short` is what neither could cover.
+ */
+export function splitDraw(place: StockPlace, qty: number, platform: number, own: number): { fromPlatform: number; fromOwn: number; short: number } {
+  const fromPlatform = place === 'OWN' ? 0 : Math.min(qty, Math.max(0, platform));
+  const fromOwn = place === 'PLATFORM' ? 0 : Math.min(qty - fromPlatform, Math.max(0, own));
+  return { fromPlatform, fromOwn, short: qty - fromPlatform - fromOwn };
+}

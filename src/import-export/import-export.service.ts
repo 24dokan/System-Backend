@@ -29,7 +29,7 @@ export class ImportExportService {
       line({
         product_key: 'TSHIRT-1', name: 'Basic T-Shirt', description: 'Soft cotton tee', category: 'Men Fashion > Men Clothing',
         option1_name: 'Size', option1_value: 'S', option2_name: 'Colour', option2_value: 'Black', sku_code: 'TSHIRT-S-BLK', price: '29.90',
-        currency, images: 'tshirt-front.jpg|tshirt-back.jpg',
+        currency, images: 'tshirt-front.jpg|tshirt-back.jpg', stock_location: '24dokan',
       }),
       line({ product_key: 'TSHIRT-1', option1_value: 'M', option2_value: 'Black', price: '29.90', currency }),
       line({ product_key: 'MUG-1', name: 'Ceramic Mug', category: 'Home & Living > Kitchen & Dining', price: '15.00', currency, images: 'mug.jpg' }),
@@ -179,7 +179,7 @@ export class ImportExportService {
     return this.prisma.$transaction(async (tx) => {
       const product = await tx.product.create({
         data: {
-          sellerId, code: productCode, categoryId: p.categoryId, name: p.name, description: p.description, status: draft ? 'DRAFT' : 'PENDING',
+          sellerId, code: productCode, categoryId: p.categoryId, name: p.name, description: p.description, stockLocation: p.stockLocation, status: draft ? 'DRAFT' : 'PENDING',
           media: { create: mediaIds.map((mediaId, position) => ({ mediaId, position })) },
           options: {
             create: options.map((o, position) => ({
@@ -240,6 +240,7 @@ export class ImportExportService {
           p.code, i === 0 ? p.name : '', i === 0 ? p.description ?? '' : '', i === 0 ? path(p.categoryId) : '',
           ...optionCells, s.code, (convertMinor(s.priceMinor, BASE_CURRENCY, currency, rates) / 100).toFixed(2), currency,
           i === 0 ? p.media.map((m) => m.media.filename).filter(Boolean).join('|') : '',
+          i === 0 ? ({ PLATFORM: '24dokan', OWN: 'own', BOTH: 'both' } as const)[p.stockLocation] : '',
         ]);
       });
     }

@@ -39,7 +39,7 @@ export function overview(f: StockFilter & { lowOnly?: boolean; limit: number; of
     GROUP BY s."id", p."id", se."id", w."id"
     ${f.lowOnly ? `HAVING SUM(l."onHand") - SUM(l."reserved") <= s."lowStockLevel"` : ''}`;
   const select = `SELECT s."id" AS "skuId", s."code", p."id" AS "productId", p."name" AS "product", ${VARIATION} AS "variation",
-      se."name" AS "seller", w."id" AS "warehouseId", w."name" AS "warehouse", s."lowStockLevel",
+      se."name" AS "seller", w."id" AS "warehouseId", w."name" AS "warehouse", s."lowStockLevel", s."ownStock", p."stockLocation"::text AS "stockLocation",
       SUM(l."onHand")::int AS "onHand", SUM(l."reserved")::int AS "reserved", SUM(l."quarantine")::int AS "quarantine",
       SUM(l."inspection")::int AS "inspection", (SUM(l."onHand") - SUM(l."reserved"))::int AS "available"`;
   const countParams = [...p.list];
@@ -58,7 +58,7 @@ function perSku(f: StockFilter, extra: { sellerOnly?: boolean }) {
     WHERE ${where.join(' AND ')}
     GROUP BY s."id", p."id", se."id", m."skuId"`;
   const select = `SELECT s."id" AS "skuId", s."code", p."id" AS "productId", p."name" AS "product", ${VARIATION} AS "variation",
-      se."name" AS "seller", s."lowStockLevel",
+      se."name" AS "seller", s."lowStockLevel", s."ownStock", p."stockLocation"::text AS "stockLocation",
       COALESCE(SUM(l."onHand"), 0)::int AS "onHand", COALESCE(SUM(l."reserved"), 0)::int AS "reserved",
       COALESCE(SUM(l."quarantine"), 0)::int AS "quarantine", COALESCE(SUM(l."inspection"), 0)::int AS "inspection",
       (COALESCE(SUM(l."onHand"), 0) - COALESCE(SUM(l."reserved"), 0))::int AS "available",

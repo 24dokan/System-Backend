@@ -68,7 +68,7 @@ export class OrdersService {
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Each variation can appear only once. Raise the quantity instead.');
     const skus = await tx.sku.findMany({
       where: { id: { in: ids } },
-      include: { product: { select: { name: true, sellerId: true, status: true, currency: true, category: { select: { commissionPercent: true } } } }, values: { include: { optionValue: { include: { option: true } } } } },
+      include: { product: { select: { name: true, sellerId: true, status: true, currency: true, stockLocation: true, category: { select: { commissionPercent: true } } } }, values: { include: { optionValue: { include: { option: true } } } } },
     });
     if (skus.length !== ids.length) throw new BadRequestException('A variation in this order no longer exists');
     for (const s of skus) {
@@ -101,7 +101,7 @@ export class OrdersService {
       const item = await tx.orderItem.create({
         data: { orderId: order.id, skuId: l.sku.id, productName: l.sku.product.name, variationLabel: variationName(l.sku), skuCode: l.sku.code, qty: l.qty, unitPriceMinor: l.unitPriceMinor, commissionPercent: l.percent },
       });
-      await this.stock.reserve(tx, { orderItemId: item.id, skuId: l.sku.id, warehouseId: dto.warehouseId, qty: l.qty, label: l.sku.code }, { userId: user.id, refLabel: `#${number}` });
+      await this.stock.reserve(tx, { orderItemId: item.id, skuId: l.sku.id, warehouseId: dto.warehouseId, qty: l.qty, label: l.sku.code, place: l.sku.product.stockLocation }, { userId: user.id, refLabel: `#${number}` });
     }
     return order.id;
   }

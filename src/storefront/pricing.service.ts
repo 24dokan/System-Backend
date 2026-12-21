@@ -1,3 +1,4 @@
+import { availableAt } from '../inventory/stock.rules';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { LivePromo, MAX_LINE_QTY, priceNow, sellable, shippingFor, FREE_SHIPPING_FROM_MINOR, variationLabel } from './storefront.rules';
@@ -27,10 +28,14 @@ export class PricingService {
 
   /** Sellable units per variation, over all switched-on warehouses. */
   async stockFor(skuIds: string[]): Promise<Map<string, number>> {
-    const rows = skuIds.length ? await this.prisma.stockLevel.findMany({ where: { skuId: { in: skuIds }, warehouse: { isActive: true } }, select: { skuId: true, onHand: true, reserved: true } }) : [];
+    const [rows, skus] = skuIds.length ? await Promise.all([
+      this.prisma.stockLevel.findMany({ where: { skuId: { in: skuIds }, warehouse: { isActive: true } }, select: { skuId: true, onHand: true, reserved: true } }),
+      this.prisma.sku.findMany({ where: { id: { in: skuIds } }, select: { id: true, ownStock: true, product: { select: { stockLocation: true } } } }),
+    ]) : [[], []];
     const by = new Map<string, { onHand: number; reserved: number }[]>();
     for (const r of rows) by.set(r.skuId, [...(by.get(r.skuId) ?? []), r]);
-    return new Map(skuIds.map((id) => [id, sellable(by.get(id) ?? [])]));
+    const kept = new Map(skus.map((s) => [s.id, s]));
+    return new Map(skuIds.map((id) => [id, availableAt(kept.get(id)?.product.stockLocation ?? 'PLATFORM', sellable(by.get(id) ?? []), kept.get(id)?.ownStock ?? 0)]));
   }
 
   async lines(items: { skuId: string; qty: number }[]) {

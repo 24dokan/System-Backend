@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { MovementType, Prisma } from '@prisma/client';
-import { planAllocation } from './stock.rules';
+import { planAllocation, StockPlace } from './stock.rules';
 
 export type Tx = Prisma.TransactionClient;
 export interface MoveContext { userId?: string; refLabel?: string; note?: string }
@@ -59,11 +59,21 @@ export class StockService {
   }
 
   /** Sets stock aside for an order line. Returns where it will be picked from. Throws if there is not enough. */
-  async reserve(tx: Tx, p: { orderItemId: string; skuId: string; warehouseId: string; qty: number; label: string }, ctx: MoveContext) {
-    const rows = await tx.stockLevel.findMany({ where: { skuId: p.skuId, warehouseId: p.warehouseId }, select: { id: true, location: true, onHand: true, reserved: true } });
+  async reserve(tx: Tx, p: { orderItemId: string; skuId: string; warehouseId: string; qty: number; label: string; place?: StockPlace }, ctx: MoveContext) {
+    const place = p.place ?? 'PLATFORM';
+    const rows = place === 'OWN' ? [] : await tx.stockLevel.findMany({ where: { skuId: p.skuId, warehouseId: p.warehouseId }, select: { id: true, location: true, onHand: true, reserved: true } });
     const plan = planAllocation(rows, p.qty);
-    if (plan.short > 0) {
-      throw new ConflictException(`Not enough stock for ${p.label}: ${p.qty - plan.short} available, ${p.qty} needed`);
+    // The warehouse is used first; the seller's own units only cover what it cannot.
+    const ownLeft = place === 'PLATFORM' ? 0 : (await tx.sku.findUniqueOrThrow({ where: { id: p.skuId }, select: { ownStock: true } })).ownStock;
+    const fromOwn = place === 'PLATFORM' ? 0 : plan.short;
+    if (fromOwn > ownLeft || (place === 'PLATFORM' && plan.short > 0)) {
+      const have = place === 'PLATFORM' ? p.qty - plan.short : p.qty - plan.short + ownLeft;
+      throw new ConflictException(`Not enough stock for ${p.label}: ${Math.max(0, have)} available, ${p.qty} needed`);
+    }
+    if (fromOwn > 0) {
+      const taken = await tx.sku.updateMany({ where: { id: p.skuId, ownStock: { gte: fromOwn } }, data: { ownStock: { decrement: fromOwn } } });
+      if (!taken.count) throw new ConflictException(`Not enough stock for ${p.label}: the seller's own units were just used by another order`);
+      await tx.orderItem.update({ where: { id: p.orderItemId }, data: { ownQty: fromOwn } });
     }
     for (const a of plan.allocations) {
       const r = rows.find((x) => x.id === a.stockLevelId)!;
@@ -77,7 +87,17 @@ export class StockService {
   }
 
   /** Order cancelled before packing: the reserved units become sellable again. */
+  /** Units that came from the seller's own stock go back to the seller's count. */
+  private async giveBackOwn(tx: Tx, orderItemIds: string[]) {
+    const items = await tx.orderItem.findMany({ where: { id: { in: orderItemIds }, ownQty: { gt: 0 } }, select: { id: true, skuId: true, ownQty: true } });
+    for (const i of items) {
+      await tx.sku.update({ where: { id: i.skuId }, data: { ownStock: { increment: i.ownQty } } });
+      await tx.orderItem.update({ where: { id: i.id }, data: { ownQty: 0 } });
+    }
+  }
+
   async release(tx: Tx, orderItemIds: string[], ctx: MoveContext) {
+    await this.giveBackOwn(tx, orderItemIds);
     for (const a of await this.allocations(tx, orderItemIds)) {
       await this.apply(tx, a.stockLevel, { reserved: -a.qty }, 'RELEASED', ctx);
     }
@@ -94,6 +114,7 @@ export class StockService {
 
   /** Order cancelled after packing: units go back on the shelf but must be checked before they can be sold again. */
   async toInspection(tx: Tx, orderItemIds: string[], ctx: MoveContext) {
+    await this.giveBackOwn(tx, orderItemIds);
     for (const a of await this.allocations(tx, orderItemIds)) {
       await this.apply(tx, a.stockLevel, { onHand: -a.qty, reserved: -a.qty, inspection: a.qty }, 'RETURNED', ctx);
     }

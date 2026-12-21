@@ -1,5 +1,23 @@
 import { isLowStock, planAdjustment, planAllocation } from './stock.rules';
 
+import { availableAt, splitDraw } from './stock.rules';
+
+describe('stock location', () => {
+  it('adds up what can be bought for each place', () => {
+    expect(availableAt('PLATFORM', 5, 9)).toBe(5);
+    expect(availableAt('OWN', 5, 9)).toBe(9);
+    expect(availableAt('BOTH', 5, 9)).toBe(14);
+    expect(availableAt('BOTH', -2, 3)).toBe(3);
+  });
+  it('uses the 24Dokan warehouse first and the seller second', () => {
+    expect(splitDraw('BOTH', 8, 5, 9)).toEqual({ fromPlatform: 5, fromOwn: 3, short: 0 });
+    expect(splitDraw('BOTH', 3, 5, 9)).toEqual({ fromPlatform: 3, fromOwn: 0, short: 0 });
+    expect(splitDraw('OWN', 4, 50, 9)).toEqual({ fromPlatform: 0, fromOwn: 4, short: 0 });
+    expect(splitDraw('PLATFORM', 4, 2, 90)).toEqual({ fromPlatform: 2, fromOwn: 0, short: 2 });
+    expect(splitDraw('BOTH', 20, 5, 9)).toEqual({ fromPlatform: 5, fromOwn: 9, short: 6 });
+  });
+});
+
 describe('planAllocation', () => {
   const rows = [
     { id: 'a', location: 'A-1', onHand: 5, reserved: 4 },
