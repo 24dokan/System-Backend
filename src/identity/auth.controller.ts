@@ -2,13 +2,13 @@ import { Body, Controller, Get, HttpCode, Ip, Post, Req, Res } from '@nestjs/com
 import { ApiOperation } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
-import { Public } from '../common/roles.decorator';
+import { CustomerArea, Public } from '../common/roles.decorator';
 import { Throttle } from '../common/throttle';
 import { STAFF_REFRESH_COOKIE, appendCookie, clearRefreshCookie, readCookie, refreshCookie, ttlSeconds } from '../common/cookies';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { AuthService } from './auth.service';
 import {
-  ChangeOwnPasswordDto, ConfirmTwoFactorDto, LoginDto, RefreshDto, RegisterSellerDto, StartTwoFactorDto, StopTwoFactorDto,
+  ChangeOwnPasswordDto, ConfirmTwoFactorDto, BecomeSellerDto, LoginDto, RefreshDto, StartTwoFactorDto, StopTwoFactorDto,
 } from './dto/auth.dto';
 
 @Controller('auth')
@@ -27,11 +27,6 @@ export class AuthController {
     }));
     // The refresh token is also returned, for scripts and mobile apps that have no cookie jar.
     return tokens;
-  }
-
-  @Public() @Throttle(10, 15 * 60) @Post('register-seller')
-  async register(@Body() dto: RegisterSellerDto, @Res({ passthrough: true }) res: Response) {
-    return this.handOver(res, await this.auth.registerSeller(dto));
   }
 
   @Public() @Throttle(20, 15 * 60) @Post('login') @HttpCode(200)
@@ -88,5 +83,25 @@ export class AuthController {
   @Throttle(10, 15 * 60) @Post('two-factor/stop') @HttpCode(200)
   stopTwoFactor(@CurrentUser() user: AuthUser, @Body() dto: StopTwoFactorDto) {
     return this.auth.stopTwoFactor(user.id, dto);
+  }
+}
+
+/**
+ * A signed-in shopper applies to sell. Only shopper tokens work here, so an account (with a confirmed email) always comes first.
+ * The answer carries a seller session, so the sign-up screen carries on straight to choosing a package.
+ */
+@CustomerArea()
+@Controller('store')
+export class SellerApplicationController {
+  constructor(private auth: AuthService, private config: ConfigService) {}
+
+  @Throttle(5, 15 * 60) @Post('become-seller') @HttpCode(200)
+  async apply(@CurrentUser() u: { id: string }, @Body() dto: BecomeSellerDto, @Res({ passthrough: true }) res: Response) {
+    const tokens = await this.auth.applyAsSeller(u.id, dto);
+    appendCookie(res, refreshCookie(STAFF_REFRESH_COOKIE, tokens.refreshToken, {
+      secure: this.config.get('NODE_ENV') === 'production',
+      maxAgeSeconds: ttlSeconds(this.config.get('JWT_REFRESH_TTL'), 7 * 24 * 60 * 60),
+    }));
+    return tokens;
   }
 }

@@ -16,7 +16,7 @@ import { slugify } from '../common/slugify';
 import { hashRecoveryCode, otpauthUrl, randomSecret, recoveryCodes, sameRecoveryCode, verifyTotp } from '../common/totp';
 import { PermissionsService } from '../permissions/permissions.service';
 import { AuthUser } from '../common/current-user.decorator';
-import { ChangeOwnPasswordDto, ConfirmTwoFactorDto, LoginDto, RegisterSellerDto, StopTwoFactorDto } from './dto/auth.dto';
+import { ChangeOwnPasswordDto, ConfirmTwoFactorDto, LoginDto, BecomeSellerDto, StopTwoFactorDto } from './dto/auth.dto';
 
 /** Thrown when the password was right but the account also needs a code from an authenticator app. */
 export class TwoFactorRequired extends UnauthorizedException {
@@ -66,12 +66,22 @@ export class AuthService {
     };
   }
 
-  async registerSeller(dto: RegisterSellerDto) {
-    const email = dto.email.toLowerCase();
-    if (await this.prisma.user.findUnique({ where: { email } })) {
-      throw new ConflictException('Email already registered');
+  /**
+   * A shopper applies to sell. The shopper account must exist and, when email is working on the server, its address must be
+   * confirmed. The seller login reuses the shopper's email and password, so there is nothing new to remember.
+   */
+  async applyAsSeller(customerId: string, dto: BecomeSellerDto) {
+    const customer = await this.prisma.customer.findUnique({ where: { id: customerId } });
+    if (!customer || !customer.isActive || !customer.passwordHash) throw new ForbiddenException('Create an account and sign in before applying to sell.');
+    const mailWorks = !!(this.config.get('MAIL_HOST') && this.config.get('PUBLIC_WEB_URL'));
+    // Until email can be sent nobody could confirm an address, so the rule waits for it rather than lock everyone out.
+    if (mailWorks && !customer.emailVerifiedAt) {
+      throw new ForbiddenException('Please confirm your email address before applying to sell. We sent you a link; you can ask for a new one in your account.');
     }
-    const passwordHash = await argon2.hash(dto.password);
+    const email = customer.email.toLowerCase();
+    if (await this.prisma.user.findUnique({ where: { email } })) {
+      throw new ConflictException('This email already has a seller or staff account. Sign in with it instead.');
+    }
     const base = slugify(dto.brandName);
     let slug = base;
     for (let i = 2; await this.prisma.seller.findUnique({ where: { slug } }); i++) slug = `${base}-${i}`;
@@ -93,9 +103,9 @@ export class AuthService {
         contactPhone: dto.contactPhone ?? text(extra.contactPhone),
       };
       await tx.sellerProfile.create({ data: { ...data, sellerId: seller.id, completedAt: missingFields(data).length === 0 ? new Date() : null } });
-      return tx.user.create({ data: { email, passwordHash, role: 'SELLER', sellerId: seller.id, name: fullName || null } });
+      // Same address and password as the shopper account, and the address is already confirmed.
+      return tx.user.create({ data: { email, passwordHash: customer.passwordHash!, role: 'SELLER', sellerId: seller.id, name: fullName || customer.name || null, emailVerifiedAt: customer.emailVerifiedAt } });
     });
-    this.verification.sendQuietly({ kind: 'USER', id: user.id });
     return this.issueTokens(user);
   }
 

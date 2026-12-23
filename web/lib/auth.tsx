@@ -1,4 +1,5 @@
 'use client';
+import { storeApi } from './store';
 import { setActing } from './acting';
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
 import { api, logout as endSession, mightBeSignedIn, setTokens } from './api';
@@ -25,7 +26,8 @@ type Ctx = {
   can: (permission: string) => boolean;
   /** Throws an ApiError with twoFactorRequired when the account needs a code from an authenticator app. */
   login: (email: string, password: string, code?: string, recoveryCode?: string) => Promise<User>;
-  registerSeller: (brandName: string, email: string, password: string, contact?: SellerContact) => Promise<User>;
+  /** A signed-in shopper with a confirmed email applies to sell. The reply is a seller session. */
+  becomeSeller: (brandName: string, contact?: SellerContact) => Promise<User>;
   logout: () => void;
   /** Asks the server again who this is, after something about the account changed (for example two-step login was turned on). */
   refresh: () => Promise<User | null>;
@@ -52,8 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     can: (permission) => !!user && (user.superAdmin === true || (user.permissions ?? []).includes(permission)),
     login: async (email, password, code, recoveryCode) =>
       finish(await api('/api/auth/login', { body: { email, password, ...(code ? { code } : {}), ...(recoveryCode ? { recoveryCode } : {}) } })),
-    registerSeller: async (brandName, email, password, contact) =>
-      finish(await api('/api/auth/register-seller', { body: { brandName, email, password, ...(contact ?? {}) } })),
+    becomeSeller: async (brandName, contact) =>
+      finish(await storeApi('become-seller', { body: { brandName, ...(contact ?? {}) } })),
     logout: () => {
       // Ends every session of this person on the server, not only this browser.
       setActing(null);

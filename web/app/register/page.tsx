@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { ShopProvider, storeApi, useCustomer } from '@/lib/store';
 import { money } from '@/lib/format';
 import { Problems, useAction } from '@/components/ui';
 import { PROFILE_OPTIONS } from '@/lib/profile-options';
@@ -25,15 +26,58 @@ type Bank = { bankName: string; accountName: string; accountNumber: string; refe
 export default function RegisterPage() {
   return (
     <Suspense fallback={<div className="p-10 text-center text-slate-500">Loading…</div>}>
-      <Register />
+      <ShopProvider><Gate /></ShopProvider>
     </Suspense>
   );
 }
 
-function Register() {
+/**
+ * Applying to sell needs a shopper account with a confirmed email first, so the form only opens for one.
+ */
+function Gate() {
+  const params = useSearchParams();
+  const { user, loading, reload } = useCustomer();
+  const { busy, run } = useAction();
+  const [sent, setSent] = useState(false);
+  const back = `/register${params.toString() ? `?${params.toString()}` : ''}`;
+  const next = encodeURIComponent(back);
+  // True when the server reports the address as confirmed (or email is not running yet, so nobody could confirm it).
+  if (loading) return <div className="p-10 text-center text-slate-500">Loading…</div>;
+  if (user && user.emailVerified !== false) return <Register account={user} />;
+
+  return (
+    <div className="mx-auto max-w-xl px-4 py-12">
+      <Link href="/become-a-seller" className="text-sm text-brand hover:underline">&larr; Back to packages</Link>
+      <h1 className="mt-3 text-2xl font-bold text-slate-900">Before you apply to sell</h1>
+      <p className="mt-2 text-sm text-slate-600">You need a 24Dokan account with a confirmed email address. You sign in to your seller account with the same email and password.</p>
+      {!user ? (
+        <div className="card mt-6 space-y-3 p-6">
+          <div className="font-medium text-slate-900">1. Create an account, or sign in</div>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/account/register?next=${next}`} className="btn-primary">Create an account</Link>
+            <Link href={`/account/login?next=${next}`} className="btn-secondary">I already have one</Link>
+          </div>
+          <div className="text-sm text-slate-500">2. Confirm your email address from the link we send you. 3. Come back here to apply.</div>
+        </div>
+      ) : (
+        <div className="card mt-6 space-y-3 p-6">
+          <div className="font-medium text-slate-900">Confirm your email address</div>
+          <p className="text-sm text-slate-600">We sent a link to <b>{user.email}</b>. Open it, then come back to this page and press the button below.</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-primary" disabled={busy} onClick={() => run(async () => { await reload(); })}>I have confirmed it</button>
+            <button className="btn-secondary" disabled={busy || sent} onClick={() => run(async () => { await storeApi('auth/resend-verification', { method: 'POST', body: {} }); setSent(true); })}>{sent ? 'Link sent' : 'Send the link again'}</button>
+          </div>
+          {sent && <p className="text-sm text-emerald-700">A new link is on its way. Check your spam folder too.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Register({ account }: { account: { email: string; name?: string } }) {
   const params = useSearchParams();
   const [packageId, setPackageId] = useState<string | null>(params.get('package'));
-  const { registerSeller } = useAuth();
+  const { becomeSeller } = useAuth();
   const { busy, run } = useAction();
 
   const [packages, setPackages] = useState<Pkg[] | null>(null);
@@ -66,13 +110,6 @@ function Register() {
     if (step === 1) {
       need('brandName', 'Store name'); need('contactFirstName', 'First name'); need('contactLastName', 'Last name');
       need('idNumber', 'I.C. / Passport no.'); need('contactPhone', 'Phone');
-      if (blank('email')) e.email = 'Email is needed.';
-      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(f.email).trim())) e.email = 'That does not look like an email address.';
-      const pw = String(f.password ?? '');
-      if (!pw) e.password = 'Password is needed.';
-      else if (pw.length < 10) e.password = `Password needs at least 10 characters. It has ${pw.length}.`;
-      if (!String(f.password2 ?? '')) e.password2 = 'Type the password a second time.';
-      else if (f.password2 !== f.password) e.password2 = 'The two passwords are not the same.';
     }
     if (step === 2) {
       need('legalName', 'Company legal name'); need('companyAddress', 'Company address'); need('country', 'Country');
@@ -98,23 +135,20 @@ function Register() {
   const submit = () =>
     run(async () => {
       setProblem(''); setServerFault({});
-      const { brandName, email, password, password2, contactFirstName, contactLastName, contactPhone, ...rest } = f;
+      const { brandName, contactFirstName, contactLastName, contactPhone, ...rest } = f;
       // Blank answers are left out, and a website typed without http(s) gets it added, so the server does not reject them.
       const profile: Record<string, unknown> = Object.fromEntries(
         Object.entries(rest).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]).filter(([, v]) => v !== ''),
       );
       if (typeof profile.storeUrl === 'string' && !/^https?:\/\//i.test(profile.storeUrl)) profile.storeUrl = `https://${profile.storeUrl}`;
       try {
-        await registerSeller(brandName.trim(), email.trim(), password, {
+        await becomeSeller(brandName.trim(), {
           contactFirstName: contactFirstName.trim(), contactLastName: contactLastName.trim(), contactPhone: contactPhone.trim(),
-          profile: { ...profile, contactEmail: email.trim() },
+          profile: { ...profile, contactEmail: account.email },
         });
       } catch (e: any) {
         const msg = e.message || 'We could not create the account';
         setProblem(msg);
-        // Mistakes in the account itself (an email already in use, an easy password) are fixed on the first step.
-        if (/email|registered/i.test(msg)) { setServerFault({ email: /registered|already/i.test(msg) ? 'This email already has an account. Sign in instead, or use another address.' : msg }); setShown(true); setStep(1); }
-        else if (/password/i.test(msg)) { setServerFault({ password: msg }); setShown(true); setStep(1); }
         throw e;
       }
       // Now signed in as a seller, so these two need no extra sign-in step.
@@ -176,10 +210,8 @@ function Register() {
                 <L label="Store owner first name *" error={bad.contactFirstName}>{T('contactFirstName')}</L>
                 <L label="Store owner last name *" error={bad.contactLastName}>{T('contactLastName')}</L>
                 <L label="I.C. / Passport no. *" error={bad.idNumber} full>{T('idNumber')}</L>
-                <L label="Email *" hint="You sign in with this" error={bad.email}>{T('email', { type: 'email', autoComplete: 'username' })}</L>
+                <L label="Email" hint="Your account email. You sign in with it and your usual password"><input className="input bg-slate-50" value={account.email} readOnly /></L>
                 <L label="Phone *" error={bad.contactPhone}>{T('contactPhone', { placeholder: '012-345 6789' })}</L>
-                <L label="Password *" hint="At least 10 characters" error={bad.password}>{T('password', { type: 'password', autoComplete: 'new-password' })}</L>
-                <L label="Confirm password *" hint="Type the same password again" error={bad.password2}>{T('password2', { type: 'password', autoComplete: 'new-password' })}</L>
               </div>
               {nav(null, 2)}
             </>

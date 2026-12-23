@@ -3,21 +3,15 @@ import { IsEmail, IsOptional, IsString, Length, MaxLength, MinLength, ValidateNe
 import { UpdateProfileDto } from '../../sellers/dto/profile.dto';
 import { IsStrongPassword } from '../../common/validators';
 
-export class RegisterSellerDto {
+/**
+ * A shopper asking to become a seller. There is no email or password here: they are the shopper's own, because the
+ * shopper account must exist, and have a confirmed email, before anyone can apply.
+ */
+export class BecomeSellerDto {
   @IsString() @MinLength(2) @MaxLength(100) brandName: string;
-  @IsEmail() email: string;
-  @IsStrongPassword() password: string;
-  /**
-   * The person signing up. Optional, so an account can still be made with the three fields above,
-   * but the public sign-up form asks for these and they save the seller filling them in later.
-   */
   @IsOptional() @IsString() @MaxLength(60) contactFirstName?: string;
   @IsOptional() @IsString() @MaxLength(60) contactLastName?: string;
   @IsOptional() @IsString() @MaxLength(40) contactPhone?: string;
-  /**
-   * Everything else the four-step sign-up form asks: company, bank, store and e-invoicing details.
-   * Every field is optional, so a seller who skips a step can still finish it later on the profile page.
-   */
   @IsOptional() @ValidateNested() @Type(() => UpdateProfileDto) profile?: UpdateProfileDto;
 }
 
