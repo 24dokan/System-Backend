@@ -1,0 +1,129 @@
+/**
+ * What the "Packages and prices" section says. Edit the words and numbers here; nothing else on the page needs to change.
+ * Items marked PENDING in the brief are switched by the flags at the bottom.
+ */
+export type PackageInfo = {
+  id: 'silver' | 'gold' | 'platinum' | 'enterprise';
+  name: string;
+  tagline: string;
+  priceMyr: number | null;
+  /** Fixed lira price from the brief. Used only when the admin currency list has no lira rate. */
+  priceTry: number | null;
+  cta: string;
+  popular: boolean;
+  bestFor: string;
+  storesLabel: string;
+  features: string[];
+};
+
+export const FX = { MYR_TRY: 12.34, source: 'European Central Bank reference rate', date: '23 Dec 2026' };
+
+export const PACKAGES: PackageInfo[] = [
+  {
+    id: 'silver', name: 'Silver', tagline: 'Your own brand store', priceMyr: 1290, priceTry: 15900, cta: 'Pick Silver', popular: false,
+    bestFor: 'Brands starting with their own store on 24Dokan.',
+    storesLabel: '1 store: your 24Dokan store',
+    features: [
+      'Up to 100 products',
+      'Listings written in English and Malay',
+      'Basic photo clean-up (white background)',
+      'Orders packed and shipped from our KL warehouse',
+      'Customer chat and returns handled for you',
+      'Monthly sales and stock report',
+    ],
+  },
+  {
+    id: 'gold', name: 'Gold', tagline: 'Sell on the marketplaces', priceMyr: 3290, priceTry: 40600, cta: 'Pick Gold', popular: false,
+    bestFor: 'Brands ready to sell on the big Malaysian marketplaces.',
+    storesLabel: '3 stores, including your 24Dokan store',
+    features: [
+      'Up to 1,000 products',
+      'Everything in Silver',
+      'Store page design on each marketplace',
+      'Listings in English, Malay and Chinese',
+      'Marketing on request: campaigns, affiliate creators and ads, agreed with you first',
+      'Monthly competitor price check',
+      'Report every 2 weeks, WhatsApp support',
+    ],
+  },
+  {
+    id: 'platinum', name: 'Platinum', tagline: 'Official brand flagship', priceMyr: 10000, priceTry: 123400, cta: 'Pick Platinum', popular: true,
+    bestFor: 'Brands that want the widest reach, with a team running it.',
+    storesLabel: '5 stores, including your 24Dokan store',
+    features: [
+      'Unlimited products, up to 3 brands',
+      'Everything in Gold',
+      'Dedicated account manager',
+      'Official brand stores where the marketplace allows (needs your brand authorisation letter)',
+      'Full marketing on request: campaigns, ads, TikTok live selling, creator seeding',
+      'NPRA filing handled first',
+      'Weekly sales and stock report, quarterly review call',
+    ],
+  },
+  {
+    id: 'enterprise', name: 'Enterprise', tagline: 'Gulf and beyond', priceMyr: null, priceTry: null, cta: 'Talk to us', popular: false,
+    bestFor: 'Brands with bulk stock for B2B consignment and new regions.',
+    storesLabel: 'Custom number of stores, online and offline',
+    features: [
+      'Everything in Platinum',
+      'Stock held in our KSA and UAE warehouses',
+      'Sold online and to retail, pharmacy and distributors from one stock',
+      'No marketplace commission on consignment sales',
+      'Monthly sales and stock report, monthly payment',
+      'Freight terms set in the contract',
+    ],
+  },
+];
+
+export const MARKETPLACES: { name: string; live: boolean }[] = [
+  { name: 'Shopee', live: true },
+  { name: 'Lazada', live: true },
+  { name: 'TikTok Shop', live: true },
+  { name: 'PG Mall', live: false },
+  { name: 'Zalora', live: false },
+  { name: 'Amazon', live: false },
+];
+
+/** Rows of the compare table. A string is shown as it is; true is a tick and false a dash. */
+export const COMPARE: { group: string; rows: { label: string; v: (string | boolean)[] }[] }[] = [
+  { group: 'Stores', rows: [
+    { label: 'Number of stores (24Dokan store included)', v: ['1', '3', '5', 'Custom'] },
+    { label: 'Brands per package', v: ['1', '1', '3', 'Custom'] },
+    { label: 'Products', v: ['100', '1,000', 'Unlimited', 'Unlimited'] },
+  ] },
+  { group: 'Operations', rows: [
+    { label: 'Fulfilment, customer chat, returns', v: [true, true, true, true] },
+    { label: 'Listings in English and Malay', v: [true, true, true, true] },
+    { label: 'Chinese listings and store page design', v: [false, true, true, true] },
+    { label: 'Competitor price check', v: [false, true, true, true] },
+    { label: 'Dedicated account manager', v: [false, false, true, true] },
+    { label: 'Official brand stores', v: [false, false, true, true] },
+    { label: 'Gulf warehouses and offline retail', v: [false, false, false, true] },
+  ] },
+  { group: 'Marketing (on request)', rows: [
+    { label: 'Marketplace campaigns (9.9, 11.11, 12.12)', v: [false, true, true, true] },
+    { label: 'Affiliate creators and ads', v: [false, true, true, true] },
+    { label: 'TikTok live selling, creator seeding', v: [false, false, true, true] },
+  ] },
+  { group: 'Reporting', rows: [
+    { label: 'Sales and stock report', v: ['Monthly', 'Every 2 weeks', 'Weekly', 'Monthly'] },
+  ] },
+];
+
+/** "Included in every package". Lira amounts come from the ringgit amount at the current rate. */
+export const INCLUDED: { title: string; text: string; myr?: number; unit?: string }[] = [
+  { title: 'Your own 24Dokan store page', text: 'A brand page on app.24dokan.com with your banner and your full range.' },
+  { title: 'Pick and pack', myr: 2.5, unit: 'per item', text: 'Malaysia orders, packed in our KL warehouse.' },
+  { title: 'Storage', myr: 100, unit: 'per m³ per month', text: 'The first 60 days are free.' },
+  { title: 'No listing, marketing or co-op fees', text: 'Paid campaigns run only with your written approval.' },
+  { title: 'Weekly payment in USD', text: 'Paid within 10 to 15 working days of each sale.' },
+  { title: 'NPRA notification for cosmetics', myr: 500, unit: 'per product and variant', text: 'Valid for 2 years. No sales before approval.' },
+];
+
+/** PENDING items: change here once confirmed. */
+export const FLAGS = {
+  /** Shown in the note under the cards. Leave empty until the invoice currency is confirmed. */
+  invoiceCurrency: '' as '' | 'RM' | 'USD',
+  /** Show PG Mall, Zalora and Amazon greyed out as "coming soon". Set false to hide them. */
+  showComingSoonMarketplaces: true,
+};

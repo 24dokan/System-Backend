@@ -4,42 +4,33 @@
  * so a seller can decide before signing up. Prices come from Admin > Packages, so changing a price
  * there changes this page with no code change.
  */
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { storeApi } from '@/lib/store';
-import { money } from '@/lib/format';
+import { currentCurrency } from '@/lib/format';
+import { useActiveCurrencies } from '@/components/currency';
+import { COMPARE, FLAGS, FX, INCLUDED, MARKETPLACES, PACKAGES, type PackageInfo } from '@/lib/packages-content';
 
-type Card = {
-  id: string;
-  name: string;
-  tagline: string | null;
-  priceMinor: number | null;
-  currency: string;
-  per: string | null;
-  isContactUs: boolean;
-  isPopular: boolean;
-  limits: string[];
-  transactionFeePercent: number;
-  pickupFeeMinor: number;
-  features: { label: string; groupName: string | null; included: boolean; note: string | null }[];
-};
+type Card = { id: string; name: string };
 
-const STEPS = [
-  { title: 'Open an account', body: 'Tell us your brand name and email. It takes a minute and costs nothing.' },
-  { title: 'We check your details', body: 'Our team reviews your business details. The account cannot sell or add products until we approve it.' },
-  { title: 'Pick a package', body: 'Choose the package that fits, then pay by bank transfer. We switch it on once the payment clears.' },
-  { title: 'Start selling', body: 'Your store page goes live on 24Dokan and your products appear in the shop and in search.' },
-];
+type Cur = 'TRY' | 'MYR';
+const roundHundred = (n: number) => Math.round(n / 100) * 100;
+const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 export default function BecomeASellerPage() {
-  const [cards, setCards] = useState<Card[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [cur, setCur] = useState<Cur>('TRY');
+  const list = useActiveCurrencies();
 
-  useEffect(() => {
-    setFailed(null);
-    storeApi<Card[]>('packages').then(setCards).catch((e) => setFailed(e?.status ? `The server answered with error ${e.status}.` : 'The server could not be reached.'));
-  }, [attempt]);
+  // The ids of the live packages, so the buttons open sign-up with the right one chosen.
+  useEffect(() => { storeApi<Card[]>('packages').then((c) => setCards(Array.isArray(c) ? c : [])).catch(() => {}); }, []);
+  useEffect(() => { if (currentCurrency() === 'MYR') setCur('MYR'); }, []);
+
+  // The lira rate is the one kept in Admin > Currencies, so it can change without a deploy. The brief's rate is the fallback.
+  const lira = list.find((r) => r.code === 'TRY' && r.rateToBase > 0);
+  const rate = lira ? { value: 1 / (lira.rateToBase), date: 'today' } : { value: FX.MYR_TRY, date: FX.date };
+  const tryPrice = (p: PackageInfo) => (p.priceMyr === null ? null : lira ? roundHundred(p.priceMyr * rate.value) : p.priceTry);
+  const idFor = (p: PackageInfo) => cards.find((c) => c.name.trim().toLowerCase() === p.name.toLowerCase())?.id;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -61,37 +52,93 @@ export default function BecomeASellerPage() {
         <div className="text-center">
           <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">Packages and prices</h2>
           <p className="mx-auto mt-3 max-w-2xl text-slate-600">
-            Pick the package that matches how much you sell. You can move to a bigger one at any time.
+            Every package works the same way: you send stock to our Kuala Lumpur warehouse, we list it and sell it, and we pay you every week.
+            Each step up adds more marketplace stores and more of our team working on your brand.
           </p>
+          <div className="mt-5 inline-flex rounded-md border border-slate-300 p-0.5 text-sm" role="group" aria-label="Show prices in">
+            {(['TRY', 'MYR'] as Cur[]).map((c) => (
+              <button key={c} type="button" onClick={() => setCur(c)} aria-pressed={cur === c}
+                className={`rounded px-3 py-1 font-medium ${cur === c ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                {c === 'TRY' ? '₺ TRY' : 'RM MYR'}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {failed && (
-          <div className="mx-auto mt-8 max-w-xl rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            We could not load the prices just now. {failed}{' '}
-            <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
-          </div>
-        )}
-
-        {!cards && !failed && (
-          <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => <div key={i} className="card h-80 animate-pulse bg-slate-100" />)}
-          </div>
-        )}
-
-        {cards && cards.length === 0 && (
-          <p className="mt-8 text-center text-slate-600">
-            Our packages are being updated. Please check back shortly.
-          </p>
-        )}
-
-        {cards && cards.length > 0 && (
-          <div className={`mt-8 grid gap-5 md:grid-cols-2 ${cards.length >= 4 ? 'xl:grid-cols-4' : 'lg:grid-cols-3'}`}>
-            {cards.map((c) => <PackageCard key={c.id} card={c} />)}
-          </div>
-        )}
+        <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {PACKAGES.map((p) => <PackageCard key={p.id} info={p} cur={cur} tryPrice={tryPrice(p)} linkId={idFor(p)} />)}
+        </div>
 
         <p className="mt-6 text-center text-sm text-slate-500">
-          Prices are in Malaysian Ringgit. The transaction fee is taken from each order before we settle it to you.
+          Lira prices are converted from ringgit at the rate of {rate.date} and rounded.
+          {FLAGS.invoiceCurrency && <> You are invoiced in {FLAGS.invoiceCurrency}.</>}
+        </p>
+      </section>
+
+      {/* Choose your marketplaces */}
+      <section className="border-t border-slate-200 py-10 text-center">
+        <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">Choose your marketplaces</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-slate-600">
+          Your 24Dokan store always counts as one of your stores. You choose the others with us from the marketplaces below.
+        </p>
+        <ul className="mt-6 flex flex-wrap justify-center gap-3">
+          {MARKETPLACES.filter((m) => m.live || FLAGS.showComingSoonMarketplaces).map((m) => (
+            <li key={m.name} className={`rounded-full border px-4 py-2 text-sm font-medium ${m.live ? 'border-slate-300 bg-white text-slate-800' : 'border-dashed border-slate-300 bg-slate-50 text-slate-400'}`}>
+              {m.name}{!m.live && <span className="ml-2 text-xs font-normal">coming soon</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Compare packages */}
+      <section className="border-t border-slate-200 py-10">
+        <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">Compare packages</h2>
+        <div className="mt-8 overflow-x-auto rounded-md border border-slate-200">
+          <table className="w-full min-w-[640px] border-collapse text-sm">
+            <thead>
+              <tr className="bg-slate-50 text-left">
+                <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-900">What you get</th>
+                {PACKAGES.map((p) => <th key={p.id} className="px-4 py-3 text-center font-semibold text-slate-900">{p.name}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE.map((g) => (
+                <Fragment key={g.group}>
+                  <tr><th colSpan={5} className="sticky left-0 bg-slate-100 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">{g.group}</th></tr>
+                  {g.rows.map((r) => (
+                    <tr key={r.label} className="border-t border-slate-100">
+                      <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-2.5 text-left font-normal text-slate-700">{r.label}</th>
+                      {r.v.map((v, i) => (
+                        <td key={i} className="px-4 py-2.5 text-center text-slate-800">
+                          {v === true ? <span className="text-brand" aria-label="Included">✓</span> : v === false ? <span className="text-slate-300" aria-label="Not included">–</span> : v}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Included in every package */}
+      <section className="border-t border-slate-200 py-10">
+        <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">Included in every package</h2>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {INCLUDED.map((i) => (
+            <div key={i.title} className="card p-5">
+              <div className="font-semibold text-slate-900">
+                {i.title}
+                {i.myr !== undefined && <span> {cur === 'TRY' ? `₺${fmt(Math.round(i.myr * rate.value))}` : `RM ${fmt(i.myr)}`} {i.unit}</span>}
+              </div>
+              {i.myr !== undefined && cur === 'TRY' && <div className="text-xs text-slate-500">(RM {fmt(i.myr)})</div>}
+              <p className="mt-2 text-sm text-slate-600">{i.text}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 text-center text-sm text-slate-500">
+          Marketplace commission is already built into the selling price on every channel. 24Dokan takes no commission on top.
         </p>
       </section>
 
@@ -110,85 +157,51 @@ export default function BecomeASellerPage() {
         ))}
       </section>
 
-      {/* How it works */}
-      <section className="border-t border-slate-200 py-10">
-        <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">How you get started</h2>
-        <ol className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="card p-5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand">{i + 1}</div>
-              <div className="mt-3 font-semibold text-slate-900">{s.title}</div>
-              <p className="mt-1.5 text-sm text-slate-600">{s.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
     </div>
   );
 }
 
-function PackageCard({ card: c }: { card: Card }) {
+function PackageCard({ info: p, cur, tryPrice, linkId }: { info: PackageInfo; cur: Cur; tryPrice: number | null; linkId?: string }) {
+  const custom = p.priceMyr === null;
   return (
-    <div className={`card relative flex flex-col p-5 ${c.isPopular ? 'border-brand ring-1 ring-brand' : ''}`}>
-      {c.isPopular && (
-        <div className="absolute -top-3 left-5 rounded-full bg-brand px-2.5 py-0.5 text-xs font-medium text-white">Most popular</div>
-      )}
-      <div className="text-lg font-bold text-slate-900">{c.name}</div>
-      {c.tagline && <p className="mt-1 text-sm text-slate-600">{c.tagline}</p>}
+    <div className={`card relative flex flex-col p-5 ${p.popular ? 'border-brand ring-1 ring-brand' : ''}`}>
+      {p.popular && <div className="absolute -top-3 left-5 rounded-full bg-brand px-2.5 py-0.5 text-xs font-medium text-white">Most popular</div>}
+      <div className="text-lg font-bold text-slate-900">{p.name}</div>
+      <p className="mt-1 text-sm text-slate-600">{p.tagline}</p>
 
-      {/* Price and button sit at a fixed height, so the buttons line up across cards whatever
-          the feature lists below them do. */}
-      <div className="mt-4 flex h-14 items-end">
-        {c.isContactUs ? (
+      <div className="mt-4 flex h-16 flex-col justify-end">
+        {custom ? (
           <div className="text-2xl font-bold text-slate-900">Let&rsquo;s talk</div>
         ) : (
-          <div>
-            <span className="text-3xl font-bold text-slate-900">{money(c.priceMinor, c.currency)}</span>
-            {c.per && <span className="ml-1.5 text-sm text-slate-500">{c.per}</span>}
-          </div>
+          <>
+            <div>
+              <span className="text-3xl font-bold text-slate-900">{cur === 'TRY' && tryPrice !== null ? `₺${fmt(tryPrice)}` : `RM ${fmt(p.priceMyr!)}`}</span>
+              <span className="ml-1.5 text-sm text-slate-500">per year</span>
+            </div>
+            {cur === 'TRY' && <div className="text-xs text-slate-500">RM {fmt(p.priceMyr!)}</div>}
+          </>
         )}
       </div>
 
-      <Link href={`/register?package=${c.id}`} className={`mt-4 w-full ${c.isPopular ? 'btn-primary' : 'btn-secondary'}`}>
-        {c.isContactUs ? 'Talk to us' : `Pick ${c.name}`}
-      </Link>
+      <Link href={linkId ? `/register?package=${linkId}` : '/register'} className={`mt-4 w-full ${p.popular ? 'btn-primary' : 'btn-secondary'}`}>{p.cta}</Link>
 
-      <dl className="mt-5 space-y-1.5 border-t border-slate-200 pt-4 text-sm">
-        {c.limits.map((l) => (
-          <div key={l} className="flex gap-2 text-slate-700"><Tick on /> <span>{l}</span></div>
+      <div className="mt-4 rounded bg-red-50 p-3 text-sm text-slate-700"><b className="text-slate-900">Best for:</b> {p.bestFor}</div>
+      <div className="mt-3 rounded border border-red-300 px-3 py-2 text-sm font-bold text-slate-900">{p.storesLabel}</div>
+
+      <ul className="mt-4 space-y-1.5 border-t border-slate-200 pt-4 text-sm">
+        {p.features.map((f) => (
+          <li key={f} className="flex gap-2 text-slate-700"><Tick on /> <span>{f}</span></li>
         ))}
-        <div className="flex gap-2 text-slate-700">
-          <Tick on />
-          <span>{c.transactionFeePercent > 0 ? `${c.transactionFeePercent}% transaction fee` : 'No transaction fee'}</span>
-        </div>
-        {c.pickupFeeMinor > 0 && (
-          <div className="flex gap-2 text-slate-700"><Tick on /> <span>{money(c.pickupFeeMinor, c.currency)} per pickup</span></div>
-        )}
-      </dl>
-
-      {c.features.length > 0 && (
-        <ul className="mt-4 space-y-1.5 border-t border-slate-200 pt-4 text-sm">
-          {c.features.map((f) => (
-            <li key={f.label} className={`flex gap-2 ${f.included ? 'text-slate-700' : 'text-slate-400'}`}>
-              <Tick on={f.included} />
-              <span>
-                {f.label}
-                {f.note && <span className="text-slate-500"> ({f.note})</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      </ul>
     </div>
   );
 }
 
 /** A tick for something the package includes, a cross for something it does not. */
-function Tick({ on }: { on: boolean }) {
+function Tick({ on }: { on?: boolean }) {
   return (
-    <span aria-hidden className={`mt-0.5 shrink-0 ${on ? 'text-brand' : 'text-slate-300'}`}>
-      {on ? '✓' : '✕'}
+    <span aria-hidden className="mt-0.5 shrink-0 text-brand">
+      ✓
     </span>
   );
 }
