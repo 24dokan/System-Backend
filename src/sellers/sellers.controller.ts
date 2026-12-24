@@ -3,6 +3,7 @@ import { SellerStatus } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Roles, Permission } from '../common/roles.decorator';
 import { UpdateBrandProfileDto } from '../catalog/dto/catalog.dto';
+import { CreateVendorDto } from './dto/create-vendor.dto';
 import { UpdateProfileDto } from './dto/profile.dto';
 import { SuspendDto } from './dto/suspend.dto';
 import { ProfileService } from './profile.service';
@@ -49,6 +50,17 @@ export class SellersController {
   @Permission('sellers.view') @Get()
   list(@Query('status', new ParseEnumPipe(SellerStatus, { optional: true })) status?: SellerStatus) {
     return this.sellers.list(status);
+  }
+
+  /** Opens a vendor account without the shopper sign-up and email steps. The answer holds the temporary password, shown once. */
+  @Permission('sellers.create') @Post()
+  create(@Body() dto: CreateVendorDto) {
+    return this.sellers.createVendor(dto);
+  }
+
+  @Permission('sellers.create') @Post(':id/new-password')
+  newPassword(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sellers.resetOwnerPassword(id);
   }
 
   @Permission('sellers.approve') @Post(':id/approve')

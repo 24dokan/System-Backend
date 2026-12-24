@@ -4,6 +4,7 @@
  */
 export const PERMISSIONS = [
   { key: 'sellers.view', group: 'Sellers', label: 'View sellers' },
+  { key: 'sellers.create', group: 'Sellers', label: 'Create vendor accounts directly' },
   { key: 'sellers.approve', group: 'Sellers', label: 'Approve seller accounts' },
   { key: 'sellers.suspend', group: 'Sellers', label: 'Suspend sellers' },
   { key: 'sellers.act_as', group: 'Sellers', label: 'Work inside a seller account (add products, orders and stock for them)' },

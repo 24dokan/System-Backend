@@ -370,3 +370,5 @@ The store owner (the oldest login of a seller) can do everything. Every other lo
 - Migration `20261222120000_fill_home_blocks` raises product blocks showing 12 or fewer products to 28 so the home page is filled.
 
 - **Applying to sell** starts from a shopper account. `POST /api/store/become-seller` (shopper token only) needs a confirmed email once email is working on the server (`MAIL_HOST` and `PUBLIC_WEB_URL` set), then creates the seller, its profile and a seller login that reuses the shopper's email and password hash, and answers with a seller session. The old public `register-seller` route is gone. The /register page shows a gate (create account or sign in, confirm email) before its form.
+
+- **Admin-created vendors.** `POST /api/sellers` (`sellers.create`) opens a seller, its profile and an owner login directly: the email counts as confirmed, no shopper account is needed, and the server makes a 16 character temporary password that is returned once. `POST /api/sellers/:id/new-password` makes another for the owner login and signs out their other sessions. Both are on Admin → Sellers ("Add vendor", "New password").
