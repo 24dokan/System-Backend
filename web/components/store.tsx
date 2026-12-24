@@ -148,7 +148,7 @@ export function StoreHeader() {
             <>
               <Link href="/account" className="text-slate-700 hover:text-brand">Hi, {user.name.split(' ')[0]}</Link>
               <Link href="/account/orders" className="hidden text-slate-700 hover:text-brand sm:inline">My orders</Link>
-              <button className="text-slate-500 hover:text-brand" onClick={logout}>Log out</button>
+              <button className="btn-secondary btn-sm whitespace-nowrap font-medium" onClick={logout}>Log out</button>
             </>
           ) : (
             <><Link href="/account/login" className="text-slate-700 hover:text-brand">Log in</Link><Link href="/account/register" className="btn-secondary btn-sm">Sign up</Link></>

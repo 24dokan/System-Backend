@@ -7,7 +7,7 @@ import { NeedLogin } from '@/components/store';
 import { storeApi, useCustomer } from '@/lib/store';
 
 export default function Account() {
-  const { user, loading, reload } = useCustomer();
+  const { user, loading, reload, logout } = useCustomer();
   const { busy, run } = useAction();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -20,7 +20,7 @@ export default function Account() {
   if (!user) return <NeedLogin next="/account" />;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between"><h1 className="text-xl font-semibold text-slate-900">My account</h1><Link href="/account/orders" className="btn-secondary">My orders</Link></div>
+      <div className="flex items-center justify-between"><h1 className="text-xl font-semibold text-slate-900">My account</h1><div className="flex gap-2"><Link href="/account/orders" className="btn-secondary">My orders</Link><button className="btn-primary" onClick={logout}>Log out</button></div></div>
       {user.emailVerified === false && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <span>Please confirm your email address. We sent a link to <b>{user.email}</b>. Check your spam folder if you cannot find it.</span>
