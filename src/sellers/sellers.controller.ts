@@ -25,7 +25,7 @@ export class SellersController {
     return this.sellers.updateProfile(user.sellerId!, dto);
   }
 
-  /** The seller's store profile (company, bank, e-invoicing). Opens after approval. */
+  /** The seller's store profile (company, bank, e-invoicing). Open at any stage, so a new vendor can fill it in while waiting for approval. */
   @Roles('SELLER') @Get('me/profile')
   myProfile(@CurrentUser() user: AuthUser) {
     return this.profiles.getOwn(user.sellerId!);

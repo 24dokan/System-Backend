@@ -31,23 +31,13 @@ function bindFields(p: P, set: (f: (x: P) => P) => void) {
 export default function StoreProfile() {
   const seller = useLoad(() => api('/api/sellers/me'));
   const status = seller.data?.status;
-  const profile = useLoad<any>(() => (status === 'APPROVED' ? api('/api/sellers/me/profile') : Promise.resolve(null)), [status]);
+  const profile = useLoad<any>(() => (status ? api('/api/sellers/me/profile') : Promise.resolve(null)), [status]);
   const [p, setP] = useState<P>({});
   const [missing, setMissing] = useState<string[]>([]);
   const { busy, run } = useAction();
   useEffect(() => { if (profile.data) { setP(profile.data.profile); setMissing(profile.data.missing); } }, [profile.data]);
 
-  if (seller.loading || (status === 'APPROVED' && !profile.data)) return <Spinner />;
-  if (status !== 'APPROVED') {
-    return (
-      <>
-        <PageHeader title="Store profile" />
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          This page opens once an administrator approves your account. You will then fill in your company, bank and e-invoicing details here.
-        </div>
-      </>
-    );
-  }
+  if (seller.loading || (status && !profile.data)) return <Spinner />;
   const opt = profile.data.options;
   const b = bindFields(p, setP);
 
@@ -61,6 +51,7 @@ export default function StoreProfile() {
   return (
     <>
       <PageHeader title="Store profile" subtitle="Company, bank and e-invoicing details" actions={<button className="btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>} />
+      {status !== 'APPROVED' && <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Your account is waiting for approval. Fill in your details now, so they are ready when an administrator reviews it.</div>}
       {missing.length ? (
         <div className="mb-5 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <b>You cannot submit products yet.</b> Still to fill in ({missing.length}): {missing.join(', ')}.

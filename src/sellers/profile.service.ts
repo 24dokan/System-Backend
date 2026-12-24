@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { SellerProfile } from '@prisma/client';
 import { AuthUser } from '../common/current-user.decorator';
 import { PermissionsService } from '../permissions/permissions.service';
@@ -15,21 +15,20 @@ export class ProfileService {
     return { profile: profile ?? {}, complete: missing.length === 0, missing };
   }
 
-  /** The profile page opens only after the account is approved. */
-  private async assertApproved(sellerId: string) {
-    const seller = await this.prisma.seller.findUnique({ where: { id: sellerId } });
+  /** A seller can fill in the profile at any stage, including while waiting for approval. */
+  private async assertExists(sellerId: string) {
+    const seller = await this.prisma.seller.findUnique({ where: { id: sellerId }, select: { id: true } });
     if (!seller) throw new NotFoundException('Seller not found');
-    if (seller.status !== 'APPROVED') throw new ForbiddenException('Your store profile opens once an administrator approves your account');
   }
 
   async getOwn(sellerId: string) {
-    await this.assertApproved(sellerId);
+    await this.assertExists(sellerId);
     const profile = await this.prisma.sellerProfile.findUnique({ where: { sellerId } });
     return { ...this.shape(profile), options: PROFILE_OPTIONS };
   }
 
   async updateOwn(sellerId: string, dto: UpdateProfileDto) {
-    await this.assertApproved(sellerId);
+    await this.assertExists(sellerId);
     // Blank text is stored as "not filled in".
     const data = Object.fromEntries(
       Object.entries(dto).map(([k, v]) => [k, typeof v === 'string' && v.trim() === '' ? null : typeof v === 'string' ? v.trim() : v]),
