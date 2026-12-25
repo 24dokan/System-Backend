@@ -375,3 +375,4 @@ The store owner (the oldest login of a seller) can do everything. Every other lo
 - **Admin-created vendors.** `POST /api/sellers` (`sellers.create`) opens a seller, its profile and an owner login directly: the email counts as confirmed, no shopper account is needed, and the server makes a 16 character temporary password that is returned once. `POST /api/sellers/:id/new-password` makes another for the owner login and signs out their other sessions. Both are on Admin → Sellers ("Add vendor", "New password").
 
 - **Become-a-seller page.** Package text, store counts, compare table and "included" items live in `web/lib/packages-content.ts`. Lira prices use the TRY rate from Admin > Currencies when one exists (rounded to the nearest 100), otherwise the brief fixed prices. Pending items are switched by `FLAGS` in that file.
+  Stores step up 1, 2, 3 (Silver, Gold, Platinum); Platinum and Enterprise show "Let's talk".

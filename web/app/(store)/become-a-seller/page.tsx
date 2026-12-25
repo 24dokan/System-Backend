@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { storeApi } from '@/lib/store';
 import { currentCurrency } from '@/lib/format';
 import { useActiveCurrencies } from '@/components/currency';
-import { COMPARE, FLAGS, FX, INCLUDED, MARKETPLACES, PACKAGES, type PackageInfo } from '@/lib/packages-content';
+import { COMPARE, FLAGS, FX, MARKETPLACES, PACKAGES, type PackageInfo } from '@/lib/packages-content';
 
 type Card = { id: string; name: string };
 
@@ -120,26 +120,6 @@ export default function BecomeASellerPage() {
             </tbody>
           </table>
         </div>
-      </section>
-
-      {/* Included in every package */}
-      <section className="border-t border-slate-200 py-10">
-        <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">Included in every package</h2>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {INCLUDED.map((i) => (
-            <div key={i.title} className="card p-5">
-              <div className="font-semibold text-slate-900">
-                {i.title}
-                {i.myr !== undefined && <span> {cur === 'TRY' ? `₺${fmt(Math.round(i.myr * rate.value))}` : `RM ${fmt(i.myr)}`} {i.unit}</span>}
-              </div>
-              {i.myr !== undefined && cur === 'TRY' && <div className="text-xs text-slate-500">(RM {fmt(i.myr)})</div>}
-              <p className="mt-2 text-sm text-slate-600">{i.text}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Marketplace commission is already built into the selling price on every channel. 24Dokan takes no commission on top.
-        </p>
       </section>
 
       {/* What a seller gets */}

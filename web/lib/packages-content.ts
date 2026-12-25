@@ -33,9 +33,9 @@ export const PACKAGES: PackageInfo[] = [
     ],
   },
   {
-    id: 'gold', name: 'Gold', tagline: 'Sell on the marketplaces', priceMyr: 3290, priceTry: 40600, cta: 'Pick Gold', popular: false,
+    id: 'gold', name: 'Gold', tagline: 'Sell on the marketplaces', priceMyr: 3290, priceTry: 40600, cta: 'Pick Gold', popular: true,
     bestFor: 'Brands ready to sell on the big Malaysian marketplaces.',
-    storesLabel: '3 stores, including your 24Dokan store',
+    storesLabel: '2 stores, including your 24Dokan store',
     features: [
       'Up to 1,000 products',
       'Everything in Silver',
@@ -47,9 +47,9 @@ export const PACKAGES: PackageInfo[] = [
     ],
   },
   {
-    id: 'platinum', name: 'Platinum', tagline: 'Official brand flagship', priceMyr: 10000, priceTry: 123400, cta: 'Pick Platinum', popular: true,
+    id: 'platinum', name: 'Platinum', tagline: 'Official brand flagship', priceMyr: null, priceTry: null, cta: 'Talk to us', popular: false,
     bestFor: 'Brands that want the widest reach, with a team running it.',
-    storesLabel: '5 stores, including your 24Dokan store',
+    storesLabel: '3 stores, including your 24Dokan store',
     features: [
       'Unlimited products, up to 3 brands',
       'Everything in Gold',
@@ -87,7 +87,7 @@ export const MARKETPLACES: { name: string; live: boolean }[] = [
 /** Rows of the compare table. A string is shown as it is; true is a tick and false a dash. */
 export const COMPARE: { group: string; rows: { label: string; v: (string | boolean)[] }[] }[] = [
   { group: 'Stores', rows: [
-    { label: 'Number of stores (24Dokan store included)', v: ['1', '3', '5', 'Custom'] },
+    { label: 'Number of stores (24Dokan store included)', v: ['1', '2', '3', 'Custom'] },
     { label: 'Brands per package', v: ['1', '1', '3', 'Custom'] },
     { label: 'Products', v: ['100', '1,000', 'Unlimited', 'Unlimited'] },
   ] },
@@ -108,16 +108,6 @@ export const COMPARE: { group: string; rows: { label: string; v: (string | boole
   { group: 'Reporting', rows: [
     { label: 'Sales and stock report', v: ['Monthly', 'Every 2 weeks', 'Weekly', 'Monthly'] },
   ] },
-];
-
-/** "Included in every package". Lira amounts come from the ringgit amount at the current rate. */
-export const INCLUDED: { title: string; text: string; myr?: number; unit?: string }[] = [
-  { title: 'Your own 24Dokan store page', text: 'A brand page on app.24dokan.com with your banner and your full range.' },
-  { title: 'Pick and pack', myr: 2.5, unit: 'per item', text: 'Malaysia orders, packed in our KL warehouse.' },
-  { title: 'Storage', myr: 100, unit: 'per m³ per month', text: 'The first 60 days are free.' },
-  { title: 'No listing, marketing or co-op fees', text: 'Paid campaigns run only with your written approval.' },
-  { title: 'Weekly payment in USD', text: 'Paid within 10 to 15 working days of each sale.' },
-  { title: 'NPRA notification for cosmetics', myr: 500, unit: 'per product and variant', text: 'Valid for 2 years. No sales before approval.' },
 ];
 
 /** PENDING items: change here once confirmed. */
