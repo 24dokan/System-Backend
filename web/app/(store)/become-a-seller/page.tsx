@@ -55,7 +55,6 @@ function Packages() {
   const idFor = (p: PackageInfo) => cards.find((c) => c.name.trim().toLowerCase() === p.name.toLowerCase())?.id;
 
   return (
-  return (
       {/* Packages and prices */}
       <section id="packages" className="scroll-mt-24 border-t border-slate-200 py-10">
         <div className="text-center">
