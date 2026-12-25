@@ -155,8 +155,6 @@ function Benefits() {
   );
 }
 
-}
-
 function PackageCard({ info: p, cur, tryPrice, linkId }: { info: PackageInfo; cur: Cur; tryPrice: number | null; linkId?: string }) {
   const custom = p.priceMyr === null;
   return (
