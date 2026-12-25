@@ -1,14 +1,14 @@
 // Rules for the website builder. Pure functions, no database, so they are easy to test.
 import { safeInternalPath } from '../common/safe-url';
 
-export const BLOCK_TYPES = ['BANNERS', 'PRODUCTS', 'CATEGORIES', 'STORES', 'TEXT', 'WIDGET'] as const;
+export const BLOCK_TYPES = ['BANNERS', 'PRODUCTS', 'CATEGORIES', 'STORES', 'TEXT', 'WIDGET', 'BUILTIN'] as const;
 export type BlockKind = (typeof BLOCK_TYPES)[number];
 export const PLACEMENTS = ['HOME_TOP', 'HOME_MIDDLE', 'CATEGORY', 'SIDEBAR'] as const;
 export const PRODUCT_SOURCES = ['NEW', 'SALE', 'BEST', 'CATEGORY', 'SELLER', 'HAND'] as const;
 
 export const MAX_BLOCKS_PER_PAGE = 40;
 /** Addresses the shop already uses. A custom page can never take one of these. */
-export const RESERVED_SLUGS = ['home', 'shop', 'cart', 'checkout', 'account', 'p', 'stores', 'campaigns', 'pages', 'admin', 'seller', 'login', 'register', 'api', '_next'];
+export const RESERVED_SLUGS = ['home', 'shop', 'cart', 'checkout', 'account', 'p', 'stores', 'campaigns', 'pages', 'admin', 'seller', 'login', 'register', 'api', '_next', 'become-a-seller', 'verify-email', 'confirm-password'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
@@ -66,6 +66,11 @@ export function cleanConfig(type: BlockKind, raw: unknown): Record<string, unkno
       if (!heading && !body) fail('Write a heading or some text');
       return { heading, body, align: oneOf(c.align, ['LEFT', 'CENTER'] as const, 'LEFT') };
     }
+    case 'BUILTIN': {
+      const part = text(c.part, 40);
+      if (!/^[a-z-]+$/.test(part)) fail('Unknown built-in part');
+      return { part };
+    }
     case 'WIDGET':
       if (!isUuid(c.widgetId)) fail('Choose a widget');
       return { widgetId: c.widgetId };
@@ -111,3 +116,28 @@ export function cleanWidgetCode(v: { html?: string; css?: string; js?: string })
   const cap = (s: string | undefined, n: number, what: string) => { const t = s ?? ''; if (t.length > n) throw new Error(`The ${what} is too long (limit ${n} characters)`); return t; };
   return { html: cap(v.html, 60_000, 'HTML'), css: cap(v.css, 40_000, 'CSS'), js: cap(v.js, 60_000, 'JavaScript') };
 }
+
+type Seed = { type: BlockKind; title: string | null; config: Record<string, unknown> };
+const builtin = (part: string): Seed => ({ type: 'BUILTIN', title: null, config: { part } });
+
+/**
+ * The main pages of the shop. Each is a page in the builder, so the admin can edit it like the home page. The pieces
+ * the site draws itself are BUILTIN blocks: they can be moved or hidden but not removed, so a page can always be restored.
+ */
+export const MAIN_PAGES: { slug: string; title: string; url: string; blocks: Seed[] }[] = [
+  { slug: 'home', title: 'Home page', url: '/', blocks: DEFAULT_HOME },
+  {
+    slug: 'become-a-seller', title: 'Sell on 24Dokan', url: '/become-a-seller',
+    blocks: [
+      { type: 'TEXT', title: null, config: { heading: 'Sell on 24Dokan', body: 'Put your products in front of shoppers who are already buying from local sellers. You get your own store page, your own prices and your own stock, in a marketplace that handles the basket, the checkout and the payment for you.', align: 'CENTER' } },
+      builtin('seller-login'), builtin('packages'), builtin('marketplaces'), builtin('compare'), builtin('benefits'),
+    ],
+  },
+  { slug: 'stores', title: 'Stores', url: '/stores', blocks: [builtin('stores-list')] },
+  { slug: 'campaigns', title: 'Campaigns', url: '/campaigns', blocks: [builtin('campaigns-list')] },
+  { slug: 'shop', title: 'All products', url: '/shop', blocks: [builtin('shop-main')] },
+];
+
+export const mainPage = (slug: string) => MAIN_PAGES.find((p) => p.slug === slug);
+/** The built-in parts a main page must always keep. */
+export const requiredParts = (slug: string) => (mainPage(slug)?.blocks ?? []).filter((b) => b.type === 'BUILTIN').map((b) => b.config.part as string);

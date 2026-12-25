@@ -1,4 +1,5 @@
 'use client';
+import { MainPage } from '@/components/MainPage';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -143,6 +144,11 @@ function Shop() {
   );
 }
 
-export default function ShopPage() {
+function ShopPageContent() {
   return <Suspense fallback={<Spinner />}><Shop /></Suspense>;
+}
+
+/** The built-in content is one movable part; the admin can add text, banners or products around it under Website > Pages. */
+export default function ShopPage() {
+  return <MainPage slug="shop" parts={{ 'shop-main': <ShopPageContent /> }} />;
 }

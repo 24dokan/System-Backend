@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PageRenderService } from '../storefront/page-render.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BlockDto, LayoutDto, PageDto, UpdateBlockDto, UpdatePageDto, UpdateWidgetDto, WidgetDto } from './dto/website.dto';
-import { checkOrder, cleanConfig, cleanSlug, cleanWidgetCode, MAX_BLOCKS_PER_PAGE, BlockKind } from './website.rules';
+import { checkOrder, cleanConfig, cleanSlug, cleanWidgetCode, mainPage, MAIN_PAGES, MAX_BLOCKS_PER_PAGE, requiredParts, BlockKind } from './website.rules';
 
 const bad = <T>(fn: () => T): T => { try { return fn(); } catch (e: any) { throw new BadRequestException(e.message); } };
 
@@ -13,15 +13,20 @@ export class WebsiteService {
 
   // ---------- pages ----------
   async pages() {
-    await this.render.ensureHome();
+    for (const m of MAIN_PAGES) await this.render.ensureMain(m.slug);
     const rows = await this.prisma.sitePage.findMany({ include: { _count: { select: { blocks: true } } }, orderBy: { createdAt: 'asc' } });
-    return rows.map(({ _count, ...p }) => ({ ...p, blockCount: _count.blocks, isHome: p.slug === 'home' }));
+    return rows.map(({ _count, ...p }) => ({ ...p, blockCount: _count.blocks, ...this.flags(p.slug) }));
   }
 
   async page(id: string) {
     const p = await this.prisma.sitePage.findUnique({ where: { id }, include: { blocks: { orderBy: { position: 'asc' } } } });
     if (!p) throw new NotFoundException('Page not found');
-    return { ...p, isHome: p.slug === 'home' };
+    return { ...p, ...this.flags(p.slug) };
+  }
+
+  private flags(slug: string) {
+    const m = mainPage(slug);
+    return { isHome: slug === 'home', isMain: !!m, url: m?.url ?? `/pages/${slug}` };
   }
 
   async createPage(dto: PageDto) {
@@ -37,11 +42,11 @@ export class WebsiteService {
     if (dto.metaTitle !== undefined) data.metaTitle = dto.metaTitle.trim() || null;
     if (dto.metaDescription !== undefined) data.metaDescription = dto.metaDescription.trim() || null;
     if (dto.status !== undefined) {
-      if (p.isHome && dto.status !== 'PUBLISHED') throw new BadRequestException('The home page must stay published');
+      if (p.isMain && dto.status !== 'PUBLISHED') throw new BadRequestException('A main page must stay published');
       data.status = dto.status;
     }
     if (dto.slug !== undefined && dto.slug !== p.slug) {
-      if (p.isHome) throw new BadRequestException('The home page address cannot change');
+      if (p.isMain) throw new BadRequestException('The address of a main page cannot change');
       const slug = bad(() => cleanSlug(dto.slug!));
       if (await this.prisma.sitePage.findUnique({ where: { slug } })) throw new ConflictException('Another page already uses this address');
       data.slug = slug;
@@ -51,7 +56,7 @@ export class WebsiteService {
 
   async deletePage(id: string) {
     const p = await this.page(id);
-    if (p.isHome) throw new BadRequestException('The home page cannot be deleted');
+    if (p.isMain) throw new BadRequestException('A main page cannot be deleted');
     await this.prisma.sitePage.delete({ where: { id } });
   }
 
@@ -63,6 +68,7 @@ export class WebsiteService {
   }
 
   async addBlock(pageId: string, dto: BlockDto) {
+    if (dto.type === 'BUILTIN') throw new BadRequestException('Built-in parts of a page cannot be added');
     const p = await this.page(pageId);
     if (p.blocks.length >= MAX_BLOCKS_PER_PAGE) throw new BadRequestException(`A page can hold ${MAX_BLOCKS_PER_PAGE} blocks`);
     const config = bad(() => cleanConfig(dto.type as BlockKind, dto.config));
@@ -77,6 +83,7 @@ export class WebsiteService {
     if (dto.title !== undefined) data.title = dto.title.trim() || null;
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     if (dto.config !== undefined) {
+      if (b.type === 'BUILTIN') throw new BadRequestException('A built-in part has no settings. You can move it or hide it');
       const config = bad(() => cleanConfig(b.type as BlockKind, dto.config));
       await this.checkWidget(b.type, config);
       data.config = config as Prisma.InputJsonValue;
@@ -85,6 +92,8 @@ export class WebsiteService {
   }
 
   async deleteBlock(id: string) {
+    const b = await this.prisma.siteBlock.findUnique({ where: { id }, select: { type: true } });
+    if (b?.type === 'BUILTIN') throw new BadRequestException('A built-in part cannot be removed. Hide it instead');
     const r = await this.prisma.siteBlock.deleteMany({ where: { id } });
     if (!r.count) throw new NotFoundException('Block not found');
   }
@@ -104,7 +113,10 @@ export class WebsiteService {
 
   /** Replaces every block of a page with the given list. Everything is checked first, so a mistake changes nothing. */
   async importLayout(id: string, dto: LayoutDto) {
-    await this.page(id);
+    const page = await this.page(id);
+    const parts = dto.blocks.filter((b) => b.type === 'BUILTIN').map((b) => (b.config as any)?.part);
+    for (const need of requiredParts(page.slug)) if (!parts.includes(need)) throw new BadRequestException(`This page must keep its built-in part "${need}"`);
+    if (!page.isMain && parts.length) throw new BadRequestException('Built-in parts only belong on main pages');
     const clean = [];
     for (const [i, b] of dto.blocks.entries()) {
       const config = bad(() => { try { return cleanConfig(b.type as BlockKind, b.config); } catch (e: any) { throw new Error(`Block ${i + 1}: ${e.message}`); } });

@@ -1,10 +1,11 @@
 'use client';
+import { MainPage } from '@/components/MainPage';
 import Link from 'next/link';
 import { Spinner, useLoad } from '@/components/ui';
 import { date } from '@/lib/format';
 import { storeApi } from '@/lib/store';
 
-export default function Campaigns() {
+function CampaignsContent() {
   const c = useLoad<any[]>(() => storeApi('campaigns'), []);
   if (!c.data) return c.error ? <p className="text-red-600">{c.error}</p> : <Spinner />;
   return (
@@ -25,4 +26,9 @@ export default function Campaigns() {
       )}
     </div>
   );
+}
+
+/** The built-in content is one movable part; the admin can add text, banners or products around it under Website > Pages. */
+export default function Campaigns() {
+  return <MainPage slug="campaigns" parts={{ 'campaigns-list': <CampaignsContent /> }} />;
 }

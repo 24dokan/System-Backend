@@ -49,14 +49,14 @@ export default function Builder() {
   const toggle = async (b: any) => { if (await run(() => api(`/api/website/blocks/${b.id}`, { method: 'PATCH', body: { isActive: !b.isActive } }), b.isActive ? 'Block hidden' : 'Block shown')) refresh(); };
   const remove = async (b: any) => { if (confirm('Remove this block from the page?') && (await run(() => api(`/api/website/blocks/${b.id}`, { method: 'DELETE' }), 'Block removed'))) refresh(); };
   const live = d.status === 'PUBLISHED';
-  const url = d.isHome ? '/' : `/pages/${d.slug}`;
+  const url = d.url ?? (d.isHome ? '/' : `/pages/${d.slug}`);
 
   return (
     <>
-      <PageHeader title={d.title} subtitle={`${d.isHome ? 'Home page' : url} · ${blocks.length} block${blocks.length === 1 ? '' : 's'}`}
+      <PageHeader title={d.title} subtitle={`${d.isMain ? `Main page ${url}` : url} · ${blocks.length} block${blocks.length === 1 ? '' : 's'}`}
         actions={<div className="flex items-center gap-2"><Badge tone={live ? 'green' : 'gray'}>{live ? 'Published' : 'Draft'}</Badge>
           {live && <a className="btn-secondary" href={withBase(url)} target="_blank" rel="noreferrer">View on the shop</a>}
-          {manage && !d.isHome && <button className="btn-primary" disabled={busy} onClick={async () => { if (await run(() => api(`/api/website/pages/${id}`, { method: 'PATCH', body: { status: live ? 'DRAFT' : 'PUBLISHED' } }), live ? 'Page unpublished' : 'Page published')) refresh(); }}>{live ? 'Unpublish' : 'Publish'}</button>}
+          {manage && !d.isMain && <button className="btn-primary" disabled={busy} onClick={async () => { if (await run(() => api(`/api/website/pages/${id}`, { method: 'PATCH', body: { status: live ? 'DRAFT' : 'PUBLISHED' } }), live ? 'Page unpublished' : 'Page published')) refresh(); }}>{live ? 'Unpublish' : 'Publish'}</button>}
         </div>} />
       <div className="grid gap-4 xl:grid-cols-[26rem_1fr]">
         <div className="space-y-4">
@@ -76,8 +76,8 @@ export default function Builder() {
                         <button className="px-1 text-slate-500 disabled:opacity-30" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label="Move up">▲</button>
                         <button className="px-1 text-slate-500 disabled:opacity-30" disabled={busy || i === blocks.length - 1} onClick={() => move(i, 1)} aria-label="Move down">▼</button>
                         <button className="btn-secondary btn-sm" onClick={() => toggle(b)}>{b.isActive ? 'Hide' : 'Show'}</button>
-                        <button className="btn-secondary btn-sm" onClick={() => setEditing(b)}>Edit</button>
-                        <button className="px-1 text-red-600" onClick={() => remove(b)} aria-label="Remove">✕</button>
+                        {b.type !== 'BUILTIN' && <button className="btn-secondary btn-sm" onClick={() => setEditing(b)}>Edit</button>}
+                        {b.type !== 'BUILTIN' && <button className="px-1 text-red-600" onClick={() => remove(b)} aria-label="Remove">✕</button>}
                       </div>
                     )}
                   </li>
@@ -89,12 +89,12 @@ export default function Builder() {
             <Card title="Page details">
               <div className="space-y-3 p-4">
                 <Field label="Title"><input className="input" value={settings.title} onChange={(e) => setSettings({ ...settings, title: e.target.value })} /></Field>
-                {!d.isHome && <Field label="Address" hint={`/pages/${settings.slug}`}><input className="input" value={settings.slug} onChange={(e) => setSettings({ ...settings, slug: e.target.value })} /></Field>}
+                {!d.isMain && <Field label="Address" hint={`/pages/${settings.slug}`}><input className="input" value={settings.slug} onChange={(e) => setSettings({ ...settings, slug: e.target.value })} /></Field>}
                 <Field label="Search title (SEO)"><input className="input" maxLength={70} value={settings.metaTitle} onChange={(e) => setSettings({ ...settings, metaTitle: e.target.value })} /></Field>
                 <Field label="Search description (SEO)"><textarea className="input" rows={2} maxLength={200} value={settings.metaDescription} onChange={(e) => setSettings({ ...settings, metaDescription: e.target.value })} /></Field>
                 <div className="flex gap-2">
                   <button className="btn-primary" disabled={busy || settings.title.trim().length < 2} onClick={async () => { if (await run(() => api(`/api/website/pages/${id}`, { method: 'PATCH', body: { title: settings.title, ...(d.isHome ? {} : { slug: settings.slug }), metaTitle: settings.metaTitle, metaDescription: settings.metaDescription } }), 'Saved')) refresh(); }}>Save details</button>
-                  {!d.isHome && <button className="btn-secondary" disabled={busy} onClick={async () => { if (confirm(`Delete "${d.title}" and all its blocks?`) && (await run(() => api(`/api/website/pages/${id}`, { method: 'DELETE' }), 'Page deleted'))) router.push('/admin/website/pages'); }}>Delete page</button>}
+                  {!d.isMain && <button className="btn-secondary" disabled={busy} onClick={async () => { if (confirm(`Delete "${d.title}" and all its blocks?`) && (await run(() => api(`/api/website/pages/${id}`, { method: 'DELETE' }), 'Page deleted'))) router.push('/admin/website/pages'); }}>Delete page</button>}
                 </div>
               </div>
             </Card>
@@ -111,7 +111,7 @@ export default function Builder() {
       {adding && (
         <Modal title="Add a block" onClose={() => setAdding(false)}>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {Object.entries(BLOCK_INFO).map(([type, info]) => (
+            {Object.entries(BLOCK_INFO).filter(([type]) => type !== 'BUILTIN').map(([type, info]) => (
               <li key={type}><button className="h-full w-full rounded border border-slate-200 p-3 text-left hover:border-brand" onClick={() => { setAdding(false); setEditing({ type, title: '', config: info.start }); }}><div className="font-medium text-slate-900">{info.label}</div><div className="text-xs text-slate-500">{info.help}</div></button></li>
             ))}
           </ul>

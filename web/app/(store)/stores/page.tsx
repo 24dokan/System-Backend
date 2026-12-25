@@ -1,10 +1,11 @@
 'use client';
+import { MainPage } from '@/components/MainPage';
 import Link from 'next/link';
 import { Pic } from '@/components/store';
 import { Spinner, useLoad } from '@/components/ui';
 import { storeApi } from '@/lib/store';
 
-export default function Stores() {
+function StoresContent() {
   const s = useLoad<any[]>(() => storeApi('sellers'), []);
   if (!s.data) return s.error ? <p className="text-red-600">{s.error}</p> : <Spinner />;
   return (
@@ -22,4 +23,9 @@ export default function Stores() {
       </div>
     </div>
   );
+}
+
+/** The built-in content is one movable part; the admin can add text, banners or products around it under Website > Pages. */
+export default function Stores() {
+  return <MainPage slug="stores" parts={{ 'stores-list': <StoresContent /> }} />;
 }

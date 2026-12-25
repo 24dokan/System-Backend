@@ -155,7 +155,7 @@ function TextBlock({ block }: { block: any }) {
   return <div className={`rounded-lg bg-white p-6 ${c.align === 'CENTER' ? 'text-center' : ''}`}>{c.heading && <h2 className="text-xl font-semibold text-slate-900">{c.heading}</h2>}{c.body && <p className="mt-2 whitespace-pre-line text-slate-600">{c.body}</p>}</div>;
 }
 
-export function BlockView({ block, preview }: { block: any; preview?: boolean }) {
+export function BlockView({ block, preview, parts }: { block: any; preview?: boolean; parts?: Record<string, React.ReactNode> }) {
   let inner: React.ReactNode = null;
   switch (block.type) {
     case 'BANNERS': inner = <Banners block={block} preview={preview} />; break;
@@ -163,12 +163,19 @@ export function BlockView({ block, preview }: { block: any; preview?: boolean })
     case 'CATEGORIES': inner = <Categories block={block} preview={preview} />; break;
     case 'STORES': inner = <Stores block={block} preview={preview} />; break;
     case 'TEXT': inner = <TextBlock block={block} />; break;
+    case 'BUILTIN': inner = parts?.[block.config?.part] ?? (preview ? <p className="rounded border border-dashed border-slate-300 p-4 text-sm text-slate-500">Built-in part of this page: {BUILTIN_LABEL[block.config?.part] ?? block.config?.part}</p> : null); break;
     case 'WIDGET': inner = block.data ? <WidgetFrame w={block.data} /> : preview ? <p className="rounded border border-dashed border-slate-300 p-4 text-sm text-slate-500">This widget is switched off or was deleted.</p> : null; break;
   }
   if (inner === null) return null;
   return <section className={`mt-6 first:mt-0 ${preview && block.inactive ? 'opacity-50' : ''}`}>{inner}</section>;
 }
 
-export function PageView({ page, preview }: { page: any; preview?: boolean }) {
-  return <>{page.blocks.map((b: any) => <BlockView key={b.id} block={b} preview={preview} />)}</>;
+/** Names of the built-in parts of the main pages, shown in the preview and in the builder. */
+export const BUILTIN_LABEL: Record<string, string> = {
+  'seller-login': 'Seller login link', packages: 'Packages and prices', marketplaces: 'Choose your marketplaces', compare: 'Compare packages', benefits: 'What a seller gets',
+  'stores-list': 'List of all stores', 'campaigns-list': 'List of campaigns', 'shop-main': 'Product search and filters',
+};
+
+export function PageView({ page, preview, parts }: { page: any; preview?: boolean; parts?: Record<string, React.ReactNode> }) {
+  return <>{page.blocks.map((b: any) => <BlockView key={b.id} block={b} preview={preview} parts={parts} />)}</>;
 }

@@ -20,8 +20,8 @@ export default function Pages() {
           <Table head={['Page', 'Address', 'Blocks', 'Status', 'Changed', '']}>
             {list.data.map((p) => (
               <tr key={p.id}>
-                <td className="px-4 py-3 font-medium"><Link href={`/admin/website/pages/${p.id}`}>{p.title}</Link>{p.isHome && <span className="ml-2 text-xs text-slate-400">Home page</span>}</td>
-                <td className="px-4 py-3 font-mono text-slate-500">{p.isHome ? '/' : `/pages/${p.slug}`}</td>
+                <td className="px-4 py-3 font-medium"><Link href={`/admin/website/pages/${p.id}`}>{p.title}</Link>{p.isMain && <span className="ml-2 text-xs text-slate-400">Main page</span>}</td>
+                <td className="px-4 py-3 font-mono text-slate-500">{p.url ?? (p.isHome ? '/' : `/pages/${p.slug}`)}</td>
                 <td className="px-4 py-3">{p.blockCount}</td>
                 <td className="px-4 py-3"><Badge tone={p.status === 'PUBLISHED' ? 'green' : 'gray'}>{p.status === 'PUBLISHED' ? 'Published' : 'Draft'}</Badge></td>
                 <td className="px-4 py-3 text-slate-500">{date(p.updatedAt)}</td>

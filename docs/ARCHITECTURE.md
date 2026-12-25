@@ -376,3 +376,5 @@ The store owner (the oldest login of a seller) can do everything. Every other lo
 
 - **Become-a-seller page.** Package text, store counts, compare table and "included" items live in `web/lib/packages-content.ts`. Lira prices use the TRY rate from Admin > Currencies when one exists (rounded to the nearest 100), otherwise the brief fixed prices. Pending items are switched by `FLAGS` in that file.
   Stores step up 1, 2, 3 (Silver, Gold, Platinum); Platinum and Enterprise show "Let's talk".
+
+- **Editable main pages.** Home, become-a-seller, stores, campaigns and shop are all pages in Website > Pages (`MAIN_PAGES` in `website.rules.ts`, created on first use). Pieces the site draws itself are `BUILTIN` blocks (migration `20261225120000_builtin_block`): movable and hideable, never removable; text, banners, products and widgets can be added around them. Pages render through `web/components/MainPage.tsx`, which falls back to the built-in layout if the page cannot be loaded.

@@ -1,4 +1,4 @@
-import { checkOrder, cleanConfig, cleanSlug, cleanWidgetCode, DEFAULT_HOME, moveItem } from './website.rules';
+import { checkOrder, cleanConfig, cleanSlug, cleanWidgetCode, DEFAULT_HOME, mainPage, MAIN_PAGES, moveItem, requiredParts, RESERVED_SLUGS } from './website.rules';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -71,5 +71,21 @@ describe('default home page', () => {
   it('only holds blocks that pass the same checks as edited ones', () => {
     const norm = (o: object) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
     for (const b of DEFAULT_HOME) expect(norm(cleanConfig(b.type, b.config))).toBe(norm(b.config));
+  });
+});
+
+describe('main pages', () => {
+  it('knows the pages of the shop and the parts each must keep', () => {
+    expect(mainPage('become-a-seller')?.url).toBe('/become-a-seller');
+    expect(requiredParts('become-a-seller')).toContain('packages');
+    expect(requiredParts('stores')).toEqual(['stores-list']);
+    expect(requiredParts('some-custom-page')).toEqual([]);
+  });
+  it('keeps every main page address away from custom pages', () => {
+    for (const m of MAIN_PAGES) expect(m.slug === 'home' || RESERVED_SLUGS.includes(m.slug)).toBe(true);
+  });
+  it('checks the name of a built-in part', () => {
+    expect(cleanConfig('BUILTIN', { part: 'packages' })).toEqual({ part: 'packages' });
+    expect(() => cleanConfig('BUILTIN', { part: '<script>' })).toThrow();
   });
 });

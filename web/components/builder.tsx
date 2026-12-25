@@ -1,4 +1,5 @@
 'use client';
+import { BUILTIN_LABEL } from '@/components/blocks';
 import { ReactNode, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Field, useLoad } from '@/components/ui';
@@ -12,6 +13,7 @@ export const BLOCK_INFO: Record<string, { label: string; help: string; start: Re
   CATEGORIES: { label: 'Categories', help: 'Shortcuts to categories, as chips or tiles.', start: { ids: [], style: 'CHIPS' } },
   STORES: { label: 'Featured stores', help: 'Highlight some of your sellers.', start: { sellerIds: [] } },
   TEXT: { label: 'Text', help: 'A heading and a few lines of plain text.', start: { heading: '', body: '', align: 'LEFT' } },
+  BUILTIN: { label: 'Built-in part of the page', help: 'Part of the page that is built into the site. You can move it or hide it.', start: {} },
   WIDGET: { label: 'Custom widget', help: 'HTML, CSS and JavaScript written by a developer (Website > Widgets).', start: {} },
 };
 export const SOURCE_LABEL: Record<string, string> = { NEW: 'Newest products', SALE: 'On sale now', BEST: 'Best sellers (last 30 days)', CATEGORY: 'A category', SELLER: 'One store', HAND: 'Products I pick' };
@@ -142,6 +144,7 @@ export function describe(b: { type: string; config: any }, lookup: { cats: Recor
     case 'CATEGORIES': return (c.ids ?? []).length ? `${c.ids.length} chosen` : 'All top-level categories';
     case 'STORES': return `${(c.sellerIds ?? []).length} store(s)`;
     case 'TEXT': return c.heading || String(c.body ?? '').slice(0, 60);
+    case 'BUILTIN': return BUILTIN_LABEL[c.part] ?? String(c.part ?? '');
     case 'WIDGET': return lookup.widgets[c.widgetId] ?? 'Missing widget';
     default: return '';
   }

@@ -10,6 +10,7 @@ import { storeApi } from '@/lib/store';
 import { withBase } from '@/lib/base';
 import { currentCurrency } from '@/lib/format';
 import { useActiveCurrencies } from '@/components/currency';
+import { MainPage } from '@/components/MainPage';
 import { COMPARE, FLAGS, FX, MARKETPLACES, PACKAGES, type PackageInfo } from '@/lib/packages-content';
 
 type Card = { id: string; name: string };
@@ -18,7 +19,27 @@ type Cur = 'TRY' | 'MYR';
 const roundHundred = (n: number) => Math.round(n / 100) * 100;
 const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
+
+const Frame = ({ children }: { children: React.ReactNode }) => <div className="mx-auto max-w-6xl">{children}</div>;
+
+/** The parts of this page that the admin can move or hide under Website > Pages. The heading at the top is a normal text block. */
 export default function BecomeASellerPage() {
+  return (
+    <Frame>
+      <MainPage slug="become-a-seller" parts={{ 'seller-login': <SellerLogin />, packages: <Packages />, marketplaces: <Marketplaces />, compare: <Compare />, benefits: <Benefits /> }} />
+    </Frame>
+  );
+}
+
+function SellerLogin() {
+  return (
+    <p className="text-center text-sm text-slate-500">
+      Already selling with us? <Link href="/login" className="text-brand hover:underline">Seller login</Link>
+    </p>
+  );
+}
+
+function Packages() {
   const [cards, setCards] = useState<Card[]>([]);
   const [cur, setCur] = useState<Cur>('TRY');
   const list = useActiveCurrencies();
@@ -34,20 +55,7 @@ export default function BecomeASellerPage() {
   const idFor = (p: PackageInfo) => cards.find((c) => c.name.trim().toLowerCase() === p.name.toLowerCase())?.id;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      {/* Why sell here */}
-      <section className="py-10 text-center md:py-16">
-        <h1 className="text-3xl font-bold text-slate-900 md:text-5xl">Sell on 24Dokan</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-slate-600 md:text-lg">
-          Put your products in front of shoppers who are already buying from local sellers. You get your own store
-          page, your own prices and your own stock, in a marketplace that handles the basket, the checkout and the
-          payment for you.
-        </p>
-        <p className="mt-6 text-sm text-slate-500">
-          Already selling with us? <Link href="/login" className="text-brand hover:underline">Seller login</Link>
-        </p>
-      </section>
-
+  return (
       {/* Packages and prices */}
       <section id="packages" className="scroll-mt-24 border-t border-slate-200 py-10">
         <div className="text-center">
@@ -75,7 +83,11 @@ export default function BecomeASellerPage() {
           {FLAGS.invoiceCurrency && <> You are invoiced in {FLAGS.invoiceCurrency}.</>}
         </p>
       </section>
+  );
+}
 
+function Marketplaces() {
+  return (
       {/* Choose your marketplaces */}
       <section className="border-t border-slate-200 py-10 text-center">
         <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">Choose your marketplaces</h2>
@@ -90,7 +102,11 @@ export default function BecomeASellerPage() {
           ))}
         </ul>
       </section>
+  );
+}
 
+function Compare() {
+  return (
       {/* Compare packages */}
       <section className="border-t border-slate-200 py-10">
         <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">Compare packages</h2>
@@ -122,7 +138,11 @@ export default function BecomeASellerPage() {
           </table>
         </div>
       </section>
+  );
+}
 
+function Benefits() {
+  return (
       {/* What a seller gets */}
       <section className="grid gap-4 border-t border-slate-200 py-10 sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -137,9 +157,9 @@ export default function BecomeASellerPage() {
           </div>
         ))}
       </section>
-
-    </div>
   );
+}
+
 }
 
 function PackageCard({ info: p, cur, tryPrice, linkId }: { info: PackageInfo; cur: Cur; tryPrice: number | null; linkId?: string }) {

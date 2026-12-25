@@ -1290,6 +1290,8 @@ enum BlockType {
   STORES
   TEXT
   WIDGET
+  /// A piece the site draws itself on a main page (for example the package prices). Can be moved or hidden, not removed.
+  BUILTIN
 }
 
 /// A page of the public shop. The home page has slug "home"; every other page lives at /pages/<slug>.

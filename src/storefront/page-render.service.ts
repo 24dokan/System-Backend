@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { bannerHref, bannerIsLive } from '../marketing/marketing.rules';
 import { PrismaService } from '../prisma/prisma.service';
-import { DEFAULT_HOME } from '../website/website.rules';
+import { mainPage } from '../website/website.rules';
 import { CatalogService } from './catalog.service';
 
 /** Turns a saved page into what the shop draws: each block with the data it needs, worked out fresh on every visit. */
@@ -9,22 +9,26 @@ import { CatalogService } from './catalog.service';
 export class PageRenderService {
   constructor(private prisma: PrismaService, private catalog: CatalogService) {}
 
-  /** The home page always exists. A new shop starts with the default blocks. */
-  async ensureHome() {
-    const found = await this.prisma.sitePage.findUnique({ where: { slug: 'home' } });
+  /** A main page (home, become-a-seller, stores, ...) always exists. A new shop starts with its default blocks. */
+  async ensureMain(slug: string) {
+    const def = mainPage(slug);
+    if (!def) return null;
+    const found = await this.prisma.sitePage.findUnique({ where: { slug } });
     if (found) return found;
     try {
       return await this.prisma.sitePage.create({
-        data: { slug: 'home', title: 'Home page', status: 'PUBLISHED', blocks: { create: DEFAULT_HOME.map((b, i) => ({ type: b.type, title: b.title, position: i, config: b.config as any })) } },
+        data: { slug, title: def.title, status: 'PUBLISHED', blocks: { create: def.blocks.map((b, i) => ({ type: b.type, title: b.title, position: i, config: b.config as any })) } },
       });
     } catch {
-      return this.prisma.sitePage.findUniqueOrThrow({ where: { slug: 'home' } }); // another visitor created it first
+      return this.prisma.sitePage.findUniqueOrThrow({ where: { slug } }); // another visitor created it first
     }
   }
 
+  async ensureHome() { return this.ensureMain('home'); }
+
   /** `preview` is for staff: unpublished pages and switched-off blocks are included, and flagged. */
   async page(slug: string, preview = false) {
-    if (slug === 'home') await this.ensureHome();
+    await this.ensureMain(slug);
     const page = await this.prisma.sitePage.findUnique({ where: { slug }, include: { blocks: { orderBy: { position: 'asc' } } } });
     if (!page || (page.status !== 'PUBLISHED' && !preview)) throw new NotFoundException('Page not found');
     return this.render(page, preview);
