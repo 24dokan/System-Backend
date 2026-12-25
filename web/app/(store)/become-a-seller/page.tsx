@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { storeApi } from '@/lib/store';
+import { withBase } from '@/lib/base';
 import { currentCurrency } from '@/lib/format';
 import { useActiveCurrencies } from '@/components/currency';
 import { COMPARE, FLAGS, FX, MARKETPLACES, PACKAGES, type PackageInfo } from '@/lib/packages-content';
@@ -83,8 +84,8 @@ export default function BecomeASellerPage() {
         </p>
         <ul className="mt-6 flex flex-wrap justify-center gap-3">
           {MARKETPLACES.filter((m) => m.live || FLAGS.showComingSoonMarketplaces).map((m) => (
-            <li key={m.name} className={`rounded-full border px-4 py-2 text-sm font-medium ${m.live ? 'border-slate-300 bg-white text-slate-800' : 'border-dashed border-slate-300 bg-slate-50 text-slate-400'}`}>
-              {m.name}{!m.live && <span className="ml-2 text-xs font-normal">coming soon</span>}
+            <li key={m.name} className={`flex items-center rounded-full border px-5 py-2.5 text-sm font-medium ${m.live ? 'border-slate-300 bg-white text-slate-800' : 'border-dashed border-slate-300 bg-slate-50 text-slate-400'}`}>
+              <MarketLogo name={m.name} live={m.live} />{!m.live && <span className="ml-2 text-xs font-normal">coming soon</span>}
             </li>
           ))}
         </ul>
@@ -183,5 +184,20 @@ function Tick({ on }: { on?: boolean }) {
     <span aria-hidden className="mt-0.5 shrink-0 text-brand">
       ✓
     </span>
+  );
+}
+
+/**
+ * A marketplace's logo. Put the logo file in web/public/marketplaces/ named after the marketplace in lower case
+ * with no spaces (shopee.png, lazada.png, tiktok-shop.png, pg-mall.png, zalora.png, amazon.png). Until a file is there,
+ * or if it fails to load, the name is shown as text.
+ */
+function MarketLogo({ name, live }: { name: string; live: boolean }) {
+  const [missing, setMissing] = useState(false);
+  const file = name.toLowerCase().replace(/\s+/g, '-');
+  if (missing) return <span>{name}</span>;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={withBase(`/marketplaces/${file}.png`)} alt={name} height={28} className={`h-7 w-auto max-w-[120px] object-contain ${live ? '' : 'opacity-40 grayscale'}`} onError={() => setMissing(true)} />
   );
 }

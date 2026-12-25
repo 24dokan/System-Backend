@@ -1,4 +1,5 @@
 'use client';
+import { PoweredBy } from '@/components/PoweredBy';
 import { CurrencySwitch, CurrencyView, Repaint } from '@/components/currency';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -133,7 +134,7 @@ function TopBar({ role, user, onLogout, nav, active }: { role: 'ADMIN' | 'SELLER
     <header ref={bar} className="sticky top-0 z-40 shadow print:hidden">
       <div className="bg-slate-900 text-white"><div className="flex h-12 w-full items-center justify-between px-4 md:px-8">
         <Link href={home} className="flex items-center gap-3 font-semibold text-white" aria-label="24Dokan">
-          <img src={withBase('/logo-light.png')} alt="24Dokan" width={112} height={24} className="h-6 w-auto" />
+          <span className="flex flex-col gap-0.5"><img src={withBase('/logo-light.png')} alt="24Dokan" width={112} height={24} className="h-6 w-auto" /><PoweredBy dark /></span>
           <span className="hidden text-sm font-normal opacity-80 sm:inline">{role === 'ADMIN' ? 'Back office' : 'Seller portal'}</span>
         </Link>
         <div className="flex items-center gap-3 text-sm">
