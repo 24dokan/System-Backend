@@ -55,7 +55,6 @@ function Packages() {
   const idFor = (p: PackageInfo) => cards.find((c) => c.name.trim().toLowerCase() === p.name.toLowerCase())?.id;
 
   return (
-      {/* Packages and prices */}
       <section id="packages" className="scroll-mt-24 border-t border-slate-200 py-10">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">Packages and prices</h2>
@@ -87,7 +86,6 @@ function Packages() {
 
 function Marketplaces() {
   return (
-      {/* Choose your marketplaces */}
       <section className="border-t border-slate-200 py-10 text-center">
         <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">Choose your marketplaces</h2>
         <p className="mx-auto mt-3 max-w-2xl text-slate-600">
@@ -106,7 +104,6 @@ function Marketplaces() {
 
 function Compare() {
   return (
-      {/* Compare packages */}
       <section className="border-t border-slate-200 py-10">
         <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">Compare packages</h2>
         <div className="mt-8 overflow-x-auto rounded-md border border-slate-200">
@@ -142,7 +139,6 @@ function Compare() {
 
 function Benefits() {
   return (
-      {/* What a seller gets */}
       <section className="grid gap-4 border-t border-slate-200 py-10 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { h: 'Your own store page', p: 'A page with your banner, your logo and everything you sell, at its own address shoppers can share.' },
