@@ -1,4 +1,4 @@
-import { checkOrder, cleanConfig, cleanSlug, cleanWidgetCode, DEFAULT_HOME, mainPage, MAIN_PAGES, moveItem, requiredParts, RESERVED_SLUGS } from './website.rules';
+import { checkOrder, cleanConfig, cleanSlug, cleanWidgetCode, DEFAULT_HOME, mainPage, MAIN_PAGES, moveItem, requiredParts, RESERVED_SLUGS, cleanBuiltinContent } from './website.rules';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -88,4 +88,25 @@ describe('main pages', () => {
     expect(cleanConfig('BUILTIN', { part: 'packages' })).toEqual({ part: 'packages' });
     expect(() => cleanConfig('BUILTIN', { part: '<script>' })).toThrow();
   });
+});
+
+describe('cleanBuiltinContent', () => {
+  it('keeps marketplaces tidy and checks the logo id', () => {
+    const logo = '123e4567-e89b-42d3-a456-426614174000';
+    const out: any = cleanBuiltinContent('marketplaces', { title: ' Hi ', text: 'x', items: [{ name: ' Shopee ', live: true, logoMediaId: logo }, { name: 'Zalora', live: false }] });
+    expect(out.title).toBe('Hi');
+    expect(out.items[0]).toEqual({ name: 'Shopee', live: true, logoMediaId: logo });
+    expect(out.items[1]).toEqual({ name: 'Zalora', live: false });
+    expect(() => cleanBuiltinContent('marketplaces', { title: '', text: '', items: [{ name: 'A', logoMediaId: 'nope' }] })).toThrow();
+    expect(() => cleanBuiltinContent('marketplaces', { title: '', text: '', items: [{ name: '' }] })).toThrow();
+  });
+  it('cleans packages and pads compare rows to the columns', () => {
+    const pk: any = cleanBuiltinContent('packages', { title: 'T', subtitle: 'S', cards: [{ name: 'Silver', priceMyr: '1290', features: ['a', ' ', 'b'], popular: true }] });
+    expect(pk.cards[0].priceMyr).toBe(1290);
+    expect(pk.cards[0].features).toEqual(['a', 'b']);
+    expect(pk.cards[0].cta).toBe('Pick Silver');
+    const cp: any = cleanBuiltinContent('compare', { title: 'C', cols: ['A', 'B', 'C'], groups: [{ group: 'G', rows: [{ label: 'L', v: ['✓'] }] }] });
+    expect(cp.groups[0].rows[0].v).toEqual(['✓', '', '']);
+  });
+  it('refuses parts with nothing to edit', () => { expect(() => cleanBuiltinContent('seller-login', {})).toThrow(); });
 });

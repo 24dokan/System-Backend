@@ -378,3 +378,5 @@ The store owner (the oldest login of a seller) can do everything. Every other lo
   Stores step up 1, 2, 3 (Silver, Gold, Platinum); Platinum and Enterprise show "Let's talk".
 
 - **Editable main pages.** Home, become-a-seller, stores, campaigns and shop are all pages in Website > Pages (`MAIN_PAGES` in `website.rules.ts`, created on first use). Pieces the site draws itself are `BUILTIN` blocks (migration `20261225120000_builtin_block`): movable and hideable, never removable; text, banners, products and widgets can be added around them. Pages render through `web/components/MainPage.tsx`, which falls back to the built-in layout if the page cannot be loaded.
+
+- **Editing the built-in parts.** On the become-a-seller page the marketplaces, packages, compare table and benefit boxes can be edited under Website > Pages (Edit on the part). The text is saved as `config.content` on the BUILTIN block and checked by `cleanBuiltinContent`; "Back to the original" removes it. Marketplace logos are uploaded there; `MediaService.publicDownloadUrl` also serves a picture used inside an active page block.

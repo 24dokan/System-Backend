@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { Badge, Card, Field, Modal, PageHeader, Spinner, useAction, useLoad } from '@/components/ui';
 import { BLOCK_INFO, BlockFields, describe } from '@/components/builder';
+import { BuiltinEditor, EDITABLE_PARTS } from '@/components/BuiltinEditor';
 import { PageView } from '@/components/blocks';
 import { flattenCategories } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
@@ -76,7 +77,7 @@ export default function Builder() {
                         <button className="px-1 text-slate-500 disabled:opacity-30" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label="Move up">▲</button>
                         <button className="px-1 text-slate-500 disabled:opacity-30" disabled={busy || i === blocks.length - 1} onClick={() => move(i, 1)} aria-label="Move down">▼</button>
                         <button className="btn-secondary btn-sm" onClick={() => toggle(b)}>{b.isActive ? 'Hide' : 'Show'}</button>
-                        {b.type !== 'BUILTIN' && <button className="btn-secondary btn-sm" onClick={() => setEditing(b)}>Edit</button>}
+                        {(b.type !== 'BUILTIN' || EDITABLE_PARTS.includes(b.config?.part)) && <button className="btn-secondary btn-sm" onClick={() => setEditing(b)}>Edit</button>}
                         {b.type !== 'BUILTIN' && <button className="px-1 text-red-600" onClick={() => remove(b)} aria-label="Remove">✕</button>}
                       </div>
                     )}
@@ -122,7 +123,12 @@ export default function Builder() {
   );
 }
 
-function EditBlock({ pageId, block, onClose, onDone }: { pageId: string; block: any; onClose: () => void; onDone: () => void }) {
+function EditBlock(props: { pageId: string; block: any; onClose: () => void; onDone: () => void }) {
+  if (props.block.type === 'BUILTIN') return <BuiltinEditor block={props.block} onClose={props.onClose} onDone={props.onDone} />;
+  return <EditPlainBlock {...props} />;
+}
+
+function EditPlainBlock({ pageId, block, onClose, onDone }: { pageId: string; block: any; onClose: () => void; onDone: () => void }) {
   const { busy, run } = useAction();
   const [title, setTitle] = useState(block.title ?? '');
   const [config, setConfig] = useState<any>(block.config);

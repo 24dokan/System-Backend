@@ -8,10 +8,11 @@ import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { storeApi } from '@/lib/store';
 import { withBase } from '@/lib/base';
+import { Pic } from '@/components/store';
 import { currentCurrency } from '@/lib/format';
 import { useActiveCurrencies } from '@/components/currency';
 import { MainPage } from '@/components/MainPage';
-import { COMPARE, FLAGS, FX, MARKETPLACES, PACKAGES, type PackageInfo } from '@/lib/packages-content';
+import { DEFAULT_CONTENT, FLAGS, FX, type BenefitsContent, type CompareContent, type MarketItem, type MarketplacesContent, type PackageInfo, type PackagesContent } from '@/lib/packages-content';
 
 type Card = { id: string; name: string };
 
@@ -26,7 +27,7 @@ const Frame = ({ children }: { children: React.ReactNode }) => <div className="m
 export default function BecomeASellerPage() {
   return (
     <Frame>
-      <MainPage slug="become-a-seller" parts={{ 'seller-login': <SellerLogin />, packages: <Packages />, marketplaces: <Marketplaces />, compare: <Compare />, benefits: <Benefits /> }} />
+      <MainPage slug="become-a-seller" parts={{ 'seller-login': <SellerLogin />, packages: (c: any) => <Packages content={c} />, marketplaces: (c: any) => <Marketplaces content={c} />, compare: (c: any) => <Compare content={c} />, benefits: (c: any) => <Benefits content={c} /> }} />
     </Frame>
   );
 }
@@ -39,7 +40,8 @@ function SellerLogin() {
   );
 }
 
-function Packages() {
+function Packages({ content }: { content?: PackagesContent }) {
+  const C = { ...DEFAULT_CONTENT.packages, ...(content ?? {}) };
   const [cards, setCards] = useState<Card[]>([]);
   const [cur, setCur] = useState<Cur>('TRY');
   const list = useActiveCurrencies();
@@ -57,10 +59,9 @@ function Packages() {
   return (
       <section id="packages" className="scroll-mt-24 border-t border-slate-200 py-10">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">Packages and prices</h2>
+          <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">{C.title}</h2>
           <p className="mx-auto mt-3 max-w-2xl text-slate-600">
-            Every package works the same way: you send stock to our Kuala Lumpur warehouse, we list it and sell it, and we pay you every week.
-            Each step up adds more marketplace stores and more of our team working on your brand.
+            {C.subtitle}
           </p>
           <div className="mt-5 inline-flex rounded-md border border-slate-300 p-0.5 text-sm" role="group" aria-label="Show prices in">
             {(['TRY', 'MYR'] as Cur[]).map((c) => (
@@ -73,7 +74,7 @@ function Packages() {
         </div>
 
         <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {PACKAGES.map((p) => <PackageCard key={p.id} info={p} cur={cur} tryPrice={tryPrice(p)} linkId={idFor(p)} />)}
+          {C.cards.map((p) => <PackageCard key={p.id} info={p} cur={cur} tryPrice={tryPrice(p)} linkId={idFor(p)} />)}
         </div>
 
         <p className="mt-6 text-center text-sm text-slate-500">
@@ -84,17 +85,18 @@ function Packages() {
   );
 }
 
-function Marketplaces() {
+function Marketplaces({ content }: { content?: MarketplacesContent }) {
+  const C = { ...DEFAULT_CONTENT.marketplaces, ...(content ?? {}) };
   return (
       <section className="border-t border-slate-200 py-10 text-center">
-        <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">Choose your marketplaces</h2>
+        <h2 className="text-2xl font-bold text-slate-900 md:text-3xl">{C.title}</h2>
         <p className="mx-auto mt-3 max-w-2xl text-slate-600">
-          Your 24Dokan store always counts as one of your stores. You choose the others with us from the marketplaces below.
+          {C.text}
         </p>
         <ul className="mt-6 flex flex-wrap justify-center gap-3">
-          {MARKETPLACES.filter((m) => m.live || FLAGS.showComingSoonMarketplaces).map((m) => (
+          {C.items.filter((m) => m.live || content || FLAGS.showComingSoonMarketplaces).map((m) => (
             <li key={m.name} className={`flex items-center rounded-full border px-5 py-2.5 text-sm font-medium ${m.live ? 'border-slate-300 bg-white text-slate-800' : 'border-dashed border-slate-300 bg-slate-50 text-slate-400'}`}>
-              <MarketLogo name={m.name} live={m.live} />{!m.live && <span className="ml-2 text-xs font-normal">coming soon</span>}
+              <MarketLogo item={m} />{!m.live && <span className="ml-2 text-xs font-normal">coming soon</span>}
             </li>
           ))}
         </ul>
@@ -102,28 +104,29 @@ function Marketplaces() {
   );
 }
 
-function Compare() {
+function Compare({ content }: { content?: CompareContent }) {
+  const C = { ...DEFAULT_CONTENT.compare, ...(content ?? {}) };
   return (
       <section className="border-t border-slate-200 py-10">
-        <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">Compare packages</h2>
+        <h2 className="text-center text-2xl font-bold text-slate-900 md:text-3xl">{C.title}</h2>
         <div className="mt-8 overflow-x-auto rounded-md border border-slate-200">
           <table className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 text-left">
                 <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-900">What you get</th>
-                {PACKAGES.map((p) => <th key={p.id} className="px-4 py-3 text-center font-semibold text-slate-900">{p.name}</th>)}
+                {C.cols.map((n, i) => <th key={i} className="px-4 py-3 text-center font-semibold text-slate-900">{n}</th>)}
               </tr>
             </thead>
             <tbody>
-              {COMPARE.map((g) => (
-                <Fragment key={g.group}>
-                  <tr><th colSpan={5} className="sticky left-0 bg-slate-100 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">{g.group}</th></tr>
-                  {g.rows.map((r) => (
-                    <tr key={r.label} className="border-t border-slate-100">
+              {C.groups.map((g, gi) => (
+                <Fragment key={gi}>
+                  <tr><th colSpan={C.cols.length + 1} className="sticky left-0 bg-slate-100 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">{g.group}</th></tr>
+                  {g.rows.map((r, ri) => (
+                    <tr key={ri} className="border-t border-slate-100">
                       <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-2.5 text-left font-normal text-slate-700">{r.label}</th>
                       {r.v.map((v, i) => (
                         <td key={i} className="px-4 py-2.5 text-center text-slate-800">
-                          {v === true ? <span className="text-brand" aria-label="Included">✓</span> : v === false ? <span className="text-slate-300" aria-label="Not included">–</span> : v}
+                          {v === '✓' ? <span className="text-brand" aria-label="Included">✓</span> : v === '–' || v === '' ? <span className="text-slate-300" aria-label="Not included">–</span> : v}
                         </td>
                       ))}
                     </tr>
@@ -137,15 +140,11 @@ function Compare() {
   );
 }
 
-function Benefits() {
+function Benefits({ content }: { content?: BenefitsContent }) {
+  const items = (content ?? DEFAULT_CONTENT.benefits).items;
   return (
       <section className="grid gap-4 border-t border-slate-200 py-10 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { h: 'Your own store page', p: 'A page with your banner, your logo and everything you sell, at its own address shoppers can share.' },
-          { h: 'One basket, many sellers', p: 'Shoppers buy from you and from other sellers in one go. You only ever handle your own orders.' },
-          { h: 'Stock that adds up', p: 'Products, variations, warehouses and stock movements, so what the shop shows is what you actually have.' },
-          { h: 'Paid out on a schedule', p: 'We collect the money, take the agreed fee and settle the rest to your bank account.' },
-        ].map((b) => (
+        {items.map((b) => (
           <div key={b.h} className="card p-5">
             <div className="font-semibold text-slate-900">{b.h}</div>
             <p className="mt-2 text-sm text-slate-600">{b.p}</p>
@@ -201,16 +200,17 @@ function Tick({ on }: { on?: boolean }) {
 }
 
 /**
- * A marketplace's logo. Put the logo file in web/public/marketplaces/ named after the marketplace in lower case
- * with no spaces (shopee.png, lazada.png, tiktok-shop.png, pg-mall.png, zalora.png, amazon.png). Until a file is there,
- * or if it fails to load, the name is shown as text.
+ * A marketplace's logo. The admin uploads it under Website > Pages. Without an upload, a file in web/public/marketplaces/
+ * named after the marketplace (shopee.png, tiktok-shop.png) is used, and without that the name is shown as text.
  */
-function MarketLogo({ name, live }: { name: string; live: boolean }) {
+function MarketLogo({ item }: { item: MarketItem }) {
   const [missing, setMissing] = useState(false);
-  const file = name.toLowerCase().replace(/\s+/g, '-');
-  if (missing) return <span>{name}</span>;
+  const file = item.name.toLowerCase().replace(/\s+/g, '-');
+  const grey = item.live ? '' : 'opacity-40 grayscale';
+  if (item.logoMediaId) return <Pic id={item.logoMediaId} fit alt={item.name} className={`h-8 w-28 ${grey}`} />;
+  if (missing) return <span>{item.name}</span>;
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={withBase(`/marketplaces/${file}.png`)} alt={name} height={28} className={`h-7 w-auto max-w-[120px] object-contain ${live ? '' : 'opacity-40 grayscale'}`} onError={() => setMissing(true)} />
+    <img src={withBase(`/marketplaces/${file}.png`)} alt={item.name} height={28} className={`h-7 w-auto max-w-[120px] object-contain ${grey}`} onError={() => setMissing(true)} />
   );
 }

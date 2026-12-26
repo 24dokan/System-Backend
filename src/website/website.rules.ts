@@ -69,7 +69,8 @@ export function cleanConfig(type: BlockKind, raw: unknown): Record<string, unkno
     case 'BUILTIN': {
       const part = text(c.part, 40);
       if (!/^[a-z-]+$/.test(part)) fail('Unknown built-in part');
-      return { part };
+      const content = c.content === undefined || c.content === null ? undefined : cleanBuiltinContent(part, c.content);
+      return content === undefined ? { part } : { part, content };
     }
     case 'WIDGET':
       if (!isUuid(c.widgetId)) fail('Choose a widget');
@@ -141,3 +142,79 @@ export const MAIN_PAGES: { slug: string; title: string; url: string; blocks: See
 export const mainPage = (slug: string) => MAIN_PAGES.find((p) => p.slug === slug);
 /** The built-in parts a main page must always keep. */
 export const requiredParts = (slug: string) => (mainPage(slug)?.blocks ?? []).filter((b) => b.type === 'BUILTIN').map((b) => b.config.part as string);
+
+// ---------- editable text of the built-in parts ----------
+const list = (v: unknown, max: number, what: string): unknown[] => {
+  if (!Array.isArray(v)) return fail(`${what} must be a list`);
+  if (v.length > max) return fail(`${what}: at most ${max}`);
+  return v;
+};
+const money = (v: unknown, what: string): number | null => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 100_000_000) return fail(`${what} must be a number`);
+  return Math.round(n * 100) / 100;
+};
+
+/** Checks the text an admin typed for a built-in part. Only the parts listed here can be edited. */
+export function cleanBuiltinContent(part: string, raw: unknown): Record<string, unknown> {
+  const c = obj(raw);
+  switch (part) {
+    case 'marketplaces':
+      return {
+        title: text(c.title, 120), text: text(c.text, 400),
+        items: list(c.items, 12, 'Marketplaces').map((i) => {
+          const o = obj(i);
+          const name = text(o.name, 40);
+          if (!name) fail('Every marketplace needs a name');
+          const logo = typeof o.logoMediaId === 'string' && o.logoMediaId ? o.logoMediaId : '';
+          if (logo && !isUuid(logo)) fail('A logo is not valid');
+          return { name, live: o.live !== false, ...(logo ? { logoMediaId: logo } : {}) };
+        }),
+      };
+    case 'benefits':
+      return {
+        items: list(c.items, 8, 'Boxes').map((i) => {
+          const o = obj(i);
+          const h = text(o.h, 80), p = text(o.p, 300);
+          if (!h && !p) fail('A box needs a title or some text');
+          return { h, p };
+        }),
+      };
+    case 'packages':
+      return {
+        title: text(c.title, 120), subtitle: text(c.subtitle, 600),
+        cards: list(c.cards, 6, 'Packages').map((i) => {
+          const o = obj(i);
+          const name = text(o.name, 40);
+          if (!name) fail('Every package needs a name');
+          return {
+            id: text(o.id, 30).toLowerCase().replace(/[^a-z0-9-]/g, '') || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            name, tagline: text(o.tagline, 100), priceMyr: money(o.priceMyr, 'The ringgit price'), priceTry: money(o.priceTry, 'The lira price'),
+            cta: text(o.cta, 40) || `Pick ${name}`, popular: o.popular === true, bestFor: text(o.bestFor, 240), storesLabel: text(o.storesLabel, 120),
+            features: list(o.features ?? [], 14, 'Features').map((f) => text(f, 240)).filter(Boolean),
+          };
+        }),
+      };
+    case 'compare': {
+      const cols = list(c.cols, 6, 'Columns').map((x) => text(x, 40));
+      return {
+        title: text(c.title, 120), cols,
+        groups: list(c.groups, 8, 'Groups').map((g) => {
+          const o = obj(g);
+          return {
+            group: text(o.group, 60),
+            rows: list(o.rows ?? [], 24, 'Rows').map((r) => {
+              const ro = obj(r);
+              const v = list(ro.v ?? [], 6, 'Cells').map((x) => text(x, 40));
+              while (v.length < cols.length) v.push('');
+              return { label: text(ro.label, 120), v: v.slice(0, cols.length) };
+            }),
+          };
+        }),
+      };
+    }
+    default:
+      return fail('This part has no text to edit');
+  }
+}

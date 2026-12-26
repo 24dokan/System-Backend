@@ -61,13 +61,15 @@ export class MediaService {
     const media = await this.prisma.media.findUnique({ where: { id } });
     if (!media || !media.uploaded) throw new NotFoundException('Picture not found');
     const live = { status: { in: ['APPROVED' as const, 'PENDING_REVISION' as const] }, seller: { status: 'APPROVED' as const } };
-    const [onProduct, onSeller, asShare, onBanner] = await Promise.all([
+    const [onProduct, onSeller, asShare, onBanner, onPage] = await Promise.all([
       this.prisma.productMedia.count({ where: { mediaId: id, product: live } }),
       this.prisma.seller.count({ where: { OR: [{ logoMediaId: id }, { bannerMediaId: id }, { shareImageMediaId: id }], status: 'APPROVED' } }),
       this.prisma.product.count({ where: { shareImageMediaId: id, ...live } }),
       this.prisma.banner.count({ where: { mediaId: id, isActive: true } }),
+      // A picture used in the text of a page block, such as a marketplace logo on the become-a-seller page.
+      this.prisma.$queryRaw<{ n: number }[]>`SELECT 1 AS n FROM "SiteBlock" WHERE "isActive" = true AND config::text LIKE ${'%' + id + '%'} LIMIT 1`,
     ]);
-    if (!onProduct && !onSeller && !asShare && !onBanner) throw new NotFoundException('Picture not found');
+    if (!onProduct && !onSeller && !asShare && !onBanner && !(onPage as unknown[]).length) throw new NotFoundException('Picture not found');
     return { url: await this.storage.presignDownload(media.storageKey) };
   }
 

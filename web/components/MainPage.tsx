@@ -9,7 +9,7 @@ import { storeApi } from '@/lib/store';
  * the admin can move or hide them and put text, banners or products around them. If the layout cannot be loaded,
  * the built-in pieces are shown in their normal order, so the page never goes blank.
  */
-export function MainPage({ slug, parts, order }: { slug: string; parts: Record<string, ReactNode>; order?: string[] }) {
+export function MainPage({ slug, parts, order }: { slug: string; parts: Record<string, ReactNode | ((content: any) => ReactNode)>; order?: string[] }) {
   const p = useLoad<any>(() => storeApi(`pages/${encodeURIComponent(slug)}`), [slug]);
   useEffect(() => {
     if (!p.data) return;
@@ -21,6 +21,6 @@ export function MainPage({ slug, parts, order }: { slug: string; parts: Record<s
     }
   }, [p.data]);
   if (p.loading && !p.data) return <Spinner />;
-  if (!p.data) return <>{(order ?? Object.keys(parts)).map((k) => <div key={k} className="mt-6 first:mt-0">{parts[k]}</div>)}</>;
+  if (!p.data) return <>{(order ?? Object.keys(parts)).map((k) => <div key={k} className="mt-6 first:mt-0">{typeof parts[k] === 'function' ? (parts[k] as (c: any) => ReactNode)(undefined) : (parts[k] as ReactNode)}</div>)}</>;
   return <PageView page={p.data} parts={parts} />;
 }

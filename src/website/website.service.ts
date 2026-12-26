@@ -83,8 +83,9 @@ export class WebsiteService {
     if (dto.title !== undefined) data.title = dto.title.trim() || null;
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     if (dto.config !== undefined) {
-      if (b.type === 'BUILTIN') throw new BadRequestException('A built-in part has no settings. You can move it or hide it');
-      const config = bad(() => cleanConfig(b.type as BlockKind, dto.config));
+      // The part itself never changes; only its text can be edited (or put back to the original with content: null).
+      const incoming = b.type === 'BUILTIN' ? { part: (b.config as any)?.part, content: (dto.config as any)?.content } : dto.config;
+      const config = bad(() => cleanConfig(b.type as BlockKind, incoming));
       await this.checkWidget(b.type, config);
       data.config = config as Prisma.InputJsonValue;
     }
