@@ -121,7 +121,9 @@ export const FLAGS = {
 // ---------- what the admin can edit ----------
 // Each built-in part of the become-a-seller page starts from the text above. Admin > Website > Pages can override it;
 // an override is saved on the block as `config.content`. These are the shapes that are saved.
-export type MarketItem = { name: string; live: boolean; logoMediaId?: string };
+/** How big a marketplace logo is drawn: its height in pixels. */
+export const LOGO_SIZES: Record<string, { label: string; px: number }> = { S: { label: 'Small', px: 28 }, M: { label: 'Medium', px: 48 }, L: { label: 'Large', px: 72 }, XL: { label: 'Extra large', px: 104 } };
+export type MarketItem = { name: string; live: boolean; logoMediaId?: string; size?: string };
 export type MarketplacesContent = { title: string; text: string; items: MarketItem[] };
 export type BenefitsContent = { items: { h: string; p: string }[] };
 export type PackagesContent = { title: string; subtitle: string; cards: PackageInfo[] };

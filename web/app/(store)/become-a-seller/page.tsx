@@ -12,7 +12,7 @@ import { Pic } from '@/components/store';
 import { currentCurrency } from '@/lib/format';
 import { useActiveCurrencies } from '@/components/currency';
 import { MainPage } from '@/components/MainPage';
-import { DEFAULT_CONTENT, FLAGS, FX, type BenefitsContent, type CompareContent, type MarketItem, type MarketplacesContent, type PackageInfo, type PackagesContent } from '@/lib/packages-content';
+import { DEFAULT_CONTENT, FLAGS, FX, LOGO_SIZES, type BenefitsContent, type CompareContent, type MarketItem, type MarketplacesContent, type PackageInfo, type PackagesContent } from '@/lib/packages-content';
 
 type Card = { id: string; name: string };
 
@@ -207,10 +207,11 @@ function MarketLogo({ item }: { item: MarketItem }) {
   const [missing, setMissing] = useState(false);
   const file = item.name.toLowerCase().replace(/\s+/g, '-');
   const grey = item.live ? '' : 'opacity-40 grayscale';
-  if (item.logoMediaId) return <Pic id={item.logoMediaId} fit alt={item.name} className={`h-8 w-28 ${grey}`} />;
+  const h = (LOGO_SIZES[item.size ?? ''] ?? LOGO_SIZES.S).px;
+  if (item.logoMediaId) return <Pic id={item.logoMediaId} fit alt={item.name} className={grey} style={{ height: h, width: h * 4 }} />;
   if (missing) return <span>{item.name}</span>;
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={withBase(`/marketplaces/${file}.png`)} alt={item.name} height={28} className={`h-7 w-auto max-w-[120px] object-contain ${grey}`} onError={() => setMissing(true)} />
+    <img src={withBase(`/marketplaces/${file}.png`)} alt={item.name} style={{ height: h }} className={`w-auto max-w-[480px] object-contain ${grey}`} onError={() => setMissing(true)} />
   );
 }

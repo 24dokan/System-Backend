@@ -169,7 +169,8 @@ export function cleanBuiltinContent(part: string, raw: unknown): Record<string, 
           if (!name) fail('Every marketplace needs a name');
           const logo = typeof o.logoMediaId === 'string' && o.logoMediaId ? o.logoMediaId : '';
           if (logo && !isUuid(logo)) fail('A logo is not valid');
-          return { name, live: o.live !== false, ...(logo ? { logoMediaId: logo } : {}) };
+          const size = typeof o.size === 'string' && ['S', 'M', 'L', 'XL'].includes(o.size) ? o.size : '';
+          return { name, live: o.live !== false, ...(logo ? { logoMediaId: logo } : {}), ...(size ? { size } : {}) };
         }),
       };
     case 'benefits':

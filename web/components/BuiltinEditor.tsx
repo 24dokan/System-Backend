@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { Field, Modal, useAction } from '@/components/ui';
 import { useBannerPicture } from '@/components/BannerPicture';
 import { BUILTIN_LABEL } from '@/components/blocks';
-import { DEFAULT_CONTENT, type PartKey } from '@/lib/packages-content';
+import { DEFAULT_CONTENT, LOGO_SIZES, type PartKey } from '@/lib/packages-content';
 
 export const EDITABLE_PARTS: string[] = Object.keys(DEFAULT_CONTENT);
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -96,7 +96,14 @@ function Marketplaces({ c, set }: P) {
               <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={m.live} onChange={(e) => edit(i, { live: e.target.checked })} /> Live (untick for "coming soon")</label>
               <span className="ml-auto flex items-center gap-1"><Mv i={i} n={items.length} on={(by) => set({ ...c, items: swap(items, i, by) })} /><Del onClick={() => set({ ...c, items: items.filter((_, k) => k !== i) })} /></span>
             </div>
-            <div className="mt-2"><Logo id={m.logoMediaId} onChange={(id) => edit(i, { logoMediaId: id })} /></div>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <Logo id={m.logoMediaId} onChange={(id) => edit(i, { logoMediaId: id })} />
+              <label className="flex items-center gap-1.5 text-sm text-slate-700">Logo size
+                <select className="input !w-auto" value={m.size ?? 'S'} onChange={(e) => edit(i, { size: e.target.value })}>
+                  {Object.entries(LOGO_SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                </select>
+              </label>
+            </div>
           </Row>
         ))}
       </div>
