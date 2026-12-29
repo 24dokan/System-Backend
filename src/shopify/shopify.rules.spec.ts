@@ -70,7 +70,7 @@ describe('Shopify products to import rows', () => {
 
 describe('Shopify CSV export', () => {
   it('groups rows by handle and collects extra pictures', () => {
-    const rows = [
+    const rows: Record<string, string>[] = [
       { handle: 'tee', title: 'Tee', 'body (html)': '<p>Hi</p>', type: 'Shirts', 'option1 name': 'Size', 'option1 value': 'S', 'variant sku': 'T-S', 'variant price': '10', 'image src': 'https://cdn.shopify.com/1.jpg' },
       { handle: 'tee', title: '', 'option1 value': 'M', 'variant sku': 'T-M', 'variant price': '12', 'image src': '' },
       { handle: 'tee', title: '', 'option1 value': '', 'variant price': '', 'image src': 'https://cdn.shopify.com/2.jpg' },
