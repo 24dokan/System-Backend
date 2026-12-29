@@ -28,6 +28,23 @@ export class MediaService {
   }
 
   /**
+   * Stores a picture the server itself fetched (for example from a Shopify store) as one of the seller's pictures.
+   * The bytes are checked the same way an upload is: allowed type, size, and the first bytes must be a real picture.
+   */
+  async storeFromServer(sellerId: string, filename: string, mimeType: string, bytes: Buffer) {
+    const problem = checkUpload(mimeType, bytes.length) ?? (ALLOWED[mimeType]?.kind === 'IMAGE' ? uploadBytesProblem(mimeType, bytes.subarray(0, SNIFF_BYTES)) : 'Only pictures can be fetched');
+    if (problem) throw new BadRequestException(problem);
+    const ext = filename.split('.').pop()?.replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase();
+    const storageKey = `sellers/${sellerId}/original/${randomUUID()}${ext ? `.${ext}` : ''}`;
+    const target = await this.storage.presignUpload(storageKey, mimeType, bytes.length);
+    const res = await fetch(target.url, { method: target.method, headers: target.headers, body: new Uint8Array(bytes) });
+    if (!res.ok) throw new BadRequestException(`Storing the picture failed (${res.status})`);
+    return this.prisma.media.create({
+      data: { sellerId, kind: ALLOWED[mimeType].kind, storageKey, mimeType, sizeBytes: bytes.length, uploaded: true, filename: baseName(filename) },
+    });
+  }
+
+  /**
    * Step 2: after uploading, the client confirms. We check the file really arrived at the declared size,
    * and that its first bytes are a picture of the type the uploader said. The browser decides the type
    * when it asks for the link, and anyone can write anything there, so the bytes are what we trust.

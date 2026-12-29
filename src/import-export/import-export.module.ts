@@ -6,5 +6,5 @@ import { PackagesModule } from '../packages/packages.module';
 import { ImportExportController } from './import-export.controller';
 import { ImportExportService } from './import-export.service';
 
-@Module({ imports: [PackagesModule, OptionsModule, CurrencyModule, ApprovalModule], controllers: [ImportExportController], providers: [ImportExportService] })
+@Module({ imports: [PackagesModule, OptionsModule, CurrencyModule, ApprovalModule], controllers: [ImportExportController], providers: [ImportExportService], exports: [ImportExportService] })
 export class ImportExportModule {}

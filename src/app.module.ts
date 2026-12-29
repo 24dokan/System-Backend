@@ -10,6 +10,7 @@ import { ProductsModule } from './products/products.module';
 import { MediaModule } from './media/media.module';
 import { ApprovalModule } from './approval/approval.module';
 import { ImportExportModule } from './import-export/import-export.module';
+import { ShopifyModule } from './shopify/shopify.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { JwtAuthGuard } from './common/jwt-auth.guard';
 import { RolesGuard } from './common/roles.guard';
@@ -56,6 +57,7 @@ import { ActingAsGuard } from './common/acting-as.guard';
     MediaModule,
     ApprovalModule,
     ImportExportModule,
+    ShopifyModule,
     StaffModule,
     OptionsModule,
     InventoryModule,

@@ -16,7 +16,7 @@ type Group = { title?: string; items: Item[] };
 const SELLER_NAV: Group[] = [
   { items: [{ href: '/seller', label: 'Dashboard' }] },
   { title: 'Account', items: [{ href: '/seller/profile', label: 'Store profile' }, { href: '/seller/plan', label: 'Package & payment' }, { href: '/seller/security', label: 'Your sign-in' }, { href: '/seller/team', label: 'Team logins' }, { href: '/seller/notifications', label: 'Notifications' }] },
-  { title: 'Products', items: [{ href: '/seller/products', label: 'My products', sperm: 'products.view' }, { href: '/seller/pictures', label: 'Bulk pictures', sperm: 'products.edit' }, { href: '/seller/promotions', label: 'Promotions', sperm: 'promotions.view' }, { href: '/seller/import', label: 'Import / export', sperm: 'products.edit' }] },
+  { title: 'Products', items: [{ href: '/seller/products', label: 'My products', sperm: 'products.view' }, { href: '/seller/pictures', label: 'Bulk pictures', sperm: 'products.edit' }, { href: '/seller/promotions', label: 'Promotions', sperm: 'promotions.view' }, { href: '/seller/import', label: 'Import / export', sperm: 'products.edit' }, { href: '/seller/shopify', label: 'Import from Shopify', sperm: 'products.edit' }] },
   { title: 'Orders & stock', items: [{ href: '/seller/orders', label: 'My orders', sperm: 'orders.view' }, { href: '/seller/stock', label: 'My stock', sperm: 'stock.view' }] },
   { title: 'Money', items: [{ href: '/seller/earnings', label: 'Earnings & payouts', sperm: 'earnings.view' }, { href: '/seller/commission', label: 'Commission per order', sperm: 'earnings.view' }, { href: '/seller/reports', label: 'Sales report', sperm: 'reports.view' }] },
 ];

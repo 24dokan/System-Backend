@@ -43,6 +43,27 @@ export class ImportExportService {
   // ---------- import ----------
 
   async importProducts(user: AuthUser, file: Buffer, priceCurrency = BASE_CURRENCY) {
+    let rows: Record<string, string>[];
+    try {
+      const text = decodeCsv(file);
+      rows = parse(text, {
+        columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()),
+        delimiter: detectDelimiter(text),
+        skip_empty_lines: true, trim: true, bom: true, relax_quotes: true,
+      });
+    } catch (e) {
+      throw new BadRequestException(`Could not read the CSV file: ${(e as Error).message}`);
+    }
+    return this.importRows(user, rows, priceCurrency);
+  }
+
+  /** Existing product codes among these keys, so a caller can skip fetching pictures for products that will only be updated. */
+  async existingKeys(sellerId: string, keys: string[]): Promise<Set<string>> {
+    return new Set((await this.findExisting(sellerId, keys)).keys());
+  }
+
+  /** The import itself, for rows already read from a CSV file or built from another source such as a Shopify store. */
+  async importRows(user: AuthUser, rows: Record<string, string>[], priceCurrency = BASE_CURRENCY) {
     const sellerId = user.sellerId!;
     const seller = await this.prisma.seller.findUnique({ where: { id: sellerId } });
     if (seller?.status !== 'APPROVED') throw new ForbiddenException('Your seller account must be approved first');
@@ -57,17 +78,6 @@ export class ImportExportService {
     if (!usable.has(priceCurrency)) throw new BadRequestException(`${priceCurrency} is not switched on, or has no exchange rate yet.`);
     const rates = await this.currencies.rates();
 
-    let rows: Record<string, string>[];
-    try {
-      const text = decodeCsv(file);
-      rows = parse(text, {
-        columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()),
-        delimiter: detectDelimiter(text),
-        skip_empty_lines: true, trim: true, bom: true, relax_quotes: true,
-      });
-    } catch (e) {
-      throw new BadRequestException(`Could not read the CSV file: ${(e as Error).message}`);
-    }
     if (!rows.length) throw new BadRequestException('The file has no data rows');
     if (rows.length > MAX_ROWS) throw new BadRequestException(`Too many rows (${rows.length}). Split the file into batches of at most ${MAX_ROWS}.`);
     const missing = REQUIRED_COLUMNS.filter((c) => !(c in rows[0]));
