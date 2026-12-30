@@ -97,6 +97,7 @@ model Seller {
   adBookings AdBooking[]
   bannersLinkingHere Banner[] @relation("BannerLinksToStore")
   notifications Notification[]
+  shopifyConnection ShopifyConnection?
 }
 
 /// Company and store details a seller fills in after their account is approved.
@@ -1405,4 +1406,28 @@ model EmailToken {
   createdAt  DateTime  @default(now())
 
   @@index([email, createdAt])
+}
+
+/// A seller's Shopify store whose stock numbers we read on a schedule and copy to the seller's own stock.
+/// The access token is stored encrypted and is never sent back to the browser.
+model ShopifyConnection {
+  id         String   @id @default(uuid())
+  sellerId   String   @unique
+  /// my-shop.myshopify.com
+  shop       String
+  tokenEnc   String
+  /// Last 4 characters of the token, so the seller can tell which one is saved.
+  tokenHint  String
+  /// Units held back from what Shopify says, so a sale elsewhere in the meantime cannot oversell.
+  buffer     Int      @default(0)
+  /// Switch the products that are matched to "kept by me", so the synced numbers are the ones shoppers can buy.
+  takeOver   Boolean  @default(true)
+  enabled    Boolean  @default(true)
+  lastSyncAt DateTime?
+  lastError  String?
+  lastResult Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
 }

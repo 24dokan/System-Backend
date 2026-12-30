@@ -1,4 +1,4 @@
-import { codeFromHandle, isPrivateAddress, isShopifyPictureHost, normalizeStoreUrl, plainText, productsFromShopifyCsv, productsFromShopifyJson, toImportRows } from './shopify.rules';
+import { OurSku, normalizeShopDomain, planStockUpdates, skuCodeFrom, codeFromHandle, isPrivateAddress, isShopifyPictureHost, normalizeStoreUrl, plainText, productsFromShopifyCsv, productsFromShopifyJson, toImportRows } from './shopify.rules';
 
 describe('store addresses', () => {
   it('accepts shop addresses written in different ways', () => {
@@ -79,5 +79,40 @@ describe('Shopify CSV export', () => {
     expect(p.variants.length).toBe(2);
     expect(p.images.length).toBe(2);
     expect(p.variants[1].values).toEqual(['M']);
+  });
+});
+
+describe('shop addresses for the stock link', () => {
+  it('accepts only permanent Shopify addresses', () => {
+    expect(normalizeShopDomain(' https://My-Shop.myshopify.com/admin ')).toBe('my-shop.myshopify.com');
+    for (const bad of ['www.my-shop.com', 'evil.com/x.myshopify.com', 'my-shop.myshopify.com.evil.com', '10.0.0.1', '']) expect(normalizeShopDomain(bad)).toBe(null);
+  });
+  it('writes a variant code the way the importer does', () => { expect(skuCodeFrom('tee s/1')).toBe('TEE-S-1'); });
+});
+
+describe('planStockUpdates', () => {
+  const sku = (o: Partial<OurSku> & { id: string; code: string }): OurSku => ({ productId: 'p1', productCode: 'TEE', values: [], ownStock: 0, stockLocation: 'OWN', ...o });
+  const ours = [sku({ id: 'a', code: 'TEE-S', values: ['S'], ownStock: 5 }), sku({ id: 'b', code: 'X-2', values: ['M'], ownStock: 3 }), sku({ id: 'c', code: 'MUG', productId: 'p2', productCode: 'MUG', ownStock: 0, stockLocation: 'PLATFORM' })];
+  it('matches by code, then by product and option values, and skips what is the same', () => {
+    const live = [
+      { handle: 'tee', sku: 'tee-s', values: ['S'], qty: 5, title: 'Tee' },
+      { handle: 'tee', sku: '', values: ['M'], qty: 9, title: 'Tee' },
+      { handle: 'gone', sku: 'NOPE', values: [], qty: 1, title: 'Gone' },
+    ];
+    const plan = planStockUpdates(live, ours, { buffer: 0, takeOver: true });
+    expect(plan.unchanged).toBe(1);
+    expect(plan.updates).toEqual([{ skuId: 'b', productId: 'p1', qty: 9, was: 3 }]);
+    expect(plan.unmatched.map((u) => u.handle)).toEqual(['gone']);
+  });
+  it('holds back the buffer, never goes below zero, and leaves untracked variants alone', () => {
+    const live = [{ handle: 'tee', sku: 'TEE-S', values: ['S'], qty: 3, title: 'Tee' }, { handle: 'tee', sku: 'X-2', values: ['M'], qty: null, title: 'Tee' }];
+    const plan = planStockUpdates(live, ours, { buffer: 5, takeOver: true });
+    expect(plan.updates).toEqual([{ skuId: 'a', productId: 'p1', qty: 0, was: 5 }]);
+    expect(plan.untracked).toBe(1);
+  });
+  it('switches products kept in the 24Dokan warehouse to the seller only when asked', () => {
+    const live = [{ handle: 'mug', sku: '', values: [], qty: 7, title: 'Mug' }];
+    expect(planStockUpdates(live, ours, { buffer: 0, takeOver: true }).switchProducts).toEqual(['p2']);
+    expect(planStockUpdates(live, ours, { buffer: 0, takeOver: false }).switchProducts).toEqual([]);
   });
 });

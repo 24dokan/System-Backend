@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { currentCurrency, flattenCategories } from '@/lib/format';
 import { useActiveCurrencies } from '@/components/currency';
 import { Card, Field, PageHeader, useAction, useLoad } from '@/components/ui';
+import { ShopifyStockCard } from '@/components/ShopifyStockCard';
 
 type Item = { handle: string; title: string; productType: string; variants: number; pictures: number; from: number | null; to: number | null; alreadyHere: boolean; picture: string | null };
 type Preview = { count: number; limit: number; types: string[]; products: Item[] };
@@ -49,8 +50,9 @@ export default function ShopifyImport() {
 
   return (
     <div>
-      <PageHeader title="Import from Shopify" subtitle="Bring the products of your Shopify store into 24Dokan, with their variations and pictures." />
-      <Card title="1. Your Shopify store">
+      <PageHeader title="Shopify" subtitle="Bring the products of your Shopify store into 24Dokan, and keep your own stock in step with it." />
+      <ShopifyStockCard />
+      <Card title="Import products: 1. Your Shopify store">
         <div className="space-y-4 p-4">
           <Field label="Address of your shop" hint="For example my-shop.myshopify.com or www.my-shop.com. This works for shops that are open to the public.">
             <input className="input" placeholder="my-shop.myshopify.com" value={url} disabled={!!file} onChange={(e) => setUrl(e.target.value)} />
@@ -68,7 +70,7 @@ export default function ShopifyImport() {
       </Card>
 
       {preview && (
-        <Card title={`2. Choose what to bring in (${preview.count} found)`}>
+        <Card title={`Import products: 2. Choose what to bring in (${preview.count} found)`}>
           <div className="space-y-4 p-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Put them in this category" hint="Products go in one category. Change a product's category later from My products.">

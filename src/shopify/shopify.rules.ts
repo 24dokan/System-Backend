@@ -79,6 +79,15 @@ export function codeFromHandle(handle: string, taken: Set<string> = new Set()): 
   return code;
 }
 
+/** A Shopify variant SKU written the way the importer saves it as our variation code. */
+export const skuCodeFrom = (raw: string): string => (raw ?? '').toUpperCase().replace(/[^A-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+
+/** A Shopify shop address in its permanent form, my-shop.myshopify.com. Nothing else is accepted, so a seller cannot point us at another server. */
+export function normalizeShopDomain(input: string): string | null {
+  const t = (input ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  return /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/.test(t) ? t : null;
+}
+
 const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 /** The JSON a Shopify store publishes at /products.json. */
@@ -153,7 +162,7 @@ export function toImportRows(products: ShopifyProduct[], ctx: RowContext): Recor
         sku_code: '', price: v.price, currency: '', images: i === 0 ? pics.join(' | ') : '', stock_location: '',
       };
       for (let s = 1; s <= slots; s++) { row[`option${s}_name`] = names[s - 1]; row[`option${s}_value`] = v.values[keep[s - 1]] ?? ''; }
-      const sku = v.sku.toUpperCase().replace(/[^A-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+      const sku = skuCodeFrom(v.sku);
       if (sku.length >= 2 && !seenSkus.has(sku)) { seenSkus.add(sku); row.sku_code = sku; }
       rows.push(row);
     });
@@ -166,3 +175,53 @@ export function rowCount(products: ShopifyProduct[]): number {
   return products.reduce((n, p) => n + p.variants.length, 0);
 }
 export { MAX_ROWS };
+
+
+// ---------- keeping stock in step ----------
+export interface LiveVariant { handle: string; sku: string; values: string[]; qty: number | null; title: string }
+export interface OurSku { id: string; code: string; productId: string; productCode: string; values: string[]; ownStock: number; stockLocation: 'PLATFORM' | 'OWN' | 'BOTH' }
+export interface StockPlan {
+  updates: { skuId: string; productId: string; qty: number; was: number }[];
+  /** Products to switch to "kept by me" so the number above is the one shoppers can buy. */
+  switchProducts: string[];
+  unchanged: number;
+  untracked: number;
+  unmatched: { handle: string; sku: string; title: string }[];
+}
+
+/**
+ * Decides what each of our variations should be set to. A Shopify variant is matched by its SKU first, and otherwise by the
+ * product (its handle is our product code) and the same option values. A variant Shopify does not track has no number to copy.
+ */
+export function planStockUpdates(live: LiveVariant[], ours: OurSku[], opts: { buffer: number; takeOver: boolean }): StockPlan {
+  const bySku = new Map(ours.map((s) => [s.code.toUpperCase(), s]));
+  const byProduct = new Map<string, OurSku[]>();
+  for (const s of ours) byProduct.set(s.productCode.toUpperCase(), [...(byProduct.get(s.productCode.toUpperCase()) ?? []), s]);
+  const key = (v: string[]) => v.map((x) => x.trim().toLowerCase()).join('\u0000');
+  const liveByHandle = new Map<string, LiveVariant[]>();
+  for (const v of live) liveByHandle.set(v.handle, [...(liveByHandle.get(v.handle) ?? []), v]);
+  const codes = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const h of liveByHandle.keys()) codes.set(h, codeFromHandle(h, taken));
+
+  const plan: StockPlan = { updates: [], switchProducts: [], unchanged: 0, untracked: 0, unmatched: [] };
+  const done = new Set<string>();
+  const switched = new Set<string>();
+  for (const v of live) {
+    let target = v.sku ? bySku.get(skuCodeFrom(v.sku)) : undefined;
+    if (!target) {
+      const siblings = byProduct.get(codes.get(v.handle)!) ?? [];
+      const same = siblings.filter((s) => key(s.values) === key(v.values));
+      // A product with one variation on each side needs no option values to match.
+      target = same.length === 1 ? same[0] : siblings.length === 1 && (liveByHandle.get(v.handle)?.length ?? 0) === 1 ? siblings[0] : undefined;
+    }
+    if (!target || done.has(target.id)) { if (!target) plan.unmatched.push({ handle: v.handle, sku: v.sku, title: v.title }); continue; }
+    done.add(target.id);
+    if (v.qty === null) { plan.untracked++; continue; }
+    const qty = Math.max(0, Math.floor(v.qty) - Math.max(0, opts.buffer));
+    if (opts.takeOver && target.stockLocation === 'PLATFORM' && !switched.has(target.productId)) { switched.add(target.productId); plan.switchProducts.push(target.productId); }
+    if (qty === target.ownStock) plan.unchanged++;
+    else plan.updates.push({ skuId: target.id, productId: target.productId, qty, was: target.ownStock });
+  }
+  return plan;
+}

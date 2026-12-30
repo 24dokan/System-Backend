@@ -4,7 +4,10 @@ import { Transform } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { Roles } from '../common/roles.decorator';
+import { Delete, Get, Put } from '@nestjs/common';
+import { IsBoolean, IsInt, Max, Min } from 'class-validator';
 import { ShopifyService } from './shopify.service';
+import { ShopifyStockService } from './shopify-stock.service';
 import { MAX_PRODUCTS_PER_RUN } from './shopify.rules';
 
 class PreviewDto {
@@ -19,9 +22,31 @@ class ImportDto extends PreviewDto {
   @IsArray() @ArrayMaxSize(MAX_PRODUCTS_PER_RUN) @IsString({ each: true }) handles?: string[];
 }
 
+class ConnectionDto {
+  @IsString() @MaxLength(200) shop!: string;
+  /** Only sent when the seller pastes a new token. */
+  @IsOptional() @IsString() @MaxLength(200) token?: string;
+  @IsInt() @Min(0) @Max(100000) buffer!: number;
+  @IsBoolean() takeOver!: boolean;
+  @IsBoolean() enabled!: boolean;
+}
+
 @Controller('shopify')
 export class ShopifyController {
-  constructor(private svc: ShopifyService) {}
+  constructor(private svc: ShopifyService, private stock: ShopifyStockService) {}
+
+  @Roles('SELLER') @Get('connection')
+  connection(@CurrentUser() u: AuthUser) { return this.stock.status(u.sellerId!); }
+
+  @Roles('SELLER') @Put('connection')
+  saveConnection(@CurrentUser() u: AuthUser, @Body() dto: ConnectionDto) { return this.stock.save(u.sellerId!, dto); }
+
+  @Roles('SELLER') @Delete('connection')
+  disconnect(@CurrentUser() u: AuthUser) { return this.stock.disconnect(u.sellerId!); }
+
+  @Roles('SELLER') @Post('connection/sync')
+  syncNow(@CurrentUser() u: AuthUser) { return this.stock.sync(u.sellerId!); }
+
 
   @Roles('SELLER') @Post('preview')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 } }))
