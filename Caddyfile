@@ -14,11 +14,17 @@
 	reverse_proxy web:3001
 }
 
-# The bare domain and www send visitors to the shop. Point their DNS (A record for @, www follows it) at this server first,
-# or Caddy cannot get a certificate for them yet (it keeps retrying, and the shop above is not affected).
-24dokan.com, www.24dokan.com {
-	# Links that already include /exporters keep their path; everything else lands on the shop's front door.
+# The company's front page: a plain folder of files (landing/), served for the bare domain. Point the domain's A record (@)
+# at this server first, or Caddy cannot get a certificate for it yet (it keeps retrying, and the shop above is not affected).
+24dokan.com {
+	encode gzip
+	# Old links that include /exporters go to the shop.
 	@shop path /exporters /exporters/*
 	redir @shop https://{$DOMAIN}{uri} permanent
-	redir https://{$DOMAIN}/exporters permanent
+	root * /srv/landing
+	file_server
+}
+
+www.24dokan.com {
+	redir https://24dokan.com{uri} permanent
 }
