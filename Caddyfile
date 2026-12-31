@@ -13,3 +13,12 @@
 	# Everything goes to the website, which forwards /api to the API itself.
 	reverse_proxy web:3001
 }
+
+# The bare domain and www send visitors to the shop. Point their DNS (A record for @, www follows it) at this server first,
+# or Caddy cannot get a certificate for them yet (it keeps retrying, and the shop above is not affected).
+24dokan.com, www.24dokan.com {
+	# Links that already include /exporters keep their path; everything else lands on the shop's front door.
+	@shop path /exporters /exporters/*
+	redir @shop https://{$DOMAIN}{uri} permanent
+	redir https://{$DOMAIN}/exporters permanent
+}
