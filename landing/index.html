@@ -8,49 +8,104 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--brand:#b22e2c;--brand-dark:#82201f;--brand-soft:#fcebea;--leaf:#2d7f33;--leaf-soft:#e8f5e9;--ink:#1b2140;--mute:#586080;--line:#dde0ed;--bg:#f6f7fb}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Arial,sans-serif;color:var(--ink);background:#fff;line-height:1.55}
+:root{
+  --red:#b22e2c;--red-deep:#8c211f;
+  --green:#1f5a2b;--green-deep:#16421f;
+  --ink:#1b2140;--mute:#555d7a;--line:#d9dce8;--chalk:#f3f4f8;
+  --font:"Cairo",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;font-family:var(--font);color:var(--ink);background:#fff;line-height:1.6;font-size:17px}
 a{color:inherit}img{max-width:100%}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line)}
-.bar{display:flex;align-items:center;gap:20px;height:68px}
-.bar img{height:34px;width:auto}
-nav{display:flex;gap:22px;margin-inline-start:auto;align-items:center;font-size:15px}
-nav a{text-decoration:none;color:var(--mute)}nav a:hover{color:var(--brand)}
-.lang{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
-.btn{display:inline-block;border-radius:8px;padding:12px 22px;font-weight:600;text-decoration:none;border:2px solid var(--brand);background:var(--brand);color:#fff}
-.btn:hover{background:var(--brand-dark);border-color:var(--brand-dark)}
-.btn.alt{background:#fff;color:var(--brand)}.btn.alt:hover{background:var(--brand-soft)}
-.btn.leaf{background:var(--leaf);border-color:var(--leaf)}.btn.leaf:hover{background:#1e6026;border-color:#1e6026}
-.hero{background:linear-gradient(180deg,var(--brand-soft),#fff);padding:64px 0 56px;text-align:center}
-.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.15;margin:0 0 16px}
-.hero p{max-width:640px;margin:0 auto 28px;color:var(--mute);font-size:18px}
-.hero .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-section{padding:56px 0}
-h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 10px;text-align:center}
-.lead{text-align:center;color:var(--mute);max-width:640px;margin:0 auto 32px}
-.choose{background:var(--bg)}
-.pair{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px;display:flex;flex-direction:column}
-.card h3{margin:12px 0 8px;font-size:22px}.card p{color:var(--mute);margin:0 0 18px}
-.card ul{margin:0 0 22px;padding-inline-start:20px;color:var(--ink)}.card li{margin:4px 0}
-.card .btn{margin-top:auto;text-align:center}
-.tag{display:inline-block;align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:4px 10px;background:var(--brand-soft);color:var(--brand)}
-.card.sell .tag{background:var(--leaf-soft);color:var(--leaf)}
-.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.feat{border:1px solid var(--line);border-radius:12px;padding:22px}
-.feat .ic{width:44px;height:44px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-size:22px;margin-bottom:12px}
-.feat h3{margin:0 0 6px;font-size:18px}.feat p{margin:0;color:var(--mute);font-size:15px}
-.steps{counter-reset:s;display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));padding:0;list-style:none;margin:0}
-.steps li{counter-increment:s;background:var(--bg);border-radius:12px;padding:22px}
-.steps li:before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;margin-bottom:10px}
-.contact{background:var(--bg)}
-.cols{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.cols h3{margin:0 0 6px;font-size:16px}.cols p{margin:0;color:var(--mute);font-size:15px}
-footer{padding:26px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px;text-align:center}
-@media(max-width:760px){nav a.hide{display:none}.bar{gap:12px}}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+
+/* header */
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:24px;height:68px}
+.bar img{height:34px;width:auto;display:block}
+nav{display:flex;gap:26px;margin-inline-start:auto;align-items:center;font-size:15px;font-weight:600}
+nav a{text-decoration:none;color:var(--mute)}
+nav a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:6px}
+.lang{border:1.5px solid var(--ink);background:#fff;border-radius:999px;padding:4px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:var(--ink)}
+.lang:hover{background:var(--ink);color:#fff}
+
+/* buttons */
+.btn{display:inline-block;border-radius:6px;padding:13px 26px;font-weight:800;font-size:17px;text-decoration:none;color:#fff;background:var(--c,var(--red));border:2px solid var(--c,var(--red))}
+.btn:hover{background:var(--cd,var(--red-deep));border-color:var(--cd,var(--red-deep))}
+.btn.line{background:transparent;color:#fff;border-color:#fff}
+.btn.line:hover{background:#fff;color:var(--green)}
+
+/* the choice: two shopfronts */
+.choose{padding:44px 0 72px}
+h1{font-size:clamp(26px,3.4vw,38px);font-weight:900;line-height:1.15;margin:0 0 6px;text-align:center}
+.choose .lead{text-align:center;color:var(--mute);margin:0 0 40px}
+.fronts{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.front{--c:var(--red);--cd:var(--red-deep);display:flex;flex-direction:column}
+.front.sell{--c:var(--green);--cd:var(--green-deep)}
+.awning{position:relative;height:56px;background:repeating-linear-gradient(90deg,var(--c) 0 44px,#fff 44px 88px);border:2px solid var(--c);border-bottom:0}
+.awning:after{content:"";position:absolute;inset-inline:-2px;top:100%;height:22px;background:repeating-linear-gradient(90deg,var(--c) 0 44px,#fff 44px 88px);
+  -webkit-mask:radial-gradient(circle at 22px 0,#000 21px,transparent 22px) 0 0/44px 22px repeat-x;
+          mask:radial-gradient(circle at 22px 0,#000 21px,transparent 22px) 0 0/44px 22px repeat-x}
+.front-body{flex:1;display:flex;flex-direction:column;align-items:flex-start;border:2px solid var(--c);border-top:0;padding:56px 32px 32px;background:#fff}
+.front h2{font-size:clamp(28px,3.2vw,42px);font-weight:900;line-height:1.12;margin:0 0 14px;max-width:14em}
+.front p{margin:0 0 28px;color:var(--mute);max-width:30em}
+.front .btn{margin-top:auto}
+
+/* sections */
+section{padding:72px 0}
+h3.sec{font-size:clamp(26px,3.2vw,38px);font-weight:900;line-height:1.15;margin:0 0 14px}
+.shop-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:start}
+.shop-grid p{color:var(--mute);margin:0 0 26px;max-width:26em}
+
+/* price-list rows */
+dl{margin:0}
+.row{display:flex;align-items:baseline;gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row dt{font-weight:800;white-space:nowrap}
+.row .dots{flex:1;min-width:20px;border-bottom:2px dotted #b7bbcf;transform:translateY(-5px)}
+.row dd{margin:0;color:var(--mute);text-align:end;max-width:22em}
+
+/* steps */
+.how{background:var(--chalk)}
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.steps li{border-top:4px solid var(--red);padding-top:16px}
+.steps .n{display:block;font-size:56px;font-weight:900;line-height:1;color:var(--red);margin-bottom:8px}
+.steps b{display:block;font-size:19px}
+.steps span.t{color:var(--mute)}
+.how .go{margin-top:40px}
+
+/* exporters */
+.exp{background:var(--green);color:#fff}
+.exp-grid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:64px;align-items:center}
+.exp p{margin:0 0 26px;color:#d5e6d8;max-width:30em}
+.exp ul{list-style:none;margin:0;padding:0}
+.exp li{padding:16px 0;border-top:1px solid rgba(255,255,255,.35);font-weight:700;font-size:19px}
+.exp li:last-child{border-bottom:1px solid rgba(255,255,255,.35)}
+
+/* contact */
+.cols{display:grid;gap:36px;grid-template-columns:repeat(3,1fr);margin-top:28px}
+.cols h4{margin:0 0 6px;font-size:17px;font-weight:800}
+.cols p{margin:0;color:var(--mute);font-size:15px}
+.mail{font-weight:700;color:var(--red)}
+footer{padding:26px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+
+@media(max-width:860px){
+  .fronts{grid-template-columns:1fr}
+  .shop-grid,.exp-grid{grid-template-columns:1fr;gap:32px}
+  .steps{grid-template-columns:1fr 1fr}
+  .cols{grid-template-columns:1fr}
+  nav a{display:none}
+  .row{flex-wrap:wrap;gap:2px 14px}
+  .row .dots{display:none}
+  .row dd{text-align:start;flex-basis:100%}
+}
+@media(max-width:480px){.steps{grid-template-columns:1fr}.front-body{padding:48px 22px 26px}}
 </style>
 </head>
 <body>
@@ -58,92 +113,94 @@ footer{padding:26px 0;border-top:1px solid var(--line);color:var(--mute);font-si
   <div class="wrap bar">
     <a href="/"><img src="/logo.png" alt="24Dokan" width="160" height="34"></a>
     <nav>
-      <a class="hide" href="#choose" data-i18n="nav_sites">Our sites</a>
-      <a class="hide" href="#about" data-i18n="nav_about">About us</a>
-      <a class="hide" href="#how" data-i18n="nav_how">How to shop</a>
-      <a class="hide" href="#contact" data-i18n="nav_contact">Contact us</a>
+      <a href="#shop" data-i18n="nav_shop">Shop</a>
+      <a href="#how" data-i18n="nav_how">How to shop</a>
+      <a href="#sell" data-i18n="nav_sell">Sell with us</a>
+      <a href="#contact" data-i18n="nav_contact">Contact us</a>
       <button class="lang" id="lang" type="button" aria-label="Language">العربية</button>
     </nav>
   </div>
 </header>
 
 <main>
-<div class="hero">
+<div class="choose" id="choose">
   <div class="wrap">
-    <h1 data-i18n="h1">Arabic groceries in Malaysia. A marketplace for exporters.</h1>
-    <p data-i18n="sub">Shop Arabic products, fresh food and household supplies with delivery in the Klang Valley, or bring your brand to Malaysian shoppers through 24Dokan.</p>
-    <div class="cta"><a class="btn" href="#choose" data-i18n="cta_choose">Choose your site</a></div>
+    <h1 data-i18n="choose_h">Which 24Dokan do you need?</h1>
+    <p class="lead" data-i18n="choose_p">One company, two places. Pick the one that fits you.</p>
+    <div class="fronts">
+      <div class="front">
+        <div class="awning" aria-hidden="true"></div>
+        <div class="front-body">
+          <h2 data-i18n="app_h">Arabic groceries, delivered in the Klang Valley.</h2>
+          <p data-i18n="app_p">Arabic products, fresh food and cooking supplies. Order before 12:00 noon and get it the same day.</p>
+          <a class="btn" href="https://onelink.to/vgrzp4" rel="noopener" data-i18n="app_btn">Open the app site</a>
+        </div>
+      </div>
+      <div class="front sell">
+        <div class="awning" aria-hidden="true"></div>
+        <div class="front-body">
+          <h2 data-i18n="exp_h">Bring your brand to Malaysian shoppers.</h2>
+          <p data-i18n="exp_p">For exporters and brands: send us your stock, we list it, sell it and pay you every week.</p>
+          <a class="btn" href="https://app.24dokan.com/exporters" data-i18n="exp_btn">Open the exporter site</a>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
-<section class="choose" id="choose">
-  <div class="wrap">
-    <h2 data-i18n="choose_h">Which 24Dokan do you need?</h2>
-    <p class="lead" data-i18n="choose_p">One company, two places. Pick the one that fits you.</p>
-    <div class="pair">
-      <div class="card">
-        <span class="tag" data-i18n="app_tag">App site</span>
-        <h3 data-i18n="app_h">Shop groceries on the app</h3>
-        <p data-i18n="app_p">Arabic products, groceries and cooking supplies, delivered to your door in the Klang Valley.</p>
-        <ul>
-          <li data-i18n="app_l1">Same-day delivery on orders before 12:00 noon</li>
-          <li data-i18n="app_l2">Pay by card, online banking, e-wallet or cash on delivery</li>
-          <li data-i18n="app_l3">Offers and the latest deals every week</li>
-        </ul>
-        <a class="btn" href="https://onelink.to/vgrzp4" rel="noopener" data-i18n="app_btn">Open the app site</a>
-      </div>
-      <div class="card sell">
-        <span class="tag" data-i18n="exp_tag">Exporter site</span>
-        <h3 data-i18n="exp_h">Sell your brand in Malaysia</h3>
-        <p data-i18n="exp_p">For exporters and brands: send us your stock, we list it, sell it and pay you every week.</p>
-        <ul>
-          <li data-i18n="exp_l1">Your own brand store page</li>
-          <li data-i18n="exp_l2">Warehouse, packing and delivery in Kuala Lumpur</li>
-          <li data-i18n="exp_l3">Packages for every size of brand</li>
-        </ul>
-        <a class="btn leaf" href="https://app.24dokan.com/exporters" data-i18n="exp_btn">Open the exporter site</a>
-      </div>
+<section id="shop">
+  <div class="wrap shop-grid">
+    <div>
+      <h3 class="sec" data-i18n="feat_h">Everything for your kitchen, in one app</h3>
+      <p data-i18n="feat_p">The highest quality at the lowest price, in one app instead of several.</p>
+      <a class="btn" href="https://onelink.to/vgrzp4" rel="noopener" data-i18n="dl">Download the app</a>
     </div>
+    <dl>
+      <div class="row"><dt data-i18n="r1t">Range</dt><span class="dots"></span><dd data-i18n="r1d">Arabic, home and cooking products</dd></div>
+      <div class="row"><dt data-i18n="r2t">Delivery area</dt><span class="dots"></span><dd data-i18n="r2d">Klang Valley. Add your address in the app to check yours.</dd></div>
+      <div class="row"><dt data-i18n="r3t">Same-day delivery</dt><span class="dots"></span><dd data-i18n="r3d">Order before 12:00 noon. Later orders arrive the next day.</dd></div>
+      <div class="row"><dt data-i18n="r4t">Payment</dt><span class="dots"></span><dd data-i18n="r4d">Visa, MasterCard, online banking, FPX, Grab, Touch 'n Go or cash on delivery</dd></div>
+      <div class="row"><dt data-i18n="r5t">Offers</dt><span class="dots"></span><dd data-i18n="r5d">New deals every week</dd></div>
+      <div class="row"><dt data-i18n="r6t">Support</dt><span class="dots"></span><dd data-i18n="r6d">A team ready to help with your order</dd></div>
+    </dl>
   </div>
 </section>
 
-<section id="about">
+<section class="how" id="how">
   <div class="wrap">
-    <h2 data-i18n="feat_h">Why shop with 24Dokan</h2>
-    <p class="lead" data-i18n="feat_p">Everything for your kitchen and home, in one app.</p>
-    <div class="grid">
-      <div class="feat"><div class="ic">🛒</div><h3 data-i18n="f1h">Arabic products and groceries</h3><p data-i18n="f1p">A broad range of Arabic, home and cooking products, arranged to make shopping easier.</p></div>
-      <div class="feat"><div class="ic">💳</div><h3 data-i18n="f2h">Many ways to pay</h3><p data-i18n="f2p">Visa, MasterCard, online banking, Grab, FPX and Touch 'n Go, or cash on delivery.</p></div>
-      <div class="feat"><div class="ic">🚚</div><h3 data-i18n="f3h">Delivery in the Klang Valley</h3><p data-i18n="f3p">We deliver to supported areas. Add your address in the app to check yours.</p></div>
-      <div class="feat"><div class="ic">⏱️</div><h3 data-i18n="f4h">Same-day delivery</h3><p data-i18n="f4p">Order before 12:00 noon for delivery the same day. Later orders arrive the next day.</p></div>
-      <div class="feat"><div class="ic">🏷️</div><h3 data-i18n="f5h">Offers</h3><p data-i18n="f5p">Discounts and the latest deals in Malaysia on household and cooking items.</p></div>
-      <div class="feat"><div class="ic">💬</div><h3 data-i18n="f6h">Customer service</h3><p data-i18n="f6p">A support team is ready to help you with your order.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="how" style="background:#fff;padding-top:0">
-  <div class="wrap">
-    <h2 data-i18n="how_h">How to shop</h2>
-    <p class="lead" data-i18n="how_p">The highest quality at the lowest price, in one app instead of several.</p>
+    <h3 class="sec" data-i18n="how_h">How to shop</h3>
     <ol class="steps">
-      <li><b data-i18n="s1h">Install the app</b><br><span data-i18n="s1p">Download 24Dokan for your phone.</span></li>
-      <li><b data-i18n="s2h">Create an account</b><br><span data-i18n="s2p">Sign up in a minute.</span></li>
-      <li><b data-i18n="s3h">Shop</b><br><span data-i18n="s3p">Choose Arabic products and groceries.</span></li>
-      <li><b data-i18n="s4h">Get it delivered</b><br><span data-i18n="s4p">We bring it to your door.</span></li>
+      <li><span class="n">1</span><b data-i18n="s1h">Install the app</b><span class="t" data-i18n="s1p">Download 24Dokan for your phone.</span></li>
+      <li><span class="n">2</span><b data-i18n="s2h">Create an account</b><span class="t" data-i18n="s2p">Sign up in a minute.</span></li>
+      <li><span class="n">3</span><b data-i18n="s3h">Shop</b><span class="t" data-i18n="s3p">Choose Arabic products and groceries.</span></li>
+      <li><span class="n">4</span><b data-i18n="s4h">Get it delivered</b><span class="t" data-i18n="s4p">We bring it to your door.</span></li>
     </ol>
-    <p style="text-align:center;margin-top:28px"><a class="btn" href="https://onelink.to/vgrzp4" rel="noopener" data-i18n="dl">Download the app</a></p>
   </div>
 </section>
 
-<section class="contact" id="contact">
+<section class="exp" id="sell">
+  <div class="wrap exp-grid">
+    <div>
+      <h3 class="sec" data-i18n="sell_h">Sell your brand through 24Dokan</h3>
+      <p data-i18n="sell_p">You make the product. We list it, store it, pack it and deliver it in Malaysia.</p>
+      <a class="btn line" href="https://app.24dokan.com/exporters" data-i18n="exp_btn2">Open the exporter site</a>
+    </div>
+    <ul>
+      <li data-i18n="exp_l1">Your own brand store page</li>
+      <li data-i18n="exp_l2">Warehouse, packing and delivery in Kuala Lumpur</li>
+      <li data-i18n="exp_l3">Packages for every size of brand</li>
+    </ul>
+  </div>
+</section>
+
+<section id="contact">
   <div class="wrap">
-    <h2 data-i18n="contact_h">Contact us</h2>
-    <p class="lead"><a href="mailto:info@24dokan.com">info@24dokan.com</a></p>
+    <h3 class="sec" data-i18n="contact_h">Contact us</h3>
+    <a class="mail" href="mailto:info@24dokan.com">info@24dokan.com</a>
     <div class="cols">
-      <div><h3 data-i18n="co">Company</h3><p>Zawiajaya Food &amp; Beverages Sdn Bhd<br>201501042951 (1168272-U)</p></div>
-      <div><h3 data-i18n="office">Office</h3><p>Suite Falcon, Level 16, Pavilion Tower, 168 Jalan Raja Chulan, Kuala Lumpur 50200<br><span dir="ltr">+60 3-2182 9684 / 85</span></p></div>
-      <div><h3 data-i18n="ops">Operations</h3><p>Lot 106 &amp; 107, Level 1, The Mines, Jalan Dulang, Seri Kembangan, Selangor 43300<br><span dir="ltr">+60 3-2182 9666</span></p></div>
+      <div><h4 data-i18n="co">Company</h4><p>Zawiajaya Food &amp; Beverages Sdn Bhd<br>201501042951 (1168272-U)</p></div>
+      <div><h4 data-i18n="office">Office</h4><p>Suite Falcon, Level 16, Pavilion Tower, 168 Jalan Raja Chulan, Kuala Lumpur 50200<br><span dir="ltr">+60 3-2182 9684 / 85</span></p></div>
+      <div><h4 data-i18n="ops">Operations</h4><p>Lot 106 &amp; 107, Level 1, The Mines, Jalan Dulang, Seri Kembangan, Selangor 43300<br><span dir="ltr">+60 3-2182 9666</span></p></div>
     </div>
   </div>
 </section>
@@ -155,25 +212,26 @@ footer{padding:26px 0;border-top:1px solid var(--line);color:var(--mute);font-si
 var T={
 en:{},
 ar:{
-nav_sites:'مواقعنا',nav_about:'من نحن',nav_how:'كيف تتسوق',nav_contact:'تواصل معنا',
-h1:'مواد غذائية عربية في ماليزيا. وسوق للمصدّرين.',
-sub:'تسوّق المنتجات العربية والأغذية الطازجة ومستلزمات المنزل مع التوصيل في وادي كلانغ، أو اعرض علامتك التجارية على المتسوقين في ماليزيا عبر 24Dokan.',
-cta_choose:'اختر موقعك',
+nav_shop:'تسوّق',nav_how:'كيف تتسوق',nav_sell:'بِع معنا',nav_contact:'تواصل معنا',
 choose_h:'أي 24Dokan تحتاج؟',choose_p:'شركة واحدة ومكانان. اختر ما يناسبك.',
-app_tag:'موقع التطبيق',app_h:'تسوّق البقالة عبر التطبيق',app_p:'منتجات عربية ومواد غذائية ومستلزمات الطبخ، تصلك إلى باب منزلك في وادي كلانغ.',
-app_l1:'توصيل في اليوم نفسه للطلبات قبل الساعة 12 ظهرًا',app_l2:'ادفع بالبطاقة أو الخدمات المصرفية أو المحفظة الإلكترونية أو نقدًا عند الاستلام',app_l3:'عروض وصفقات جديدة كل أسبوع',app_btn:'افتح موقع التطبيق',
-exp_tag:'موقع المصدّرين',exp_h:'بِع علامتك التجارية في ماليزيا',exp_p:'للمصدّرين والعلامات التجارية: أرسل لنا بضاعتك، ونحن نعرضها ونبيعها وندفع لك أسبوعيًا.',
-exp_l1:'صفحة متجر خاصة بعلامتك',exp_l2:'مستودع وتغليف وتوصيل في كوالالمبور',exp_l3:'باقات لكل حجم من العلامات',exp_btn:'افتح موقع المصدّرين',
-feat_h:'لماذا تتسوق مع 24Dokan',feat_p:'كل ما تحتاجه لمطبخك ومنزلك في تطبيق واحد.',
-f1h:'منتجات ومواد غذائية عربية',f1p:'تشكيلة واسعة من المنتجات العربية والمنزلية ومنتجات الطبخ، مرتبة لتسهّل عليك التسوق.',
-f2h:'طرق دفع متعددة',f2p:'فيزا وماستركارد والخدمات المصرفية وGrab وFPX وTouch \'n Go، أو الدفع نقدًا عند الاستلام.',
-f3h:'التوصيل في وادي كلانغ',f3p:'نوصّل إلى المناطق المدعومة. أضف عنوانك في التطبيق لتتحقق من منطقتك.',
-f4h:'توصيل في اليوم نفسه',f4p:'اطلب قبل الساعة 12 ظهرًا ليصلك طلبك اليوم نفسه. الطلبات المتأخرة تصل في اليوم التالي.',
-f5h:'العروض',f5p:'خصومات وأحدث العروض في ماليزيا على مستلزمات المنزل والطبخ.',
-f6h:'خدمة العملاء',f6p:'فريق دعم جاهز لمساعدتك في طلبك.',
-how_h:'كيف تتسوق',how_p:'أعلى جودة بأقل سعر، في تطبيق واحد بدل عدة تطبيقات.',
+app_h:'مواد غذائية عربية تصلك إلى باب منزلك في وادي كلانغ.',
+app_p:'منتجات عربية وأغذية طازجة ومستلزمات الطبخ. اطلب قبل الساعة 12 ظهرًا ليصلك طلبك في اليوم نفسه.',
+app_btn:'افتح موقع التطبيق',
+exp_h:'اعرض علامتك التجارية على المتسوقين في ماليزيا.',
+exp_p:'للمصدّرين والعلامات التجارية: أرسل لنا بضاعتك، ونحن نعرضها ونبيعها وندفع لك أسبوعيًا.',
+exp_btn:'افتح موقع المصدّرين',exp_btn2:'افتح موقع المصدّرين',
+feat_h:'كل ما تحتاجه لمطبخك في تطبيق واحد',feat_p:'أعلى جودة بأقل سعر، في تطبيق واحد بدل عدة تطبيقات.',dl:'حمّل التطبيق',
+r1t:'المنتجات',r1d:'منتجات عربية ومنزلية ومستلزمات الطبخ',
+r2t:'منطقة التوصيل',r2d:'وادي كلانغ. أضف عنوانك في التطبيق لتتحقق من منطقتك.',
+r3t:'توصيل في اليوم نفسه',r3d:'اطلب قبل الساعة 12 ظهرًا. الطلبات المتأخرة تصل في اليوم التالي.',
+r4t:'الدفع',r4d:'فيزا وماستركارد والخدمات المصرفية وFPX وGrab وTouch \'n Go، أو نقدًا عند الاستلام',
+r5t:'العروض',r5d:'صفقات جديدة كل أسبوع',
+r6t:'الدعم',r6d:'فريق جاهز لمساعدتك في طلبك',
+how_h:'كيف تتسوق',
 s1h:'ثبّت التطبيق',s1p:'حمّل 24Dokan على هاتفك.',s2h:'أنشئ حسابًا',s2p:'سجّل في دقيقة.',s3h:'تسوّق',s3p:'اختر المنتجات العربية والبقالة.',s4h:'استلم طلبك',s4p:'نوصله إلى بابك.',
-dl:'حمّل التطبيق',contact_h:'تواصل معنا',co:'الشركة',office:'المكتب',ops:'العمليات'
+sell_h:'بِع علامتك التجارية عبر 24Dokan',sell_p:'أنت تصنع المنتج. ونحن نعرضه ونخزّنه ونغلّفه ونوصّله في ماليزيا.',
+exp_l1:'صفحة متجر خاصة بعلامتك',exp_l2:'مستودع وتغليف وتوصيل في كوالالمبور',exp_l3:'باقات لكل حجم من العلامات',
+contact_h:'تواصل معنا',co:'الشركة',office:'المكتب',ops:'العمليات'
 }};
 var nodes=[].slice.call(document.querySelectorAll('[data-i18n]'));
 nodes.forEach(function(n){T.en[n.getAttribute('data-i18n')]=n.textContent;});
