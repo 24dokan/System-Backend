@@ -25,7 +25,7 @@
 		reverse_proxy web:3001
 	}
 
-	@front path / /index.html /logo.png /icon.png /apple-icon.png /favicon.ico
+	@front path / /index.html /get-the-app /get-the-app/ /get-the-app/* /logo.png /icon.png /apple-icon.png /favicon.ico
 	handle @front {
 		root * /srv/landing
 		file_server
