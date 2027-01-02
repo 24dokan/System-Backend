@@ -45,21 +45,24 @@ nav a:hover{color:var(--red)}
 .btn.ghost:hover{background:#fff;color:var(--maroon)}
 .btns{display:flex;gap:14px;flex-wrap:wrap}
 
-/* hero, like the title slide */
-.hero{position:relative;overflow:hidden;background:var(--maroon);color:#fff;padding:88px 0 96px}
-.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;background:#95191c}
-.hero:before{width:520px;height:520px;top:-260px;inset-inline-end:-140px}
-.hero:after{width:380px;height:380px;bottom:-230px;inset-inline-start:-110px}
-.hero .wrap{position:relative;z-index:1}
-.hero h1{font-size:clamp(40px,7.4vw,92px);letter-spacing:-.01em}
-.hero h1 span+span{color:var(--pink)}
-.hero p{max-width:34em;font-size:clamp(18px,2vw,21px);font-style:italic;color:#f7dcdc;margin:26px 0 34px}
-
-/* shop awning, the way the deck draws a store */
-.awning{position:relative;height:38px;background:repeating-linear-gradient(90deg,var(--red) 0 48px,#fff 48px 96px)}
-.awning:after{content:"";position:absolute;inset-inline:0;top:100%;height:24px;background:repeating-linear-gradient(90deg,var(--red) 0 48px,#fff 48px 96px);
-  -webkit-mask:radial-gradient(circle at 24px 0,#000 23px,transparent 24px) 0 0/48px 24px repeat-x;
-          mask:radial-gradient(circle at 24px 0,#000 23px,transparent 24px) 0 0/48px 24px repeat-x}
+/* first screen: the two sites side by side, like the title slide split in two */
+.split{display:grid;grid-template-columns:1fr 1fr;min-height:calc(100vh - 71px);min-height:calc(100svh - 71px)}
+.half{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;color:#fff;padding:64px clamp(24px,5vw,72px)}
+.half:before{content:"";position:absolute;border-radius:50%;width:480px;height:480px;top:-240px;inset-inline-end:-160px}
+.half:after{content:"";position:absolute;border-radius:50%;width:340px;height:340px;bottom:-200px;inset-inline-start:-110px}
+.half > *{position:relative;z-index:1}
+.half.app{background:var(--maroon)}
+.half.app:before,.half.app:after{background:#95191c}
+.half.exp{background:var(--navy)}
+.half.exp:before,.half.exp:after{background:#2b3558}
+.half .icon{width:84px;height:84px;border-radius:20px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3);margin-bottom:28px}
+.half .tile{width:84px;height:84px;border-radius:20px;border:3px solid #fff;margin-bottom:28px;display:grid;place-items:center}
+.half .tile svg{width:48px;height:48px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.half h1{font-size:clamp(36px,4.8vw,70px);letter-spacing:-.01em}
+.half.app h1 span+span{color:var(--pink)}
+.half.exp h1 span+span{color:var(--yellow)}
+.half p{max-width:26em;font-size:clamp(18px,1.7vw,21px);font-style:italic;color:#f0dada;margin:24px 0 34px}
+.half.exp p{color:#cdd3e8}
 
 section{padding:88px 0}
 .paper{background:var(--paper)}
@@ -123,7 +126,8 @@ footer{padding:26px 0;border-top:1px solid var(--line);color:var(--grey);font-si
   .step:nth-child(2):after{display:none}
   .cards,.cols{grid-template-columns:1fr}
   nav a{display:none}
-  .hero{padding:64px 0 72px}
+  .split{grid-template-columns:1fr;min-height:0}
+  .half{min-height:calc(50svh);padding:56px 24px}
 }
 @media(max-width:480px){.steps{grid-template-columns:1fr}.step:after{display:none!important}}
 </style>
@@ -143,17 +147,20 @@ footer{padding:26px 0;border-top:1px solid var(--line);color:var(--grey);font-si
 </header>
 
 <main>
-<div class="hero">
-  <div class="wrap">
+<div class="split">
+  <div class="half app">
+    <img class="icon" src="/icon.png" alt="" width="84" height="84">
     <h1><span data-i18n="h1a">Arabic groceries.</span><span data-i18n="h1b">Delivered.</span></h1>
-    <p data-i18n="sub">24Dokan is a grocery app in Kuala Lumpur for Arabic products, fresh food and household supplies. We also help exporters sell their brands in Malaysia.</p>
-    <div class="btns">
-      <a class="btn yellow" href="/get-the-app/" data-i18n="cta_app">Get the app</a>
-      <a class="btn ghost" href="#exporters" data-i18n="cta_sell">Sell with us</a>
-    </div>
+    <p data-i18n="hp_app">Arabic products, fresh food and cooking supplies, delivered in the Klang Valley.</p>
+    <div class="btns"><a class="btn yellow" href="/get-the-app/" data-i18n="cta_app">Get the app</a></div>
+  </div>
+  <div class="half exp">
+    <div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0z"/><path d="M5 12v8h14v-8"/></svg></div>
+    <h1><span data-i18n="hx1">Sell your brand</span><span data-i18n="hx2">in Southeast Asia.</span></h1>
+    <p data-i18n="hp_exp">For exporters and brands: we store, ship and support from Malaysia.</p>
+    <div class="btns"><a class="btn yellow" href="/exporters" data-i18n="exp_btn0">Open the exporter site</a></div>
   </div>
 </div>
-<div class="awning" aria-hidden="true"></div>
 
 <section class="sec paper" id="about">
   <div class="wrap two">
@@ -261,8 +268,10 @@ en:{},
 ar:{
 nav_about:'من نحن',nav_app:'حمّل التطبيق',nav_exp:'للمصدّرين',nav_contact:'تواصل معنا',
 h1a:'مواد غذائية عربية.',h1b:'تصلك إلى بابك.',
-sub:'24Dokan تطبيق بقالة في كوالالمبور للمنتجات العربية والأغذية الطازجة ومستلزمات المنزل. ونساعد المصدّرين أيضًا على بيع علاماتهم التجارية في ماليزيا.',
-cta_app:'حمّل التطبيق',cta_app2:'حمّل التطبيق',cta_sell:'بِع معنا',
+hp_app:'منتجات عربية وأغذية طازجة ومستلزمات الطبخ، تصلك في وادي كلانغ.',
+hx1:'بِع علامتك التجارية',hx2:'في جنوب شرق آسيا.',
+hp_exp:'للمصدّرين والعلامات التجارية: نخزّن ونشحن ونتولى الدعم من ماليزيا.',exp_btn0:'افتح موقع المصدّرين',
+cta_app:'حمّل التطبيق',cta_app2:'حمّل التطبيق',
 ab1:'تطبيق واحد.',ab2:'لكل مشترياتك.',
 ab_l1:'منتجات عربية ومنزلية ومستلزمات الطبخ في مكان واحد',ab_l2:'توصيل في أنحاء وادي كلانغ',ab_l3:'ادفع بالبطاقة أو FPX أو المحفظة الإلكترونية أو نقدًا عند الاستلام',ab_l4:'فريق دعم يساعدك في طلبك',
 ac_p:'مجاني على آيفون وآيباد وأندرويد',
